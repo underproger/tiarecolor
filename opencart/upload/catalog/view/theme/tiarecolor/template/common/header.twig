@@ -7,6 +7,12 @@
   <base href="{{ base }}">
   {% if description %}<meta name="description" content="{{ description }}">{% endif %}
   {% if keywords %}<meta name="keywords" content="{{ keywords }}">{% endif %}
+  {% if robots %}<meta name="robots" content="{{ robots }}">{% endif %}
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:type" content="website">
+  {% if og_url %}<meta property="og:url" content="{{ og_url }}">{% endif %}
+  {% if og_image %}<meta property="og:image" content="{{ og_image }}">{% elseif logo %}<meta property="og:image" content="{{ logo }}">{% endif %}
+  <meta property="og:site_name" content="{{ name }}">
   <link rel="preload" href="{{ tc.assets }}fonts/ysabeau-infant-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ tc.assets }}fonts/ysabeau-infant-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ tc.assets }}css/style.css?v={{ tc.ver }}">
@@ -39,9 +45,9 @@
         <button class="burger" type="button" aria-label="Відкрити меню" aria-controls="drawer" aria-expanded="false" data-drawer-open>
           <span></span><span></span><span></span>
         </button>
-        <form class="search header__search" role="search" action="{{ tc.links.search }}" method="get">
+        <form class="search header__search" role="search" action="{{ tc.links.search_form }}" method="get">
           <svg class="icon icon--search search__icon" aria-hidden="true"><use href="#i-search"></use></svg>
-          {% if 'index.php' in tc.links.search %}<input type="hidden" name="route" value="product/search">{% endif %}
+          {% if 'index.php' in tc.links.search_form %}<input type="hidden" name="route" value="product/search">{% endif %}
           <input class="search__input" type="search" name="search" value="{{ tc.search }}" placeholder="Пошук: бренд, товар або артикул…" aria-label="Пошук по сайту">
         </form>
       </div>
@@ -114,9 +120,9 @@
   <aside class="drawer" id="drawer" aria-label="Меню" data-drawer hidden>
     <div class="drawer__head">
       <button class="drawer__close" type="button" aria-label="Закрити меню" data-drawer-close><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
-      <form class="search drawer__search" role="search" action="{{ tc.links.search }}" method="get">
+      <form class="search drawer__search" role="search" action="{{ tc.links.search_form }}" method="get">
         <svg class="icon icon--search search__icon" aria-hidden="true"><use href="#i-search"></use></svg>
-        {% if 'index.php' in tc.links.search %}<input type="hidden" name="route" value="product/search">{% endif %}
+        {% if 'index.php' in tc.links.search_form %}<input type="hidden" name="route" value="product/search">{% endif %}
         <input class="search__input" type="search" name="search" value="{{ tc.search }}" placeholder="Пошук: бренд, товар або артикул…" aria-label="Пошук по сайту">
       </form>
     </div>

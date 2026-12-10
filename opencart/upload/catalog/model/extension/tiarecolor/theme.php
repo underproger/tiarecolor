@@ -82,6 +82,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$links['hits']     = $this->url->link('extension/tiarecolor/products/hits');
 		$links['brands']   = $this->url->link('product/manufacturer');
 		$links['search']   = $this->url->link('product/search');
+		// дія форми пошуку: GET відкидає параметри з action, тому беремо адресу «з параметром» — SEO Pro дає /poshuk/ без зайвого 301
+		$links['search_form'] = preg_replace('/\?.*$/', '', str_replace('&amp;', '&', $this->url->link('product/search', 'search=')));
 		$links['account']  = $this->url->link('account/account', '', true);
 		$links['login']    = $this->url->link('account/login', '', true);
 		$links['register'] = $this->url->link('account/register', '', true);
@@ -91,7 +93,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$links['logout']   = $this->url->link('account/logout', '', true);
 		$links['cart']     = $this->url->link('checkout/cart');
 		$links['checkout'] = $this->url->link('checkout/checkout', '', true);
-		$links['blog']     = $this->url->link('extension/tiarecolor/blog');
+		$links['blog']     = $this->url->link('blog/latest');
 
 		return $links;
 	}
