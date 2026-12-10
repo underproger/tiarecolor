@@ -424,25 +424,22 @@
     window.addEventListener('load', onResize);
 
     /* Автопрокрутка (data-slider-auto): стрічка повільно й безперервно їде справа наліво.
-       Зупиняється, поки курсор над стрічкою, фокус усередині, палець на екрані чи тягнуть мишею,
-       і коли слайдер поза екраном або вкладка неактивна. Після ручного гортання — пауза 4 с.
-       При «зменшенні руху» в системі вимкнена. */
+       Зупиняється, поки курсор над стрічкою, фокус усередині, і коли слайдер поза екраном або вкладка неактивна;
+       після свайпу, перетягування, стрілок, точок чи горизонтальної прокрутки — пауза 4 с.
+       У такого слайдера scroll-snap вимкнений постійно (клас is-auto): інакше при кожному ввімкненні snap
+       браузер доводить стрічку до найближчої картки і вона смикається. Стрілки й точки й так ставлять картку рівно.
+       При «зменшенні руху» в системі автопрокрутки немає — звичайний слайдер зі snap. */
     if (root.hasAttribute('data-slider-auto') && !reduceMotion) {
       var SPEED = 32;                      // px за секунду
-      var hover = false, focus = false, seen = false, holdUntil = 0, aRaf = 0, last = 0, acc = 0;
-      var hold = function (ms) { holdUntil = Date.now() + ms; };
+      var hover = false, focus = false, seen = false, holdUntil = 0, last = 0, acc = 0;
+      var hold = function () { holdUntil = Date.now() + 4000; };
       var canRun = function () { return loop && seen && !hover && !focus && !busy && !document.hidden && Date.now() > holdUntil && target === null; };
+      track.classList.add('is-auto');
       var tick = function (t) {
-        aRaf = requestAnimationFrame(tick);
+        requestAnimationFrame(tick);
         var dt = last ? Math.min(50, t - last) : 0;
         last = t;
-        if (!canRun()) {
-          acc = 0;
-          // під час ручного гортання повертаємо scroll-snap; при наведенні — ні, щоб стрічка не смикалась
-          if (busy || target !== null || Date.now() <= holdUntil) track.classList.remove('is-auto');
-          return;
-        }
-        track.classList.add('is-auto');    // без scroll-snap, інакше браузер тягне назад до картки
+        if (!canRun()) { acc = 0; return; }
         acc += SPEED * dt / 1000;
         if (acc >= 1) {
           var px = Math.floor(acc);
@@ -453,17 +450,19 @@
       };
       root.addEventListener('mouseenter', function () { hover = true; });
       root.addEventListener('mouseleave', function () { hover = false; });
-      root.addEventListener('focusin', function () { focus = true; });
+      // пауза лише для фокуса з клавіатури (клік мишею теж ставить фокус на стрічку — тоді не зупиняємось назавжди)
+      root.addEventListener('focusin', function () { focus = !!$(':focus-visible', root) || track.matches(':focus-visible'); });
       root.addEventListener('focusout', function () { focus = false; });
-      track.addEventListener('touchstart', function () { hold(4000); }, { passive: true });
-      track.addEventListener('wheel', function () { hold(4000); }, { passive: true });
-      [prev, next].forEach(function (b) { b && b.addEventListener('click', function () { hold(4000); }); });
-      dotsWrap && dotsWrap.addEventListener('click', function () { hold(4000); });
-      track.addEventListener('pointerdown', function () { hold(4000); });
+      track.addEventListener('touchstart', hold, { passive: true });
+      track.addEventListener('pointerdown', hold);
+      // вертикальне колесо над слайдером — це прокрутка сторінки, стрічку не чіпаємо
+      track.addEventListener('wheel', function (e) { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) hold(); }, { passive: true });
+      [prev, next].forEach(function (b) { b && b.addEventListener('click', hold); });
+      dotsWrap && dotsWrap.addEventListener('click', hold);
       if ('IntersectionObserver' in window) {
         new IntersectionObserver(function (en) { seen = en[0].isIntersecting; }, { threshold: 0.25 }).observe(root);
       } else { seen = true; }
-      aRaf = requestAnimationFrame(tick);
+      requestAnimationFrame(tick);
     }
 
     rebuild(0);
