@@ -3227,3 +3227,24 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .legal-page__body a:hover { color: var(--c-pink-300); }
 .legal-page__other { margin-top: 40px; padding-top: 22px; border-top: 1px solid var(--c-line); color: var(--c-gray-dark); }
 .check__label a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- Сервісні розділи в меню: «Покупцям», «Про нас» (не товари) ---------- */
+.nav__list--service { position: relative; gap: 30px; padding-left: 30px; }
+.nav__list--service::before { content: ""; position: absolute; left: 0; top: 50%; width: 1px; height: 22px; margin-top: -11px; background: var(--c-line); }
+.nav__link--service { color: var(--c-gray-dark); }
+.nav__dropdown--right { left: auto; right: -24px; min-width: 240px; }
+.drawer__nav li:has(> [aria-controls="dsub-buyers"]) { border-top: 8px solid var(--c-beige); }
+/* з двома сервісними пунктами меню стало ширшим — зменшуємо проміжки */
+.nav, .nav__list { gap: 44px; }
+@media (max-width: 1360px) {
+  .nav, .nav__list { gap: 30px; }
+  .nav__list--service { gap: 24px; padding-left: 24px; }
+}
+@media (max-width: 1180px) {
+  .nav, .nav__list { gap: 18px; }
+  .nav__list--service { gap: 18px; padding-left: 18px; }
+  .nav__link { letter-spacing: .04em; }
+}
+@media (max-width: 1100px) {
+  .nav__list--service > li + li { display: none; }   /* «Про нас» лишається у футері й бургері */
+}
