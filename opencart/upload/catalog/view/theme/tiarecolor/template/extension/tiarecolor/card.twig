@@ -1,0 +1,18 @@
+<article class="product-card{% if not in_stock %} is-out{% endif %}" data-product-id="{{ product_id }}"{% if has_options %} data-options="1"{% endif %}>
+  <div class="product-card__media">
+    <a class="product-card__img-link" href="{{ href }}" tabindex="-1" aria-hidden="true">
+      <img class="product-card__img" src="{{ thumb }}" alt="{{ name }}" width="212" height="212" loading="lazy">
+    </a>
+    {% if sale %}<span class="product-card__badge" title="Акція{% if discount %} −{{ discount }}%{% endif %}"><svg class="icon icon--sale" aria-hidden="true"><use href="#i-sale"></use></svg></span>{% endif %}{% if new %}<span class="product-card__tag">Новинка</span>{% endif %}{% if swatch %}<img class="product-card__swatch" src="{{ swatch }}" alt="" width="40" height="40" loading="lazy">{% endif %}
+    <button class="product-card__fav" type="button" aria-label="{% if wishlist %}Видалити з обраного{% else %}Додати в обране{% endif %}" aria-pressed="{% if wishlist %}true{% else %}false{% endif %}"><svg class="icon icon--heart-sm" aria-hidden="true"><use href="#i-heart-sm"></use></svg></button>
+  </div>
+  <div class="product-card__body">
+    <div class="product-card__brand">{{ brand }}</div>
+    <h3 class="product-card__title"><a href="{{ href }}" title="{{ name }}">{{ title }}</a></h3>
+    <div class="rating"><span class="rating__stars" role="img" aria-label="Рейтинг {{ rating }} з 5">{% for i in 1..5 %}<svg class="icon icon--star{% if i <= rating %} is-active{% endif %}" aria-hidden="true"><use href="#i-star"></use></svg>{% endfor %}</span>{% if reviews %}<span class="rating__count">({{ reviews }})</span>{% endif %}</div>
+    <div class="product-card__footer">
+      {% if price %}<div class="price{% if special %} price--sale{% endif %}"><span class="price__current">{% if special %}{{ special }}{% else %}{{ price }}{% endif %}</span>{% if special %}<s class="price__old">{{ price }}</s>{% endif %}</div>{% endif %}
+      {% if in_stock %}<button class="btn-buy" type="button"><svg class="icon icon--bag" aria-hidden="true"><use href="#i-bag"></use></svg><span>купити</span></button>{% else %}<span class="product-card__out">{{ stock }}</span>{% endif %}
+    </div>
+  </div>
+</article>

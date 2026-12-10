@@ -1,0 +1,22 @@
+{% if reviews %}
+<div class="p-reviews__list">{% for review in reviews %}
+  <article class="p-review">
+    <header class="p-review__head">
+      <span class="p-review__avatar" aria-hidden="true">{{ review.initials }}</span>
+      <div class="p-review__meta">
+        <div class="p-review__line"><span class="p-review__name">{{ review.author }}</span></div>
+        <time class="p-review__date" datetime="{{ review.datetime }}">{{ review.date }}</time>
+      </div>
+      <div class="p-review__stars"><span class="rating__stars" role="img" aria-label="Рейтинг {{ review.rating }} з 5">{% for i in 1..5 %}<svg class="icon icon--star{% if i <= review.rating %} is-active{% endif %}" aria-hidden="true"><use href="#i-star"></use></svg>{% endfor %}</span></div>
+    </header>
+    <p class="p-review__text">{{ review.text }}</p>
+  </article>{% endfor %}
+</div>
+{% if pager.pages|length > 1 %}<div class="p-reviews__more">
+  <nav class="pager" aria-label="Сторінки відгуків" data-reviews-pager>
+    {% if pager.prev %}<a class="pager__btn pager__btn--arrow" href="{{ pager.prev }}" aria-label="Попередня сторінка"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></a>{% endif %}
+    {% for page in pager.pages %}{% if page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
+    {% if pager.next %}<a class="pager__btn pager__btn--arrow" href="{{ pager.next }}" aria-label="Наступна сторінка"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></a>{% endif %}
+  </nav>
+</div>{% endif %}
+{% endif %}

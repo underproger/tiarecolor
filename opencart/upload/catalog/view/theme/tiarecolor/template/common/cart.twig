@@ -1,0 +1,37 @@
+<aside class="minicart" id="minicart" aria-label="Кошик" data-minicart data-count="{{ tc.count }}" hidden>
+  <div class="minicart__head">
+    <p class="minicart__title">Кошик <span class="minicart__count" data-minicart-count>{% if tc.count %}({{ tc.count }}){% endif %}</span></p>
+    <button class="minicart__close" type="button" aria-label="Закрити кошик" data-minicart-close><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
+  </div>
+  {% if products or vouchers %}
+  <div class="minicart__ship" data-minicart-ship>
+    <p class="minicart__ship-text">{% if tc.ship_left %}До безкоштовної доставки залишилось <b>{{ tc.ship_left }}</b>{% else %}Вам доступна <b>безкоштовна доставка</b> Новою Поштою{% endif %}</p>
+    <div class="minicart__ship-bar"><span style="width: {{ tc.ship_pct }}%"></span></div>
+  </div>
+  <ul class="minicart__list" data-minicart-list>{% for product in products %}
+    <li class="minicart__item" data-product-id="{{ product.product_id }}">
+      <a class="minicart__img" href="{{ product.href }}" tabindex="-1" aria-hidden="true">{% if product.thumb %}<img src="{{ product.thumb }}" alt="" width="64" height="64" loading="lazy">{% endif %}</a>
+      <div><div class="minicart__brand">{{ product.brand }}</div><a class="minicart__name" href="{{ product.href }}">{{ product.name }}</a>{% for option in product.option %}<div class="minicart__option">{{ option.name }}: {{ option.value }}</div>{% endfor %}</div>
+      <div class="minicart__row"><div class="qty">
+        <button class="qty__btn" type="button" data-qty-minus data-mini="minus" data-key="{{ product.cart_id }}" aria-label="Менше: {{ product.name }}"><svg class="icon icon--minus" aria-hidden="true"><use href="#i-minus"></use></svg></button>
+        <input class="qty__input" type="number" inputmode="numeric" min="1" max="999" value="{{ product.quantity }}" data-mini="qty" data-key="{{ product.cart_id }}" aria-label="Кількість: {{ product.name }}">
+        <button class="qty__btn" type="button" data-qty-plus data-mini="plus" data-key="{{ product.cart_id }}" aria-label="Більше: {{ product.name }}"><svg class="icon icon--plus" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+      </div><div class="minicart__price">{{ product.total }}</div>
+      <button class="minicart__remove" type="button" data-mini="remove" data-key="{{ product.cart_id }}" aria-label="Видалити: {{ product.name }}"><svg class="icon icon--trash" aria-hidden="true"><use href="#i-trash"></use></svg></button></div>
+    </li>{% endfor %}{% for voucher in vouchers %}
+    <li class="minicart__item"><div></div><div><a class="minicart__name">{{ voucher.description }}</a></div><div class="minicart__row"><div class="minicart__price">{{ voucher.amount }}</div></div></li>{% endfor %}
+  </ul>
+  <div class="minicart__foot" data-minicart-foot>
+    <dl class="minicart__sum"><dt>Разом</dt><dd data-minicart-total>{{ tc.total }}</dd></dl>
+    <a class="btn btn--dark btn--block" href="{{ checkout }}">Оформити замовлення</a>
+    <a class="btn btn--white btn--block minicart__to-cart" href="{{ cart }}">Перейти в кошик</a>
+  </div>
+  {% else %}
+  <div class="minicart__empty" data-minicart-empty>
+    <svg class="icon icon--bag-lg" aria-hidden="true"><use href="#i-bag-lg"></use></svg>
+    <p class="minicart__empty-title">Кошик порожній</p>
+    <p>Додайте товари з каталогу — вони з’являться тут.</p>
+    <a class="btn btn--dark" href="{{ tc.catalog }}">До каталогу</a>
+  </div>
+  {% endif %}
+</aside>

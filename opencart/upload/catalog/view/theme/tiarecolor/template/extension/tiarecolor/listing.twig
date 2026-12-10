@@ -1,0 +1,91 @@
+{{ header }}
+  <main id="main" class="catalog-page" data-oc-catalog>
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+
+      <div class="catalog-head">
+        <div>
+          <h1 class="catalog-head__title">{{ heading_title }}</h1>
+          <p class="catalog-head__sub">{% if list.total %}{{ list.count_text }}{% endif %}</p>
+        </div>
+        <div class="catalog-head__tools">
+          <button class="catalog-head__filters" type="button" aria-controls="catalog-sidebar" aria-expanded="false" data-filters-open><svg class="icon icon--filter" aria-hidden="true"><use href="#i-filter"></use></svg>Фільтри</button>
+          {% if list.sorts %}<div class="dropdown sort" data-dropdown data-sort>
+            <span class="sort__label" id="sort-label">Сортувати:</span>
+            <button class="dropdown__btn sort__btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="sort-label sort-value" data-dropdown-toggle>
+              <span id="sort-value" data-dropdown-value>{{ list.sort_text }}</span><svg class="icon icon--chevron-sm dropdown__chevron" aria-hidden="true"><use href="#i-chevron-sm"></use></svg>
+            </button>
+            <ul class="dropdown__list" role="listbox" aria-labelledby="sort-label" tabindex="-1" hidden data-dropdown-list>{% for sort in list.sorts %}<li class="dropdown__option{% if sort.active %} is-selected{% endif %}" role="option" id="sort-{{ loop.index }}" aria-selected="{% if sort.active %}true{% else %}false{% endif %}" data-value="{{ sort.value }}" data-href="{{ sort.href }}">{{ sort.text }}</li>{% endfor %}</ul>
+          </div>{% endif %}
+        </div>
+      </div>
+
+      <div class="catalog">
+        <!-- ============ САЙДБАР: розділи + фільтри (модулі колонки «ліворуч», напр. OCFilter) ============ -->
+        <aside class="catalog__sidebar" id="catalog-sidebar" aria-label="Фільтри" data-filters>
+          <div class="catalog__sidebar-head">
+            <span>Фільтри</span>
+            <button class="catalog__sidebar-close" type="button" aria-label="Закрити фільтри" data-filters-close><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
+          </div>
+
+          <nav class="cat-nav" aria-label="Розділи каталогу">
+            <div class="cat-nav__title">Розділи</div>
+            <ul class="cat-nav__list">
+              <li><a class="cat-nav__link" href="{{ list.all_href }}"><span>Усі товари</span><span class="cat-nav__count">{{ list.all_total }}</span></a></li>{% for category in list.nav %}
+              <li><a class="cat-nav__link{% if category.current %} is-active{% endif %}" href="{{ category.href }}"{% if category.current %} aria-current="page"{% endif %}><span>{{ category.name }}</span><span class="cat-nav__count">{{ category.total }}</span></a>{% if category.children and category.active %}<ul class="cat-nav__sub">{% for child in category.children %}<li><a class="cat-nav__link cat-nav__link--sub{% if child.active %} is-active{% endif %}" href="{{ child.href }}"{% if child.active %} aria-current="page"{% endif %}><span>{{ child.name }}</span><span class="cat-nav__count">{{ child.total }}</span></a></li>{% endfor %}</ul>{% endif %}</li>{% endfor %}
+            </ul>
+          </nav>
+          {{ column_left }}
+
+          <div class="side-promo">
+            <div class="side-promo__title">Майстрам і студіям</div>
+            <p class="side-promo__text">Зареєструйтесь і пройдіть верифікацію, щоб купувати за спеціальними цінами.</p>
+            <a class="btn btn--white side-promo__btn" href="{{ list.masters_href }}">Умови для майстрів<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
+          </div>
+        </aside>
+
+        <!-- ============ ТОВАРИ ============ -->
+        <section class="catalog__main" aria-label="Товари">
+          {{ content_top }}
+          <div class="catalog__bar">
+            <div class="catalog__count" data-catalog-count aria-live="polite">{{ list.shown_text }}</div>
+          </div>
+
+          {% if list.cards %}
+          <div class="catalog__grid" data-catalog-grid>{% for card in list.cards %}{{ card }}{% endfor %}
+          </div>
+          {% else %}
+          <div class="catalog__empty">
+            <p class="catalog__empty-title">Нічого не знайдено</p>
+            <p class="catalog__empty-text">Тут поки немає товарів.</p>
+            <a class="btn btn--pink" href="{{ list.all_href }}">До каталогу</a>
+          </div>
+          {% endif %}
+
+          {% if list.pager.pages|length > 1 %}
+          <div class="catalog__more" data-catalog-more>
+            {% if list.pager.next %}<button class="btn btn--outline catalog__load" type="button" data-catalog-load data-next="{{ list.pager.next }}"><svg class="icon icon--refresh" aria-hidden="true"><use href="#i-refresh"></use></svg>Завантажити ще</button>{% endif %}
+            <nav class="pager" aria-label="Сторінки каталогу" data-catalog-pager>
+              {% if list.pager.prev %}<a class="pager__btn pager__btn--arrow" href="{{ list.pager.prev }}" aria-label="Попередня сторінка"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></a>{% else %}<span class="pager__btn pager__btn--arrow is-disabled" aria-hidden="true"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></span>{% endif %}
+              {% for page in list.pager.pages %}{% if page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
+              {% if list.pager.next %}<a class="pager__btn pager__btn--arrow" href="{{ list.pager.next }}" aria-label="Наступна сторінка"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></a>{% else %}<span class="pager__btn pager__btn--arrow is-disabled" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></span>{% endif %}
+            </nav>
+          </div>
+          {% endif %}
+          {{ content_bottom }}
+        </section>
+      </div>
+    </div>
+
+
+    <!-- ============ ПЕРЕВАГИ ============ -->
+    <section class="advantages" aria-label="Переваги">
+      <ul class="container advantages__list"><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.delivery.href|default(tc.links.contact) }}"><svg class="icon icon--adv-truck" aria-hidden="true"><use href="#i-adv-truck"></use></svg><span>Безкоштовна<br>доставка від 2000 ₴</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.links.contact }}"><svg class="icon icon--adv-chat" aria-hidden="true"><use href="#i-adv-chat"></use></svg><span>Консультація<br>спеціаліста</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.about.href|default(tc.links.contact) }}"><svg class="icon icon--adv-shield" aria-hidden="true"><use href="#i-adv-shield"></use></svg><span>Тільки оригінальна<br>продукція</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.loyalty.href|default(tc.links.contact) }}"><svg class="icon icon--adv-gift" aria-hidden="true"><use href="#i-adv-gift"></use></svg><span>Бонуси та кешбек<br>за друзів</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.delivery.href|default(tc.links.contact) }}"><svg class="icon icon--adv-card" aria-hidden="true"><use href="#i-adv-card"></use></svg><span>Безпечна<br>онлайн-оплата</span></a></li></ul>
+    </section>
+
+{{ footer }}

@@ -1,0 +1,128 @@
+    <!-- ============ ПІДПИСКА ============ -->
+    <section class="subscribe">
+      <div class="container subscribe__inner">
+        <div class="subscribe__text">
+          <h2 class="subscribe__title">Підписуйтесь на розсилку</h2>
+          <p class="subscribe__sub">щоб отримувати ексклюзивні пропозиції та новинки</p>
+        </div>
+        <form class="subscribe__form" action="{{ tc.links.register }}" data-subscribe>
+          <input class="subscribe__input" type="email" name="email" placeholder="Ваш email" aria-label="Ваш email" required>
+          <button class="btn btn--dark subscribe__btn" type="submit">Підписатись</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="footer">
+    <div class="container footer__top">
+      <div class="footer__brand">
+        <a class="footer__logo" href="{{ tc.links.home }}" aria-label="{{ tc.store }} — на головну"><svg class="icon icon--logo" aria-hidden="true"><use href="#i-logo"></use></svg><span class="footer__tagline">Professional beauty supply</span></a>
+        <p class="footer__about">Оригінальна професійна косметика для колористів, nail- та б'юті-майстрів, салонів і студій.</p>
+      </div>
+      <div class="footer__col footer__col--contacts">
+        <a class="footer__title" href="{{ tc.links.contact }}">Контакти</a>
+        <ul class="footer__links">
+          {% for phone in tc.phones %}<li><a href="tel:{{ phone.tel }}">{{ phone.label }}</a></li>{% endfor %}
+          {% if tc.email %}<li><a href="mailto:{{ tc.email }}">{{ tc.email }}</a></li>{% endif %}
+          {% if tc.schedule %}<li>{{ tc.schedule }}</li>{% endif %}
+        </ul>
+        <div class="socials footer__socials">{% for social in tc.socials %}<a class="socials__link" href="{{ social.href }}" target="_blank" rel="noopener" aria-label="{{ social.label }}"><svg class="icon icon--{{ social.key }}" aria-hidden="true"><use href="#i-{{ social.key }}"></use></svg></a>{% endfor %}</div>
+      </div>
+      <nav class="footer__col" aria-label="Каталог">
+        <div class="footer__title">Каталог</div>
+        <ul class="footer__links">{% for item in tc.foot_catalog %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>{% endfor %}</ul>
+      </nav>
+      <nav class="footer__col" aria-label="Покупцям">
+        <div class="footer__title">Покупцям</div>
+        <ul class="footer__links">{% for item in tc.foot_buyers %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>{% endfor %}</ul>
+      </nav>
+      <nav class="footer__col" aria-label="Майстрам">
+        <a class="footer__title" href="{{ tc.info.masters.href|default(tc.links.register) }}">Майстрам</a>
+        <ul class="footer__links">{% for item in tc.foot_masters %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>{% endfor %}</ul>
+      </nav>
+    </div>
+    <div class="footer__bottom">
+      <div class="container footer__bottom-inner">
+        <div class="footer__legal">
+          <span>© {{ tc.year }} tiarecolor.ua</span>
+          <span class="footer__docs">{% for item in tc.bottom %}{% if not loop.first %}<span aria-hidden="true">|</span>{% endif %}<a href="{{ item.href }}">{{ item.name }}</a>{% endfor %}</span>
+          {% if tc.legal %}<span class="footer__docs">{% for item in tc.legal %}{% if not loop.first %}<span aria-hidden="true">|</span>{% endif %}<a href="{{ item.href }}">{{ item.name }}</a>{% endfor %}</span>{% endif %}
+        </div>
+        <ul class="footer__pay" aria-label="Способи оплати">
+          <li><svg class="icon icon--visa" aria-hidden="true"><use href="#i-visa"></use></svg><span class="visually-hidden">Visa</span></li>
+          <li><svg class="icon icon--mastercard" aria-hidden="true"><use href="#i-mastercard"></use></svg><span class="visually-hidden">Mastercard</span></li>
+          <li><svg class="icon icon--applepay" aria-hidden="true"><use href="#i-applepay"></use></svg><span class="visually-hidden">Apple Pay</span></li>
+          <li><svg class="icon icon--novapay" aria-hidden="true"><use href="#i-novapay"></use></svg><span class="visually-hidden">NovaPay</span></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  {% if not tc.logged %}
+  <!-- ============ ВХІД / РЕЄСТРАЦІЯ ============ -->
+  <dialog class="auth" id="auth" aria-label="Вхід і реєстрація" data-auth>
+    <button class="auth__close" type="button" aria-label="Закрити" data-auth-close><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    <div class="auth__tabs" role="tablist" aria-label="Вхід або реєстрація">
+      <button class="auth__tab is-active" type="button" role="tab" id="auth-tab-login" aria-controls="auth-login" aria-selected="true" data-auth-tab="login">Увійти</button>
+      <button class="auth__tab" type="button" role="tab" id="auth-tab-register" aria-controls="auth-register" aria-selected="false" tabindex="-1" data-auth-tab="register">Реєстрація</button>
+    </div>
+
+    <form class="auth__panel" id="auth-login" role="tabpanel" aria-labelledby="auth-tab-login" action="{{ tc.links.login }}" method="post" data-auth-form="login" novalidate>
+      <p class="auth__error" role="alert" hidden data-auth-error></p>
+      <label class="field"><span class="visually-hidden">E-mail</span><input type="email" name="email" placeholder="E-mail" autocomplete="username" required></label>
+      <label class="field"><span class="visually-hidden">Пароль</span><input type="password" name="password" placeholder="Пароль" autocomplete="current-password" required></label>
+      <div class="auth__row">
+        <label class="check auth__check"><input type="checkbox" name="remember" checked><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Запам'ятати мене</span></label>
+        <button class="auth__link" type="button" data-auth-forgot-open>Забули пароль?</button>
+      </div>
+      <button class="btn btn--soft btn--block" type="submit">Увійти</button>
+    </form>
+
+    <form class="auth__panel auth__forgot" id="auth-forgot" aria-label="Відновлення пароля" data-auth-forgot novalidate hidden>
+      <p class="auth__note">Вкажіть e-mail, з яким реєструвались, — надішлемо посилання для створення нового пароля.</p>
+      <p class="auth__error" role="alert" hidden data-auth-error></p>
+      <label class="field"><span class="visually-hidden">E-mail</span><input type="email" name="email" placeholder="E-mail" autocomplete="username" required></label>
+      <button class="btn btn--soft btn--block" type="submit">Надіслати посилання</button>
+      <p class="auth__note auth__note--ok" hidden data-auth-forgot-done>Готово! Перевірте пошту — ми надіслали посилання для зміни пароля.</p>
+      <button class="auth__link auth__back" type="button" data-auth-forgot-close>Повернутися до входу</button>
+    </form>
+
+    <form class="auth__panel" id="auth-register" role="tabpanel" aria-labelledby="auth-tab-register" action="{{ tc.links.register }}" method="post" data-auth-form="register" novalidate hidden>
+      <p class="auth__error" role="alert" hidden data-auth-error></p>
+      <fieldset class="auth__role">
+        <legend class="visually-hidden">Хто ви: покупець чи майстер?</legend>
+        <label class="pill"><input type="radio" name="role" value="client" checked><span>Покупець</span></label>
+        <label class="pill"><input type="radio" name="role" value="master"><span>Майстер / салон</span></label>
+      </fieldset>
+      <p class="auth__note" data-role-note="client">Накопичуйте beauty coins за покупки{% if tc.info.loyalty %} — <a href="{{ tc.info.loyalty.href }}">програма лояльності</a>{% endif %}.</p>
+      <p class="auth__note" data-role-note="master" hidden>Після реєстрації ми перевіримо ваш статус майстра — і відкриються <a href="{{ tc.info.masters.href|default('#') }}">спеціальні ціни для майстрів</a>.</p>
+      <label class="field"><span class="visually-hidden">Ім’я</span><input type="text" name="firstname" placeholder="Ім’я" autocomplete="given-name" maxlength="32" required></label>
+      <label class="field"><span class="visually-hidden">Прізвище</span><input type="text" name="lastname" placeholder="Прізвище" autocomplete="family-name" maxlength="32" required></label>
+      <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="telephone" placeholder="Телефон" autocomplete="tel" inputmode="tel" required pattern="[+0-9 \(\)\-]{10,19}" data-phone></label>
+      <label class="field"><span class="visually-hidden">E-mail</span><input type="email" name="email" placeholder="E-mail" autocomplete="email" required></label>
+      <label class="field"><span class="visually-hidden">Пароль</span><input type="password" name="password" placeholder="Пароль (від 4 символів)" autocomplete="new-password" minlength="4" maxlength="40" required></label>
+      <div class="auth__row">
+        <label class="check auth__check auth__check--agree"><input type="checkbox" name="agree" value="1" required><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Погоджуюсь з <a href="{{ tc.info.offer.href|default('#') }}" target="_blank">умовами</a> та <a href="{{ tc.info.privacy.href|default('#') }}" target="_blank">політикою конфіденційності</a></span></label>
+      </div>
+      <button class="btn btn--soft btn--block" type="submit">Створити акаунт</button>
+      <p class="auth__note auth__note--ok" hidden data-auth-register-done></p>
+    </form>
+
+    <div class="auth__promo">
+      <p class="auth__promo-title">Ви майстер або студія?</p>
+      <p class="auth__promo-text">Оберіть «Майстер / салон» під час реєстрації — після перевірки відкриються спеціальні ціни та бонуси.</p>
+      <a class="btn btn--white auth__promo-btn" href="{{ tc.info.masters.href|default(tc.links.register) }}">Умови для майстрів<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
+    </div>
+  </dialog>
+  {% endif %}
+
+  {{ tc.minicart }}
+
+  <script>window.TC_OC = {base: '{{ base }}', freeShipping: {{ tc.free_shipping }}, logged: {{ tc.logged ? 'true' : 'false' }}};</script>
+  <script src="{{ tc.assets }}js/vendor/lenis.min.js" defer></script>
+  <script src="{{ tc.assets }}js/main.js?v={{ tc.ver }}" defer></script>
+  {% for script in scripts %}<script src="{{ script }}"></script>
+  {% endfor %}
+</body>
+</html>

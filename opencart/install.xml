@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<modification>
+  <name>Tiarecolor — ЧПУ для службових сторінок</name>
+  <code>tiarecolor_seo_routes</code>
+  <version>1.0.0</version>
+  <author>Impulse Design</author>
+  <link>https://tiarecolor.ua</link>
+  <!--
+    Стандартний OpenCart 3 вміє ЧПУ лише для товарів, категорій, брендів та інформаційних сторінок.
+    Ця модифікація додає ЧПУ для маршрутів із таблиці oc_seo_url, де query = "route=…"
+    (наприклад route=extension/tiarecolor/products/latest → /novynky, route=information/contact → /kontakty).
+    Нові адреси додаються в адмінці: Дизайн → SEO URL, «Запит» = route=маршрут.
+  -->
+  <file path="catalog/controller/startup/seo_url.php">
+    <operation>
+      <search><![CDATA[if ($url[0] == 'product_id') {]]></search>
+      <add position="before"><![CDATA[					// Tiarecolor: ЧПУ службових сторінок (query = route=…)
+					if ($url[0] == 'route' && isset($url[1])) {
+						$this->request->get['route'] = $url[1];
+
+						continue;
+					}
+
+]]></add>
+    </operation>
+    <operation>
+      <search><![CDATA[if ($url) {]]></search>
+      <add position="before"><![CDATA[		// Tiarecolor: ЧПУ службових сторінок (query = route=…)
+		if (!$url && isset($data['route'])) {
+			$route_query = $this->db->query("SELECT keyword FROM " . DB_PREFIX . "seo_url WHERE `query` = '" . $this->db->escape('route=' . $data['route']) . "' AND store_id = '" . (int)$this->config->get('config_store_id') . "' AND language_id = '" . (int)$this->config->get('config_language_id') . "'");
+
+			if ($route_query->num_rows && $route_query->row['keyword']) {
+				$url = '/' . $route_query->row['keyword'];
+			}
+		}
+
+]]></add>
+    </operation>
+  </file>
+</modification>

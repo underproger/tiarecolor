@@ -1,0 +1,655 @@
+<?php
+/**
+ * Tiarecolor — події теми (реєструються в oc_event з кодом «tiarecolor»).
+ * Додають у шаблони дані, яких немає в стандартних контролерах OpenCart: меню, картки товарів, пагінацію макета тощо.
+ * Стандартні контролери не змінюються.
+ */
+class ControllerExtensionTiarecolorEvent extends Controller {
+
+	/* ---------- Загальні дані для шапки й підвалу (рахуються один раз за запит) ---------- */
+	private function common() {
+		if ($this->registry->has('tiarecolor_common')) {
+			return $this->registry->get('tiarecolor_common');
+		}
+
+		$this->load->model('extension/tiarecolor/theme');
+		$this->load->model('catalog/information');
+		$this->load->model('catalog/manufacturer');
+
+		$m = $this->model_extension_tiarecolor_theme;
+		$links = $m->links();
+
+		$tc = array();
+		$tc['assets'] = $m->assets();
+		$tc['ver'] = '20261210';
+		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
+		$tc['links'] = $links;
+		$tc['topbar'] = $m->get('topbar');
+		$tc['email'] = $m->get('email');
+		$tc['schedule'] = $m->get('schedule');
+		$tc['free_shipping'] = (int)$m->get('free_shipping');
+		$tc['logged'] = $this->customer->isLogged();
+		$tc['firstname'] = $this->customer->isLogged() ? $this->customer->getFirstName() : '';
+		$tc['is_master'] = $m->isMaster();
+		$tc['cart_count'] = $this->cart->countProducts() + (isset($this->session->data['vouchers']) ? count($this->session->data['vouchers']) : 0);
+		$tc['wishlist_count'] = $m->wishlistCount();
+		$tc['search'] = isset($this->request->get['search']) ? $this->request->get['search'] : '';
+		$tc['year'] = date('Y');
+		$tc['store'] = $this->config->get('config_name');
+
+		$tc['phones'] = array();
+
+		foreach ((array)$m->get('phones') as $phone) {
+			if (trim($phone) !== '') {
+				$tc['phones'][] = array('label' => $phone, 'tel' => '+' . ltrim(preg_replace('/\D/', '', $phone), '+'));
+			}
+		}
+
+		$labels = array('instagram' => 'Instagram', 'facebook' => 'Facebook', 'tiktok' => 'TikTok', 'youtube' => 'YouTube', 'telegram' => 'Telegram', 'viber' => 'Viber');
+		$tc['socials'] = array();
+
+		foreach ((array)$m->get('socials') as $key => $href) {
+			if ($href) {
+				$tc['socials'][] = array('key' => $key, 'href' => $href, 'label' => isset($labels[$key]) ? $labels[$key] : $key);
+			}
+		}
+
+		// інформаційні сторінки: назви беремо з адмінки, вимкнені — не показуємо
+		$info = array();
+
+		foreach ((array)$m->get('info') as $key => $information_id) {
+			$row = $this->model_catalog_information->getInformation((int)$information_id);
+
+			if ($row) {
+				$info[$key] = array('name' => $row['title'], 'href' => $links[$key]);
+			}
+		}
+
+		$tc['info'] = $info;
+
+		$pick = function ($keys) use ($info) {
+			$out = array();
+
+			foreach ($keys as $key) {
+				if (isset($info[$key])) {
+					$out[] = $info[$key];
+				}
+			}
+
+			return $out;
+		};
+
+		$contact = array('name' => 'Контакти', 'href' => $links['contact']);
+		$blog = array('name' => 'Навчання та гайди', 'href' => $links['blog']);
+
+		$tc['nav_buyers'] = $pick(array('delivery', 'returns', 'loyalty', 'faq', 'offer'));
+		$tc['nav_about'] = array_merge($pick(array('about')), array($blog), $pick(array('masters')), array($contact));
+		$tc['foot_buyers'] = array_merge($pick(array('loyalty', 'delivery', 'returns', 'faq')), array($blog));
+		$tc['foot_masters'] = array_merge($pick(array('masters')), array(
+			array('name' => 'Реєстрація майстра', 'href' => $links['register']),
+			array('name' => 'Кабінет', 'href' => $links['account']),
+			array('name' => 'Історія замовлень', 'href' => $links['order']),
+			array('name' => 'Beauty coins', 'href' => $links['reward'])
+		));
+		$tc['legal'] = $pick(array('offer', 'privacy'));
+		$tc['bottom'] = array_merge($pick(array('about')), array($contact, array('name' => 'Блог', 'href' => $links['blog'])));
+
+		// категорії: мега-меню (по колонках), головне меню (top=1), бургер, підвал
+		$categories = $m->categories();
+		$tc['categories'] = $categories;
+
+		$per_col = max(1, (int)ceil(count($categories) / 3));
+		$tc['mega'] = $categories ? array_chunk($categories, $per_col) : array();
+
+		$tc['nav'] = array();
+
+		foreach ($categories as $category) {
+			if ($category['top']) {
+				$tc['nav'][] = $category;
+			}
+		}
+
+		$tc['foot_catalog'] = array();
+
+		foreach (array_slice($categories, 0, 4) as $category) {
+			$tc['foot_catalog'][] = array('name' => $category['name'], 'href' => $category['href']);
+		}
+
+		$tc['foot_catalog'][] = array('name' => 'Новинки', 'href' => $links['latest']);
+		$tc['foot_catalog'][] = array('name' => 'Акції', 'href' => $links['special']);
+
+		$tc['ready'] = array();
+
+		foreach ((array)$m->get('ready') as $item) {
+			if (!empty($item['name'])) {
+				$href = !empty($item['tag']) ? $this->url->link('product/search', 'tag=' . urlencode($item['tag'])) : (!empty($item['href']) ? $item['href'] : $links['hits']);
+				$tc['ready'][] = array('name' => $item['name'], 'href' => $href);
+			}
+		}
+
+		$tc['brands'] = array();
+
+		foreach ($this->model_catalog_manufacturer->getManufacturers() as $brand) {
+			$tc['brands'][] = array(
+				'manufacturer_id' => $brand['manufacturer_id'],
+				'name'  => $brand['name'],
+				'image' => $brand['image'],
+				'href'  => $this->url->link('product/manufacturer/info', 'manufacturer_id=' . $brand['manufacturer_id'])
+			);
+		}
+
+		$tc['menu_promos'] = array(
+			array('image' => $tc['assets'] . 'img/menu/banner-hair-type.webp', 'href' => $tc['ready'] ? $tc['ready'][0]['href'] : $links['hits'], 'alt' => 'Готові рішення: підбір за типом волосся'),
+			array('image' => $tc['assets'] . 'img/menu/banner-sale.webp', 'href' => $links['special'], 'alt' => 'Акції тижня')
+		);
+
+		$this->registry->set('tiarecolor_common', $tc);
+
+		return $tc;
+	}
+
+	private function route() {
+		return isset($this->request->get['route']) ? (string)$this->request->get['route'] : 'common/home';
+	}
+
+	private function bodyClass() {
+		$route = $this->route();
+		$map = array(
+			'product/category' => 'page-catalog', 'product/search' => 'page-catalog', 'product/special' => 'page-catalog',
+			'product/manufacturer/info' => 'page-catalog', 'product/product' => 'page-product',
+			'checkout/cart' => 'page-cart', 'checkout/checkout' => 'page-checkout', 'information/contact' => 'page-contacts',
+			'information/information' => 'page-info', 'product/manufacturer' => 'page-info', 'error/not_found' => 'page-info'
+		);
+
+		if (isset($map[$route])) {
+			return $map[$route];
+		}
+
+		if (strpos($route, 'extension/tiarecolor/products') === 0) {
+			return 'page-catalog';
+		}
+
+		if (strpos($route, 'account/') === 0) {
+			return 'page-account';
+		}
+
+		return '';
+	}
+
+	/* view/common/header/before */
+	public function header(&$route, &$data) {
+		$data['tc'] = $this->common();
+		$data['tc']['body_class'] = $this->bodyClass();
+	}
+
+	/* view/common/footer/before */
+	public function footer(&$route, &$data) {
+		$data['tc'] = $this->common();
+		$data['tc']['minicart'] = $this->load->controller('common/cart');
+	}
+
+	/* view/common/cart/before — мінікошик */
+	public function cart(&$route, &$data) {
+		$this->load->model('extension/tiarecolor/theme');
+		$this->load->model('catalog/product');
+
+		$m = $this->model_extension_tiarecolor_theme;
+		$count = 0;
+
+		foreach ($data['products'] as &$product) {
+			$count += (int)$product['quantity'];
+			$product['brand'] = '';
+			$cart_id = $product['cart_id'];
+
+			foreach ($this->cart->getProducts() as $row) {
+				if ($row['cart_id'] == $cart_id) {
+					$info = $this->model_catalog_product->getProduct($row['product_id']);
+					$product['brand'] = $info ? $info['manufacturer'] : '';
+					$product['product_id'] = $row['product_id'];
+					break;
+				}
+			}
+		}
+
+		unset($product);
+
+		$subtotal = $this->cart->getSubTotal();
+		$free = (int)$m->get('free_shipping');
+
+		$data['tc'] = array(
+			'count'      => $count,
+			'count_text' => $count ? $count . ' ' . $m->plural($count, 'товар', 'товари', 'товарів') : '',
+			'total'      => $m->money($subtotal),
+			'ship_left'  => $free > $subtotal ? $m->money($free - $subtotal) : '',
+			'ship_pct'   => $free ? min(100, round($subtotal / $free * 100)) : 100,
+			'catalog'    => $m->links()['latest']
+		);
+	}
+
+	/* view/common/home/before */
+	public function home(&$route, &$data) {
+		$this->load->model('extension/tiarecolor/theme');
+		$this->load->model('tool/image');
+
+		$m = $this->model_extension_tiarecolor_theme;
+		$tc = $this->common();
+		$s = $m->settings();
+		$links = $tc['links'];
+
+		$home = array();
+
+		$home['hero'] = array();
+
+		foreach ((array)$s['hero'] as $slide) {
+			$home['hero'][] = array(
+				'image'  => $this->imageUrl(isset($slide['image']) ? $slide['image'] : ''),
+				'title'  => isset($slide['title']) ? $slide['title'] : '',
+				'script' => $this->imageUrl(isset($slide['script']) ? $slide['script'] : ''),
+				'script_alt' => isset($slide['script_alt']) ? $slide['script_alt'] : '',
+				'text'   => isset($slide['text']) ? html_entity_decode($slide['text'], ENT_QUOTES, 'UTF-8') : '',
+				'button' => isset($slide['button']) ? $slide['button'] : '',
+				'href'   => !empty($slide['href']) ? $slide['href'] : $links['special']
+			);
+		}
+
+		$home['marquee'] = (array)$s['marquee'];
+
+		// плитки категорій: перша велика — увесь каталог, далі — категорії з налаштувань
+		$home['tiles'] = array();
+		$total_all = $this->model_catalog_product->getTotalProducts(array());
+
+		foreach ((array)(isset($s['tiles']) ? $s['tiles'] : array()) as $i => $tile) {
+			$href = $links['latest'];
+			$count = $total_all;
+			$title = isset($tile['title']) ? $tile['title'] : '';
+
+			if (!empty($tile['category_id'])) {
+				foreach ($tc['categories'] as $category) {
+					if ($category['category_id'] == $tile['category_id']) {
+						$href = $category['href'];
+						$count = $category['total'];
+						$title = $title ?: $category['name'];
+					}
+				}
+			} elseif (!empty($tile['href'])) {
+				$href = $tile['href'];
+			}
+
+			$home['tiles'][] = array(
+				'title' => $title,
+				'image' => $this->imageUrl(isset($tile['image']) ? $tile['image'] : ''),
+				'href'  => $href,
+				'count' => $m->countText($count),
+				'light' => !empty($tile['light'])
+			);
+		}
+
+		$home['latest'] = $m->cards($m->latestIds(10));
+		$home['specials'] = $m->cards($m->specialIds(10));
+		$home['hits'] = $m->cards($m->hitIds(10));
+		$home['viewed'] = $m->cards($m->viewedIds(0, 10));
+
+		$promo = isset($s['promo']) ? $s['promo'] : array();
+		$home['promo'] = array(
+			'image' => $this->imageUrl(isset($promo['image']) ? $promo['image'] : ''),
+			'href'  => !empty($promo['href']) ? $promo['href'] : $links['special'],
+			'alt'   => isset($promo['alt']) ? $promo['alt'] : ''
+		);
+
+		$home['verify_image'] = $this->imageUrl(isset($s['verify_image']) ? $s['verify_image'] : '');
+		$home['verify_href'] = isset($tc['info']['masters']) ? $tc['info']['masters']['href'] : $links['register'];
+
+		// логотипи брендів: розміри підібрані під кожен логотип (налаштування brand_sizes), інакше — висота 40
+		$sizes = isset($s['brand_sizes']) ? (array)$s['brand_sizes'] : array();
+		$home['brands'] = array();
+
+		foreach ($tc['brands'] as $brand) {
+			if (!$brand['image'] || !is_file(DIR_IMAGE . $brand['image'])) {
+				continue;
+			}
+
+			$size = isset($sizes[$brand['manufacturer_id']]) ? $sizes[$brand['manufacturer_id']] : null;
+
+			if (!$size) {
+				$info = @getimagesize(DIR_IMAGE . $brand['image']);
+				$size = $info && $info[1] ? array((int)round(40 * $info[0] / $info[1]), 40) : array(120, 40);
+			}
+
+			$home['brands'][] = array_merge($brand, array('src' => $this->imageUrl($brand['image']), 'width' => $size[0], 'height' => $size[1]));
+		}
+
+		$home['reviews'] = array();
+
+		foreach ($this->latestReviews(3) as $review) {
+			$home['reviews'][] = array(
+				'author'  => $review['author'],
+				'rating'  => (int)$review['rating'],
+				'text'    => utf8_strlen($review['text']) > 220 ? utf8_substr($review['text'], 0, 217) . '…' : $review['text'],
+				'product' => $review['name'],
+				'href'    => $this->url->link('product/product', 'product_id=' . $review['product_id']),
+				'image'   => $review['image'] && is_file(DIR_IMAGE . $review['image']) ? $this->model_tool_image->resize($review['image'], 310, 376) : ''
+			);
+		}
+
+		$home['instagram'] = array();
+
+		foreach ((array)(isset($s['instagram']) ? $s['instagram'] : array()) as $image) {
+			$home['instagram'][] = $this->imageUrl($image);
+		}
+
+		$home['instagram_href'] = isset($s['socials']['instagram']) ? $s['socials']['instagram'] : '';
+		$home['instagram_tag'] = $s['instagram_tag'];
+		$home['seo_title'] = $s['home_seo_title'];
+		$home['seo_text'] = html_entity_decode($s['home_seo_text'], ENT_QUOTES, 'UTF-8');
+		$home['h1'] = $this->config->get('config_name');
+
+		$data['tc'] = $tc;
+		$data['home'] = $home;
+	}
+
+	private function latestReviews($limit) {
+		$query = $this->db->query("SELECT r.product_id, r.author, r.rating, r.text, pd.name, p.image FROM " . DB_PREFIX . "review r LEFT JOIN " . DB_PREFIX . "product p ON (r.product_id = p.product_id) LEFT JOIN " . DB_PREFIX . "product_description pd ON (p.product_id = pd.product_id) LEFT JOIN " . DB_PREFIX . "product_to_store p2s ON (p.product_id = p2s.product_id) WHERE r.status = '1' AND p.status = '1' AND p.date_available <= NOW() AND p2s.store_id = '" . (int)$this->config->get('config_store_id') . "' AND pd.language_id = '" . (int)$this->config->get('config_language_id') . "' ORDER BY r.date_added DESC LIMIT " . (int)$limit);
+
+		return $query->rows;
+	}
+
+	/* Шлях у папці image/ → URL (без зміни розміру: SVG, логотипи, банери вже потрібного розміру) */
+	private function imageUrl($path) {
+		if (!$path) {
+			return '';
+		}
+
+		if (preg_match('#^(https?:)?//#', $path) || strpos($path, 'catalog/view/') === 0) {
+			return $path;
+		}
+
+		if (!is_file(DIR_IMAGE . $path)) {
+			return '';
+		}
+
+		$base = $this->request->server['HTTPS'] ? $this->config->get('config_ssl') : $this->config->get('config_url');
+
+		return $base . 'image/' . str_replace(' ', '%20', $path);
+	}
+
+	/* view/product/category|search|special|manufacturer_info/before — сторінки зі списком товарів */
+	public function listing(&$route, &$data) {
+		$this->load->model('extension/tiarecolor/theme');
+		$this->load->model('catalog/product');
+
+		$m = $this->model_extension_tiarecolor_theme;
+		$tc = $this->common();
+
+		$cards = array();
+
+		if (!empty($data['products'])) {
+			$cards = $m->cards($data['products']);
+		}
+
+		$results = $m->results(isset($data['results']) ? $data['results'] : '');
+		$total = $results['total'] ?: count($cards);
+
+		$list = array();
+		$list['cards'] = $cards;
+		$list['total'] = $total;
+		$list['count_text'] = $total . ' ' . $m->plural($total, 'товар', 'товари', 'товарів');
+		$list['shown_text'] = $total ? 'Показано ' . ($results['to'] ?: count($cards)) . ' із ' . $total . ' ' . $m->plural($total, 'товару', 'товарів', 'товарів') : '';
+		$list['pager'] = $m->pager(isset($data['pagination']) ? $data['pagination'] : '');
+
+		// сортування: 5 варіантів макета; посилання будуємо з тих, що дає OpenCart (у них уже є фільтри й шлях)
+		$list['sorts'] = array();
+		$base = '';
+		$price_key = 'p.price';
+
+		if (!empty($data['sorts'])) {
+			foreach ($data['sorts'] as $sort) {
+				// на сторінці акцій ціна сортується як ps.price
+				if (preg_match('/^(p|ps)\.price-ASC$/', $sort['value'], $match)) {
+					$base = $sort['href'];
+					$price_key = $match[1] . '.price';
+				}
+			}
+		}
+
+		if ($base) {
+			$current = (isset($data['sort']) ? $data['sort'] : 'p.sort_order') . '-' . (isset($data['order']) ? strtoupper($data['order']) : 'ASC');
+			$variants = array(
+				'p.sort_order-ASC'   => 'за популярністю',
+				$price_key . '-ASC'  => 'спочатку дешевші',
+				$price_key . '-DESC' => 'спочатку дорожчі',
+				'p.date_added-DESC'  => 'новинки',
+				'rating-DESC'        => 'за рейтингом'
+			);
+
+			// getProductSpecials не вміє сортувати за датою
+			if ($price_key == 'ps.price') {
+				unset($variants['p.date_added-DESC']);
+			}
+
+			foreach ($variants as $value => $text) {
+				list($s, $o) = explode('-', $value);
+				$href = str_replace(array('sort=' . $price_key, 'order=ASC'), array('sort=' . $s, 'order=' . $o), $base);
+				$list['sorts'][] = array('value' => $value, 'text' => $text, 'href' => $href, 'active' => $value == $current);
+			}
+		}
+
+		$list['sort_text'] = 'за популярністю';
+
+		foreach ($list['sorts'] as $sort) {
+			if ($sort['active']) {
+				$list['sort_text'] = $sort['text'];
+			}
+		}
+
+		// розділи каталогу з лічильниками; активні — за поточним шляхом
+		$path = isset($this->request->get['path']) ? array_map('intval', explode('_', (string)$this->request->get['path'])) : array();
+		$list['nav'] = array();
+
+		foreach ($tc['categories'] as $category) {
+			if (!$category['total']) {
+				continue;
+			}
+
+			$children = array();
+
+			foreach ($category['children'] as $child) {
+				if ($child['total']) {
+					$children[] = array_merge($child, array('active' => in_array($child['category_id'], $path)));
+				}
+			}
+
+			$list['nav'][] = array_merge($category, array('children' => $children, 'active' => in_array($category['category_id'], $path), 'current' => end($path) == $category['category_id']));
+		}
+
+		$list['all_href'] = $tc['links']['latest'];
+		$list['all_total'] = $this->model_catalog_product->getTotalProducts(array());
+		$list['all_active'] = false;
+		$list['masters_href'] = isset($tc['info']['masters']) ? $tc['info']['masters']['href'] : $tc['links']['register'];
+
+		$data['tc'] = $tc;
+		$data['list'] = $list;
+	}
+
+	/* view/product/product/before — картка товару */
+	public function product(&$route, &$data) {
+		$this->load->model('extension/tiarecolor/theme');
+		$this->load->model('catalog/product');
+		$this->load->model('catalog/review');
+
+		$m = $this->model_extension_tiarecolor_theme;
+		$tc = $this->common();
+		$product_id = (int)$data['product_id'];
+		$info = $this->model_catalog_product->getProduct($product_id);
+
+		$p = array();
+		$p['sku'] = $info['sku'] ? $info['sku'] : $info['model'];
+		$p['brand'] = $info['manufacturer'];
+		$p['in_stock'] = (int)$info['quantity'] > 0;
+		$p['stock'] = $p['in_stock'] ? 'В наявності' : $info['stock_status'];
+		$p['rating'] = (int)$info['rating'];
+		$p['rating_value'] = $info['reviews'] ? number_format($this->avgRating($product_id), 1, '.', '') : '';
+		$p['reviews'] = (int)$info['reviews'];
+		$p['reviews_text'] = $p['reviews'] . ' ' . $m->plural($p['reviews'], 'відгук', 'відгуки', 'відгуків');
+		$p['reviews_gen'] = $p['reviews'] . ' ' . $m->plural($p['reviews'], 'відгуку', 'відгуків', 'відгуків');
+		$p['wishlist'] = in_array($product_id, $m->wishlistIds());
+		$p['flags'] = $m->flags($info);
+		$p['is_master'] = $m->isMaster();
+		$p['logged'] = $this->customer->isLogged();
+		$p['discount'] = ((float)$info['special'] > 0 && (float)$info['special'] < (float)$info['price']) ? (int)round((1 - $info['special'] / $info['price']) * 100) : 0;
+		$p['wholesale'] = !empty($data['discounts']) ? $data['discounts'][0] : null;
+		$p['free_shipping'] = $m->money((int)$m->get('free_shipping'));
+
+		// характеристики → дві колонки; група «Вкладки товару» → окремі блоки (короткий опис під назвою, спосіб застосування, склад, інструкція)
+		$specs = array(array('name' => 'Бренд', 'text' => $info['manufacturer']));
+		$tabs = array('usage' => '', 'ingredients' => '', 'manual' => '', 'volume' => '', 'lead' => '');
+
+		foreach ($data['attribute_groups'] as $group) {
+			foreach ($group['attribute'] as $attribute) {
+				$name = utf8_strtolower($attribute['name']);
+				$text = trim($attribute['text']);
+
+				if (utf8_strpos($name, 'спосіб застосування') === 0) {
+					$tabs['usage'] = $text;
+				} elseif (utf8_strpos($name, 'склад') === 0) {
+					$tabs['ingredients'] = $text;
+				} elseif (utf8_strpos($name, 'інструкція') === 0) {
+					$tabs['manual'] = $text;
+				} elseif (utf8_strpos($name, 'короткий опис') === 0) {
+					$tabs['lead'] = $text;
+				} else {
+					if (utf8_strpos($name, "об'єм") === 0 || utf8_strpos($name, 'об&#039;єм') === 0) {
+						$tabs['volume'] = $text;
+					}
+
+					$specs[] = array('name' => $attribute['name'], 'text' => $text);
+				}
+			}
+		}
+
+		$specs[] = array('name' => 'Артикул', 'text' => $p['sku']);
+		$half = (int)ceil(count($specs) / 2);
+		$p['specs'] = array(array_slice($specs, 0, $half), array_slice($specs, $half));
+
+		// спосіб застосування: кожен рядок — крок; рядок, що починається з «Увага», — попередження
+		$steps = array();
+		$notice = '';
+
+		foreach (preg_split('/\r\n|\r|\n/', html_entity_decode($tabs['usage'], ENT_QUOTES, 'UTF-8')) as $line) {
+			$line = trim(preg_replace('/^\d+[.)]\s*/u', '', trim($line)));
+
+			if ($line === '') {
+				continue;
+			}
+
+			if (preg_match('/^увага[.:!]?\s*/iu', $line)) {
+				$notice = trim(preg_replace('/^увага[.:!]?\s*/iu', '', $line));
+			} else {
+				$steps[] = htmlspecialchars($line, ENT_QUOTES, 'UTF-8');
+			}
+		}
+
+		$p['steps'] = $steps;
+		$p['notice'] = $notice ? htmlspecialchars($notice, ENT_QUOTES, 'UTF-8') : '';
+		$p['ingredients'] = $tabs['ingredients'] ? nl2br($tabs['ingredients']) : '';
+		$p['manual'] = $tabs['manual'] ? html_entity_decode($tabs['manual'], ENT_QUOTES, 'UTF-8') : '';
+		$p['volume'] = $tabs['volume'];
+		$p['lead'] = $tabs['lead'];
+
+		// опції: з картинками → вибір відтінку (дропдаун + плашки), без — «пігулки»
+		foreach ($data['options'] as &$option) {
+			$option['with_images'] = false;
+
+			foreach ($option['product_option_value'] as &$value) {
+				if (!empty($value['image'])) {
+					$option['with_images'] = true;
+				}
+
+				$value['price_value'] = (float)$info['special'] > 0 ? $info['special'] : $info['price'];
+			}
+
+			unset($value);
+		}
+
+		unset($option);
+
+		// відгуки (перша сторінка; наступні — через product/product/review)
+		$p['review_list'] = $this->reviewsHtml($product_id, 1);
+
+		// слайдери: супутні товари й переглянуті
+		$related = array();
+
+		foreach ($this->model_catalog_product->getProductRelated($product_id) as $row) {
+			$related[] = $row;
+		}
+
+		$p['related'] = $m->cards($related);
+		$p['viewed'] = $m->cards($m->viewedIds($product_id, 10));
+		$m->addViewed($product_id);
+
+		$p['loyalty_href'] = isset($tc['info']['loyalty']) ? $tc['info']['loyalty']['href'] : '';
+		$p['delivery_href'] = isset($tc['info']['delivery']) ? $tc['info']['delivery']['href'] : '';
+		$p['returns_href'] = isset($tc['info']['returns']) ? $tc['info']['returns']['href'] : '';
+
+		$data['tc'] = $tc;
+		$data['p'] = $p;
+	}
+
+	private function avgRating($product_id) {
+		$query = $this->db->query("SELECT AVG(rating) AS total FROM " . DB_PREFIX . "review WHERE product_id = '" . (int)$product_id . "' AND status = '1'");
+
+		return $query->row ? (float)$query->row['total'] : 0;
+	}
+
+	/* Список відгуків у розмітці макета (використовується і в product/review.twig) */
+	public function reviewsHtml($product_id, $page = 1) {
+		$this->load->model('catalog/review');
+		$this->load->model('extension/tiarecolor/theme');
+
+		$limit = 5;
+		$data = array('reviews' => array());
+
+		foreach ($this->model_catalog_review->getReviewsByProductId($product_id, ($page - 1) * $limit, $limit) as $result) {
+			$data['reviews'][] = $this->reviewRow($result);
+		}
+
+		$total = $this->model_catalog_review->getTotalReviewsByProductId($product_id);
+
+		$pagination = new Pagination();
+		$pagination->total = $total;
+		$pagination->page = $page;
+		$pagination->limit = $limit;
+		$pagination->url = $this->url->link('product/product/review', 'product_id=' . $product_id . '&page={page}');
+
+		$data['pager'] = $this->model_extension_tiarecolor_theme->pager($pagination->render());
+
+		return $this->load->view('extension/tiarecolor/reviews', $data);
+	}
+
+	private function reviewRow($result) {
+		$words = preg_split('/\s+/u', trim(html_entity_decode($result['author'], ENT_QUOTES, 'UTF-8')));
+		$initials = '';
+
+		foreach (array_slice($words, 0, 2) as $word) {
+			$initials .= utf8_strtoupper(utf8_substr($word, 0, 1));
+		}
+
+		$time = strtotime($result['date_added']);
+
+		return array(
+			'author'   => $result['author'],
+			'initials' => htmlspecialchars($initials, ENT_QUOTES, 'UTF-8'),
+			'text'     => nl2br($result['text']),
+			'rating'   => (int)$result['rating'],
+			'date'     => date('d.m.Y', $time),
+			'datetime' => date('Y-m-d', $time)
+		);
+	}
+
+	/* view/product/review/before — відгуки при перемиканні сторінок (AJAX) */
+	public function review(&$route, &$data) {
+		$product_id = isset($this->request->get['product_id']) ? (int)$this->request->get['product_id'] : 0;
+		$page = isset($this->request->get['page']) ? max(1, (int)$this->request->get['page']) : 1;
+
+		$data['tc_html'] = $this->reviewsHtml($product_id, $page);
+	}
+}

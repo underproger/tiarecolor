@@ -1,0 +1,199 @@
+{{ header }}
+  <main id="main">
+    {% if home.hero %}
+    <!-- ============ HERO ============ -->
+    <section class="hero" aria-roledescription="карусель" aria-label="Пропозиції" data-hero>
+      <div class="hero__track" data-hero-track>{% for slide in home.hero %}
+        <div class="hero__slide" role="group" aria-roledescription="слайд" aria-label="{{ loop.index }} з {{ home.hero|length }}">
+          {% if slide.image %}<img class="hero__media" src="{{ slide.image }}" alt="" width="1440" height="491"{% if loop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>{% endif %}
+          <div class="container hero__content">
+            {% if loop.first %}<h1 class="hero__title">{% else %}<h2 class="hero__title">{% endif %}{{ slide.title }}{% if slide.script %} <img class="hero__script" src="{{ slide.script }}" alt="{{ slide.script_alt }}" width="258" height="72">{% endif %}{% if loop.first %}</h1>{% else %}</h2>{% endif %}
+            {% if slide.text %}<p class="hero__text">{{ slide.text }}</p>{% endif %}
+            {% if slide.button %}<div class="hero__actions">
+              <a class="btn btn--dark btn--lg" href="{{ slide.href }}">{{ slide.button }}</a>
+            </div>{% endif %}
+          </div>
+        </div>{% endfor %}
+      </div>
+      <button class="hero__arrow hero__arrow--prev" type="button" aria-label="Попередній слайд" data-hero-prev><svg class="icon icon--arrow-left" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+      <button class="hero__arrow hero__arrow--next" type="button" aria-label="Наступний слайд" data-hero-next><svg class="icon icon--arrow-right" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+      <div class="dots hero__dots" data-hero-dots></div>
+    </section>
+    {% endif %}
+    
+    <div class="marquee marquee--pink">
+      <div class="marquee__track">
+        <ul class="marquee__list">{% for item in home.marquee %}<li class="marquee__item">{{ item }}</li>{% endfor %}{% for item in home.marquee %}<li class="marquee__item">{{ item }}</li>{% endfor %}</ul>
+        <ul class="marquee__list" aria-hidden="true">{% for item in home.marquee %}<li class="marquee__item">{{ item }}</li>{% endfor %}{% for item in home.marquee %}<li class="marquee__item">{{ item }}</li>{% endfor %}</ul>
+      </div>
+    </div>
+
+    {{ content_top }}
+
+    {% if home.tiles %}
+    <!-- ============ КАТЕГОРІЇ ============ -->
+    <section class="section categories-section">
+      <div class="container">
+        <div class="section-head"><h2 class="section-title">Категорії</h2><a class="link-more" href="{{ tc.links.latest }}">Усі категорії<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a></div>
+        <div class="categories">{% for tile in home.tiles %}{% if loop.first %}
+          <a class="cat-card cat-card--lg" href="{{ tile.href }}">
+            <img class="cat-card__img" src="{{ tile.image }}" alt="" width="598" height="414" loading="lazy">
+            <span class="cat-card__body">
+              <span class="cat-card__title">{{ tile.title }}</span>
+              <span class="cat-card__count">{{ tile.count }}</span>
+              <span class="btn btn--pink btn--sm cat-card__btn">Каталог<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></span>
+            </span>
+          </a>{% else %}
+          <a class="cat-card{% if tile.light %} cat-card--light{% endif %}" href="{{ tile.href }}">
+            <img class="cat-card__img" src="{{ tile.image }}" alt="" width="332" height="200" loading="lazy">
+            <span class="cat-card__body"><span class="cat-card__title">{{ tile.title }}</span><span class="cat-card__count">{{ tile.count }}</span></span>
+            <span class="cat-card__arrow"><svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></span>
+          </a>{% endif %}{% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if home.latest %}
+    <!-- ============ НОВИНКИ ============ -->
+    <section class="section section--beige products-section">
+      <div class="container"><div class="section-head"><h2 class="section-title">Новинки</h2><a class="link-more" href="{{ tc.links.latest }}">Усі товари<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a></div></div>
+      
+      <div class="slider" data-slider data-slider-auto>
+        <button class="slider__arrow slider__arrow--prev" type="button" data-slider-prev aria-label="Попередні товари"><svg class="icon icon--arrow-left" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+        <div class="slider__track" data-slider-track tabindex="0" aria-label="Новинки">{% for card in home.latest %}{{ card }}{% endfor %}
+        </div>
+        <button class="slider__arrow slider__arrow--next" type="button" data-slider-next aria-label="Наступні товари"><svg class="icon icon--arrow-right" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        <div class="dots slider__dots" data-slider-dots></div>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if home.specials %}
+    <!-- ============ АКЦІЇ ============ -->
+    <section class="section promo">
+      <div class="promo__inner">
+        {% if home.promo.image %}<a class="promo__banner" href="{{ home.promo.href }}">
+          <img src="{{ home.promo.image }}" alt="{{ home.promo.alt }}" width="460" height="469" loading="lazy">
+        </a>{% endif %}
+        <div class="promo__main">
+          <div class="section-head"><h2 class="section-title">Акції</h2><a class="link-more" href="{{ tc.links.special }}">Усі акції<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a></div>
+          
+      <div class="slider slider--promo" data-slider>
+        <button class="slider__arrow slider__arrow--prev" type="button" data-slider-prev aria-label="Попередні товари"><svg class="icon icon--arrow-left" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+        <div class="slider__track" data-slider-track tabindex="0" aria-label="Акції">{% for card in home.specials %}{{ card }}{% endfor %}
+        </div>
+        <button class="slider__arrow slider__arrow--next" type="button" data-slider-next aria-label="Наступні товари"><svg class="icon icon--arrow-right" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        <div class="dots slider__dots" data-slider-dots></div>
+      </div>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- ============ ВЕРИФІКАЦІЯ ============ -->
+    <section class="verify">
+      {% if home.verify_image %}<img class="verify__media" src="{{ home.verify_image }}" alt="" width="485" height="300" loading="lazy">{% endif %}
+      <div class="container verify__inner">
+        <h2 class="verify__title">Спеціальні умови після верифікації</h2>
+        <div class="verify__body">
+          <p class="verify__text">Зареєструйтесь як майстер або салон, підтвердіть статус — і отримайте доступ до спеціальних цін і бонусів за покупки.</p>
+          <a class="btn btn--white btn--lg verify__btn" href="{{ home.verify_href }}">Пройти верифікацію<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
+        </div>
+      </div>
+    </section>
+    
+    <div class="marquee marquee--dark">
+      <div class="marquee__track">
+        <ul class="marquee__list"><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li></ul>
+        <ul class="marquee__list" aria-hidden="true"><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li><li class="marquee__item">Для майстрів і студій</li></ul>
+      </div>
+    </div>
+
+    {% if home.hits %}
+    <!-- ============ БЕСТСЕЛЕРИ ============ -->
+    <section class="section products-section products-section--bordered">
+      <div class="container"><div class="section-head"><h2 class="section-title">Бестселери</h2><a class="link-more" href="{{ tc.links.hits }}">Усі бестселери<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a></div></div>
+      
+      <div class="slider" data-slider>
+        <button class="slider__arrow slider__arrow--prev" type="button" data-slider-prev aria-label="Попередні товари"><svg class="icon icon--arrow-left" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+        <div class="slider__track" data-slider-track tabindex="0" aria-label="Бестселери">{% for card in home.hits %}{{ card }}{% endfor %}
+        </div>
+        <button class="slider__arrow slider__arrow--next" type="button" data-slider-next aria-label="Наступні товари"><svg class="icon icon--arrow-right" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        <div class="dots slider__dots" data-slider-dots></div>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if home.brands %}
+    <!-- ============ БРЕНДИ ============ -->
+    <section class="brands" aria-label="Бренди">
+      <div class="container">
+        <ul class="brands__list">{% for brand in home.brands %}<li class="brands__item"><a href="{{ brand.href }}" aria-label="Товари бренду {{ brand.name }}"><img src="{{ brand.src }}" alt="{{ brand.name }}" width="{{ brand.width }}" height="{{ brand.height }}" loading="lazy"></a></li>{% endfor %}</ul>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if home.reviews %}
+    <!-- ============ ВІДГУКИ ============ -->
+    <section class="section section--beige reviews">
+      <div class="container">
+        <div class="section-head"><h2 class="section-title">Відгуки про товари</h2></div>
+        <div class="reviews__list">{% for review in home.reviews %}
+          <article class="review-card">
+            <h3 class="review-card__product"><a href="{{ review.href }}">{{ review.product }}</a></h3>
+            <div class="review-card__body">
+              {% if review.image %}<img class="review-card__img" src="{{ review.image }}" alt="{{ review.product }}" width="155" height="188" loading="lazy">{% endif %}
+              <div class="review-card__content">
+                <div class="review-card__author">{{ review.author }}</div>
+                <div class="rating rating--review"><span class="rating__stars" role="img" aria-label="Рейтинг {{ review.rating }} з 5">{% for i in 1..5 %}<svg class="icon icon--star{% if i <= review.rating %} is-active{% endif %}" aria-hidden="true"><use href="#i-star"></use></svg>{% endfor %}</span></div>
+                <p class="review-card__text">{{ review.text }}</p>
+                <a class="link-more link-more--sm review-card__more" href="{{ review.href }}#reviews">Детальніше<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
+              </div>
+            </div>
+          </article>{% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if home.instagram %}
+    <!-- ============ INSTAGRAM ============ -->
+    <section class="section insta">
+      <div class="container insta__head">
+        <h2 class="section-title">Слідкуйте за нами</h2>
+        {% if home.instagram_href %}<a class="insta__tag" href="{{ home.instagram_href }}" target="_blank" rel="noopener">{{ home.instagram_tag }}</a>{% endif %}
+      </div>
+      <div class="insta__grid">{% for image in home.instagram %}<a class="insta__item" href="{{ home.instagram_href }}" target="_blank" rel="noopener"><img src="{{ image }}" alt="Пост {{ home.instagram_tag }} в Instagram" width="202" height="252" loading="lazy"></a>{% endfor %}</div>
+    </section>
+    {% endif %}
+
+    {{ content_bottom }}
+
+    {% if home.seo_text %}
+    <!-- ============ SEO-ТЕКСТ ============ -->
+    <section class="seo">
+      <div class="container">
+        {% if home.seo_title %}<h2 class="seo__title">{{ home.seo_title }}</h2>{% endif %}
+        <div class="seo__text" id="seo-text" data-readmore>{{ home.seo_text }}</div>
+        <button class="link-more seo__toggle" type="button" aria-expanded="false" aria-controls="seo-text" data-readmore-toggle><span data-readmore-label>Читати повністю</span><svg class="icon icon--chevron-sm" aria-hidden="true"><use href="#i-chevron-sm"></use></svg></button>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if home.viewed %}
+    <!-- ============ РАНІШЕ ПЕРЕГЛЯНУТІ ============ -->
+    <section class="section products-section products-section--seen">
+      <div class="container"><div class="section-head section-head--center"><h2 class="section-title">Раніше переглянуті</h2></div></div>
+      
+      <div class="slider" data-slider data-slider-auto>
+        <button class="slider__arrow slider__arrow--prev" type="button" data-slider-prev aria-label="Попередні товари"><svg class="icon icon--arrow-left" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+        <div class="slider__track" data-slider-track tabindex="0" aria-label="Раніше переглянуті">{% for card in home.viewed %}{{ card }}{% endfor %}
+        </div>
+        <button class="slider__arrow slider__arrow--next" type="button" data-slider-next aria-label="Наступні товари"><svg class="icon icon--arrow-right" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        <div class="dots slider__dots" data-slider-dots></div>
+      </div>
+    </section>
+    {% endif %}
+
+{{ footer }}

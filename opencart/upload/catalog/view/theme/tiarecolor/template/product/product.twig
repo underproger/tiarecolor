@@ -1,0 +1,274 @@
+{{ header }}
+  <main id="main" class="product-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+
+      {{ content_top }}
+
+      <!-- ============ ТОВАР ============ -->
+      <section class="product" data-product>
+        <div class="product__aside">
+          <div class="gallery" data-gallery>
+            {% if images %}<div class="gallery__thumbs">
+              {% if thumb %}<button class="gallery__thumb is-active" type="button" data-gallery-thumb data-full="{{ popup }}" aria-label="Фото 1" aria-current="true">
+                <img src="{{ thumb }}" alt="" width="66" height="66" loading="lazy">
+              </button>{% endif %}{% for image in images %}
+              <button class="gallery__thumb" type="button" data-gallery-thumb data-full="{{ image.popup }}" aria-label="Фото {{ loop.index + 1 }}">
+                <img src="{{ image.thumb }}" alt="" width="66" height="66" loading="lazy">
+              </button>{% endfor %}
+            </div>{% endif %}
+            <div class="gallery__stage">
+              {% if popup %}<img class="gallery__main" src="{{ popup }}" alt="{{ heading_title }}" width="520" height="520" fetchpriority="high" data-gallery-main>
+              <button class="gallery__zoom" type="button" aria-label="Збільшити фото" data-gallery-zoom><svg class="icon icon--zoom" aria-hidden="true"><use href="#i-zoom"></use></svg></button>{% endif %}
+            </div>
+          </div>
+
+          {% if not p.is_master %}<div class="master-cta">
+            <div class="master-cta__text">
+              <div class="master-cta__title">Ви майстер або студія?</div>
+              <div class="master-cta__sub">Зареєструйтесь для спеціальних умов</div>
+            </div>
+            <a class="btn btn--white master-cta__btn" href="{{ tc.links.register }}"{% if not p.logged %} data-auth-open="register"{% endif %}>Зареєструватись<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
+          </div>{% endif %}
+          {% if p.manual %}<a class="btn btn--outline product__manual" href="{{ p.manual }}" download target="_blank" rel="noopener"><svg class="icon icon--download" aria-hidden="true"><use href="#i-download"></use></svg>Завантажити інструкцію</a>{% endif %}
+        </div>
+
+        <div class="product__info">
+          <div class="product__top">
+            <span class="product__sku">Артикул: {{ p.sku }}</span>
+            <button class="product__share" type="button" data-share><svg class="icon icon--share" aria-hidden="true"><use href="#i-share"></use></svg><span data-share-label>Поділитися</span></button>
+          </div>
+          <h1 class="product__title">{{ heading_title }}</h1>
+          <div class="product__status">
+            {% if p.in_stock %}<span class="stock stock--in"><svg class="icon icon--check" aria-hidden="true"><use href="#i-check"></use></svg>{{ p.stock }}</span>{% else %}<span class="stock stock--out">{{ p.stock }}</span>{% endif %}
+            {% if review_status %}<div class="product__rating">
+              <span class="rating__stars" role="img" aria-label="Рейтинг {{ p.rating }} з 5">{% for i in 1..5 %}<svg class="icon icon--star{% if i <= p.rating %} is-active{% endif %}" aria-hidden="true"><use href="#i-star"></use></svg>{% endfor %}</span>
+              {% if p.rating_value %}<b class="product__rating-value">{{ p.rating_value }}</b>{% endif %}
+              <a class="product__rating-link" href="#reviews" data-open-reviews>{% if p.reviews %}{{ p.reviews_text }}{% else %}Залишити відгук{% endif %}</a>
+            </div>{% endif %}
+          </div>
+          {% if p.lead %}<p class="product__lead">{{ p.lead }}</p>{% endif %}
+
+          <form class="product__form" action="{{ tc.links.cart }}" method="post" data-product-form>
+            <input type="hidden" name="product_id" value="{{ product_id }}">
+            {% if p.volume %}<fieldset class="option">
+              <legend class="option__label">Об'єм:</legend>
+              <div class="option__pills">
+                <label class="pill"><input type="radio" name="tc_volume" value="{{ p.volume }}" checked><span>{{ p.volume }} мл</span></label>
+              </div>
+            </fieldset>{% endif %}
+
+            {% for option in options %}{% if option.type == 'radio' or option.type == 'select' or option.type == 'image' %}{% if option.with_images %}
+            <div class="option">
+              <div class="option__label" id="opt-label-{{ option.product_option_id }}">{{ option.name }}: <span class="option__value" data-shade-name>{{ option.product_option_value[0].name }}</span></div>
+              <div class="shade-select" data-shade-select>
+                <input type="hidden" name="option[{{ option.product_option_id }}]" value="{{ option.product_option_value[0].product_option_value_id }}" data-shade-input>
+                <button class="shade-select__btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="opt-label-{{ option.product_option_id }}" data-shade-toggle>
+                  <img class="shade-select__img" src="{{ option.product_option_value[0].image }}" alt="" width="35" height="35" data-shade-img>
+                  <span class="shade-select__name" data-shade-name>{{ option.product_option_value[0].name }}</span>
+                  {% if price %}<b class="shade-select__price" data-shade-price>{% if special %}{{ special }}{% else %}{{ price }}{% endif %}</b>{% endif %}
+                  <svg class="icon icon--chevron-sel shade-select__chevron" aria-hidden="true"><use href="#i-chevron-sel"></use></svg>
+                </button>
+                <ul class="shade-select__list" role="listbox" aria-labelledby="opt-label-{{ option.product_option_id }}" tabindex="-1" hidden data-shade-list>{% for value in option.product_option_value %}
+                  <li class="shade-select__option{% if loop.first %} is-selected{% endif %}" role="option" id="shade-opt-{{ value.product_option_value_id }}" aria-selected="{% if loop.first %}true{% else %}false{% endif %}" data-shade="{{ loop.index0 }}" data-name="{{ value.name }}" data-value="{{ value.product_option_value_id }}" data-price-text="{% if special %}{{ special }}{% else %}{{ price }}{% endif %}{% if value.price %} ({{ value.price_prefix }}{{ value.price }}){% endif %}" data-img="{{ value.image }}">
+                    <img src="{{ value.image }}" alt="" width="35" height="35" loading="lazy"><span>{{ value.name }}</span>{% if price %}<b>{% if special %}{{ special }}{% else %}{{ price }}{% endif %}</b>{% endif %}
+                  </li>{% endfor %}
+                </ul>
+              </div>
+              <div class="swatches">{% for value in option.product_option_value %}
+                <button class="swatch{% if loop.first %} is-active{% endif %}" type="button" data-shade="{{ loop.index0 }}" aria-label="{{ option.name }} {{ value.name }}" aria-pressed="{% if loop.first %}true{% else %}false{% endif %}"><img src="{{ value.image }}" alt="" width="36" height="36"></button>{% endfor %}
+              </div>
+            </div>{% else %}
+            <fieldset class="option">
+              <legend class="option__label">{{ option.name }}:</legend>
+              <div class="option__pills">{% for value in option.product_option_value %}
+                <label class="pill"><input type="radio" name="option[{{ option.product_option_id }}]" value="{{ value.product_option_value_id }}"{% if loop.first %} checked{% endif %}><span>{{ value.name }}{% if value.price %} ({{ value.price_prefix }}{{ value.price }}){% endif %}</span></label>{% endfor %}
+              </div>
+            </fieldset>{% endif %}{% elseif option.type == 'checkbox' %}
+            <fieldset class="option">
+              <legend class="option__label">{{ option.name }}:</legend>
+              <div class="option__pills">{% for value in option.product_option_value %}
+                <label class="pill"><input type="checkbox" name="option[{{ option.product_option_id }}][]" value="{{ value.product_option_value_id }}"><span>{{ value.name }}{% if value.price %} ({{ value.price_prefix }}{{ value.price }}){% endif %}</span></label>{% endfor %}
+              </div>
+            </fieldset>{% elseif option.type == 'text' or option.type == 'textarea' %}
+            <label class="field option"><span class="option__label">{{ option.name }}{% if option.required %} *{% endif %}</span><input type="text" name="option[{{ option.product_option_id }}]" value="{{ option.value }}"{% if option.required %} required{% endif %}></label>{% endif %}{% endfor %}
+
+            {% if price %}<div class="product__prices">
+              <div class="product__price">
+                {% if special %}<div class="product__old"><s>{{ price }}</s>{% if p.discount %}<span class="discount">-{{ p.discount }}%</span>{% endif %}</div>
+                <div class="product__current">{{ special }}</div>{% else %}
+                <div class="product__current">{{ price }}</div>{% endif %}
+              </div>
+              {% if p.wholesale %}<div class="wholesale"><b>{{ p.wholesale.price }}</b> від {{ p.wholesale.quantity }} шт.</div>{% endif %}
+            </div>{% endif %}
+
+            <label class="product__qty-label" for="qty">Кількість, шт:</label>
+            <div class="product__buy">
+              <div class="qty" data-qty>
+                <button class="qty__btn" type="button" aria-label="Менше" data-qty-minus><svg class="icon icon--minus" aria-hidden="true"><use href="#i-minus"></use></svg></button>
+                <input class="qty__input" id="qty" name="quantity" type="number" inputmode="numeric" min="{{ minimum }}" max="999" value="{{ minimum }}">
+                <button class="qty__btn" type="button" aria-label="Більше" data-qty-plus><svg class="icon icon--plus" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+              </div>
+              <button class="btn-cart" type="submit"{% if not p.in_stock and not tc.stock_checkout %} {% endif %}><svg class="icon icon--bag-lg" aria-hidden="true"><use href="#i-bag-lg"></use></svg><span>Купити</span></button>
+              <button class="fav-btn" type="button" aria-label="{% if p.wishlist %}Видалити з обраного{% else %}Додати в обране{% endif %}" aria-pressed="{% if p.wishlist %}true{% else %}false{% endif %}" data-fav data-product-id="{{ product_id }}"><svg class="icon icon--heart" aria-hidden="true"><use href="#i-heart"></use></svg></button>
+            </div>
+            <p class="product__error" role="alert" hidden data-product-error></p>
+            {% if p.loyalty_href %}<a class="product__coins" href="{{ p.loyalty_href }}"><svg class="icon icon--adv-gift" aria-hidden="true"><use href="#i-adv-gift"></use></svg><span>{% if reward %}За покупку нарахуємо {{ reward }} beauty coins — {% else %}За покупку нарахуємо beauty coins — {% endif %}<u>як працює програма лояльності</u></span></a>{% endif %}
+          </form>
+
+          <ul class="perks">
+            <li class="perks__item"><a class="perks__link" href="{{ p.delivery_href }}"><svg class="icon icon--truck-o" aria-hidden="true"><use href="#i-truck-o"></use></svg><span><b>Нова Пошта</b> 1–2 дні ·<br>безкоштовно від {{ p.free_shipping }}</span></a></li>
+            <li class="perks__item"><a class="perks__link" href="{{ p.delivery_href }}"><svg class="icon icon--card" aria-hidden="true"><use href="#i-card"></use></svg><span><b>Оплата</b> карткою онлайн,<br>Apple / Google Pay</span></a></li>
+            <li class="perks__item"><svg class="icon icon--shield" aria-hidden="true"><use href="#i-shield"></use></svg><span><b>Оригінальна продукція,</b><br>гарантія якості</span></li>
+            <li class="perks__item"><a class="perks__link" href="{{ p.returns_href }}"><svg class="icon icon--return" aria-hidden="true"><use href="#i-return"></use></svg><span><b>Обмін і повернення</b><br>протягом 14 днів</span></a></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ============ ТАБИ ============ -->
+      <section class="product-tabs" data-tabs>
+        <div class="tabs" role="tablist" aria-label="Інформація про товар">
+          <button class="tabs__tab is-active" type="button" role="tab" id="tab-desc" aria-controls="panel-desc" aria-selected="true">Опис</button>
+          <button class="tabs__tab" type="button" role="tab" id="tab-specs" aria-controls="panel-specs" aria-selected="false" tabindex="-1">Характеристики</button>
+          {% if p.steps %}<button class="tabs__tab" type="button" role="tab" id="tab-usage" aria-controls="panel-usage" aria-selected="false" tabindex="-1">Спосіб застосування</button>{% endif %}
+          {% if p.ingredients %}<button class="tabs__tab" type="button" role="tab" id="tab-ingr" aria-controls="panel-ingr" aria-selected="false" tabindex="-1">Склад</button>{% endif %}
+          {% if review_status %}<button class="tabs__tab" type="button" role="tab" id="tab-reviews" aria-controls="reviews" aria-selected="false" tabindex="-1" data-tab-reviews>Відгуки <span class="tabs__count">({{ p.reviews }})</span></button>{% endif %}
+        </div>
+
+        <div class="product-tabs__body">
+          <div class="tab-panel tab-panel--desc" role="tabpanel" id="panel-desc" aria-labelledby="tab-desc">
+            <div class="tab-panel__main">
+              <h2 class="tab-panel__title">Опис</h2>
+              <div class="text">{{ description }}</div>
+            </div>
+
+            <aside class="referral">
+              <h2 class="referral__title">Реферальна програма</h2>
+              <ol class="referral__steps">
+                <li><b>Поділися любов'ю до краси</b><span>Надішли подрузі своє персональне запрошення до нашого магазину</span></li>
+                <li><b>Подаруй їй приємну знижку</b><span>Твоя подруга отримає −10% на перше замовлення</span></li>
+                <li><b>Насолоджуйся власними бонусами</b><span>Отримуй бонуси за покупки запрошених друзів і витрачай їх на улюблені beauty-знахідки</span></li>
+              </ol>
+              {% if p.loyalty_href %}<a class="btn btn--pink referral__btn" href="{{ p.loyalty_href }}">Детальніше</a>{% endif %}
+            </aside>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-specs" aria-labelledby="tab-specs" hidden>
+            <h2 class="tab-panel__title">Характеристики</h2>
+            <div class="specs">{% for column in p.specs %}
+              <dl class="specs__col">{% for spec in column %}<div><dt>{{ spec.name }}</dt><dd>{{ spec.text }}</dd></div>{% endfor %}</dl>{% endfor %}
+            </div>
+          </div>
+
+          {% if p.steps %}<div class="tab-panel" role="tabpanel" id="panel-usage" aria-labelledby="tab-usage" hidden>
+            <h2 class="tab-panel__title">Спосіб застосування</h2>
+            <ol class="howto">{% for step in p.steps %}
+                <li class="howto__step"><span class="howto__num">{{ loop.index < 10 ? '0' ~ loop.index : loop.index }}</span><span class="howto__text">{{ step }}</span>{% if not loop.last %}<svg class="icon icon--arrow-step howto__arrow" aria-hidden="true"><use href="#i-arrow-step"></use></svg>{% endif %}</li>{% endfor %}
+            </ol>
+            {% if p.notice %}<p class="notice"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span><b>Увага.</b> {{ p.notice }}</span></p>{% endif %}
+          </div>{% endif %}
+
+          {% if p.ingredients %}<div class="tab-panel" role="tabpanel" id="panel-ingr" aria-labelledby="tab-ingr" hidden>
+            <h2 class="tab-panel__title">Склад</h2>
+            <div class="text"><p>{{ p.ingredients }}</p></div>
+          </div>{% endif %}
+        </div>
+      </section>
+    </div>
+
+    {% if review_status %}
+    <!-- ============ ВІДГУКИ ============ -->
+    <section class="p-reviews" id="reviews" data-reviews>
+      <div class="container">
+        <h2 class="section-title p-reviews__title">Відгуки <span class="p-reviews__count">({{ p.reviews }})</span></h2>
+        <div class="p-reviews__grid">
+          <div class="p-reviews__aside">
+            {% if p.reviews %}<div class="rating-summary">
+              <div class="rating-summary__value">{{ p.rating_value }}</div>
+              <div class="rating-summary__row"><span class="rating__stars rating__stars--lg" role="img" aria-label="Рейтинг {{ p.rating }} з 5">{% for i in 1..5 %}<svg class="icon icon--star{% if i <= p.rating %} is-active{% endif %}" aria-hidden="true"><use href="#i-star"></use></svg>{% endfor %}</span><span>на основі <a href="#reviews-list">{{ p.reviews_gen }}</a></span></div>
+              <div class="rating-summary__caption">Середня оцінка наших клієнтів</div>
+            </div>{% else %}<p class="rating-summary__caption">Поки що відгуків немає — будьте першими.</p>{% endif %}
+            <button class="btn btn--pink p-reviews__write" type="button" aria-haspopup="dialog" aria-controls="review-form" data-review-open>Залишити відгук</button>
+          </div>
+          <div class="p-reviews__main" id="reviews-list" data-reviews-list>{{ p.review_list }}</div>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if p.related %}
+    <!-- ============ З ЦИМ ТОВАРОМ ЧАСТО КУПУЮТЬ ============ -->
+    <section class="section section--beige products-section products-section--fbt">
+      <div class="container"><div class="section-head"><h2 class="section-title">З цим товаром часто купують</h2></div></div>
+      
+      <div class="slider" data-slider>
+        <button class="slider__arrow slider__arrow--prev" type="button" data-slider-prev aria-label="Попередні товари"><svg class="icon icon--arrow-left" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+        <div class="slider__track" data-slider-track tabindex="0" aria-label="З цим товаром часто купують">{% for card in p.related %}{{ card }}{% endfor %}
+        </div>
+        <button class="slider__arrow slider__arrow--next" type="button" data-slider-next aria-label="Наступні товари"><svg class="icon icon--arrow-right" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        <div class="dots slider__dots" data-slider-dots></div>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if p.viewed %}
+    <!-- ============ РАНІШЕ ПЕРЕГЛЯНУТІ ============ -->
+    <section class="section products-section products-section--seen-left">
+      <div class="container"><div class="section-head"><h2 class="section-title">Раніше переглянуті</h2></div></div>
+      
+      <div class="slider" data-slider>
+        <button class="slider__arrow slider__arrow--prev" type="button" data-slider-prev aria-label="Попередні товари"><svg class="icon icon--arrow-left" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+        <div class="slider__track" data-slider-track tabindex="0" aria-label="Раніше переглянуті">{% for card in p.viewed %}{{ card }}{% endfor %}
+        </div>
+        <button class="slider__arrow slider__arrow--next" type="button" data-slider-next aria-label="Наступні товари"><svg class="icon icon--arrow-right" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        <div class="dots slider__dots" data-slider-dots></div>
+      </div>
+    </section>
+    {% endif %}
+
+    {{ content_bottom }}
+
+  {% if review_status %}
+  <!-- ============ ФОРМА ВІДГУКУ ============ -->
+  <dialog class="modal review-modal" id="review-form" aria-labelledby="review-form-title" data-review-dialog>
+    <button class="modal__close" type="button" aria-label="Закрити" data-modal-close><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    {% if review_guest %}
+    <form class="review-form" action="index.php?route=product/product/write&amp;product_id={{ product_id }}" method="post" novalidate data-review-form>
+      <h2 class="modal__title" id="review-form-title">Ваш відгук</h2>
+      <div class="review-form__product">{% if thumb %}<img src="{{ thumb }}" alt="" width="56" height="56">{% endif %}{{ heading_title }}</div>
+      <p class="auth__error" role="alert" hidden data-review-error></p>
+      <fieldset class="rate" data-rate>
+        <legend class="field__label">Оцінка <i aria-hidden="true">*</i></legend>
+        <div class="rate__row">
+          <div class="rate__stars"><input class="visually-hidden" type="radio" id="rate-1" name="rating" value="1" required><label for="rate-1" title="Погано"><svg class="icon icon--star" aria-hidden="true"><use href="#i-star"></use></svg><span class="visually-hidden">1 з 5 — Погано</span></label><input class="visually-hidden" type="radio" id="rate-2" name="rating" value="2" required><label for="rate-2" title="Так собі"><svg class="icon icon--star" aria-hidden="true"><use href="#i-star"></use></svg><span class="visually-hidden">2 з 5 — Так собі</span></label><input class="visually-hidden" type="radio" id="rate-3" name="rating" value="3" required><label for="rate-3" title="Нормально"><svg class="icon icon--star" aria-hidden="true"><use href="#i-star"></use></svg><span class="visually-hidden">3 з 5 — Нормально</span></label><input class="visually-hidden" type="radio" id="rate-4" name="rating" value="4" required><label for="rate-4" title="Добре"><svg class="icon icon--star" aria-hidden="true"><use href="#i-star"></use></svg><span class="visually-hidden">4 з 5 — Добре</span></label><input class="visually-hidden" type="radio" id="rate-5" name="rating" value="5" required><label for="rate-5" title="Відмінно"><svg class="icon icon--star" aria-hidden="true"><use href="#i-star"></use></svg><span class="visually-hidden">5 з 5 — Відмінно</span></label></div>
+          <span class="rate__hint" data-rate-hint aria-hidden="true">Оберіть оцінку</span>
+        </div>
+      </fieldset>
+      <label class="field"><span class="field__label">Ім’я <i aria-hidden="true">*</i></span><input type="text" name="name" value="{{ customer_name }}" autocomplete="given-name" placeholder="Як до вас звертатися" minlength="3" maxlength="25" required></label>
+      <label class="field"><span class="field__label">Відгук <i aria-hidden="true">*</i></span><textarea name="text" rows="5" minlength="25" maxlength="1000" placeholder="Як лягає, який результат, чи рекомендуєте (від 25 символів)" required></textarea></label>
+      {{ captcha }}
+      <button class="btn btn--dark btn--block" type="submit">Надіслати відгук</button>
+      <p class="review-form__note">Відгук з’явиться на сторінці після перевірки модератором.</p>
+    </form>
+    <div class="review-done" data-review-done hidden>
+      <span class="review-done__icon"><svg class="icon icon--check-thin" aria-hidden="true"><use href="#i-check-thin"></use></svg></span>
+      <h2 class="modal__title">Дякуємо за відгук!</h2>
+      <p>Він з’явиться на сторінці після перевірки модератором.</p>
+      <button class="btn btn--dark" type="button" data-modal-close>Добре</button>
+    </div>
+    {% else %}
+    <div class="review-done">
+      <h2 class="modal__title" id="review-form-title">Ваш відгук</h2>
+      <p>Щоб залишити відгук, увійдіть або зареєструйтесь.</p>
+      <a class="btn btn--dark" href="{{ tc.links.login }}" data-auth-open>Увійти</a>
+    </div>
+    {% endif %}
+  </dialog>
+  {% endif %}
+
+{{ footer }}
