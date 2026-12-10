@@ -1,0 +1,86 @@
+{{ header }}
+  <main id="main" class="cart-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li aria-current="page">Кошик</li>
+        </ol>
+      </nav>
+
+      <div class="page-head">
+        <div>
+          <h1 class="page-head__title">Кошик</h1>
+          <p class="page-head__sub" data-cart-label>{{ tc_cart.count_text }}</p>
+        </div>
+        <a class="link-more link-more--back" href="{{ tc_cart.catalog }}"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg>Продовжити покупки</a>
+      </div>
+      {% if error_warning %}<p class="product__error cart__warning" role="alert">{{ error_warning }}</p>{% endif %}
+      {% if attention %}<p class="product__error cart__warning" role="alert">{{ attention }}</p>{% endif %}
+
+      <div class="cart" data-cart>
+        <div class="cart__list">{% for item in tc_cart.items %}
+          <article class="cart-item" data-cart-item data-key="{{ item.cart_id }}">
+            <a class="cart-item__img" href="{{ item.href }}" tabindex="-1" aria-hidden="true">{% if item.thumb_lg %}<img src="{{ item.thumb_lg }}" alt="" width="110" height="110" loading="lazy">{% endif %}</a>
+            <div class="cart-item__info">
+              <div class="cart-item__brand">{{ item.brand }}</div>
+              <a class="cart-item__name" href="{{ item.href }}">{{ item.name }}{% if not item.stock %} <b class="cart-item__stock">— немає потрібної кількості</b>{% endif %}</a>
+              {% for option in item.option %}<div class="minicart__option">{{ option.name }}: {{ option.value }}</div>{% endfor %}
+              <div class="cart-item__price"><b>{{ item.price }}</b>{% if item.old %}<s class="cart-item__old">{{ item.old }}</s>{% endif %}</div>
+            </div>
+            <div class="qty cart-item__qty" data-qty>
+              <button class="qty__btn" type="button" aria-label="Менше" data-qty-minus><svg class="icon icon--minus" aria-hidden="true"><use href="#i-minus"></use></svg></button>
+              <input class="qty__input" type="number" inputmode="numeric" min="1" max="999" value="{{ item.quantity }}" aria-label="Кількість: {{ item.name }}">
+              <button class="qty__btn" type="button" aria-label="Більше" data-qty-plus><svg class="icon icon--plus" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+            </div>
+            <div class="cart-item__side">
+              <div class="cart-item__total" data-line-total>{{ item.line_total }}</div>
+              <button class="cart-item__remove" type="button" data-cart-remove><svg class="icon icon--trash" aria-hidden="true"><use href="#i-trash"></use></svg>Видалити</button>
+            </div>
+          </article>{% endfor %}
+        </div>
+
+        <aside class="summary" aria-label="Разом">
+          <h2 class="summary__title">Разом</h2>
+          <dl class="summary__rows">
+            <div><dt>Товари (<span data-sum-count>{{ tc_cart.count }}</span>)</dt><dd data-sum-subtotal>{{ tc_cart.regular }}</dd></div>
+            {% if tc_cart.discount %}<div><dt>Знижка за акціями</dt><dd data-sum-discount>{{ tc_cart.discount }}</dd></div>{% endif %}
+            {% for row in tc_cart.rows %}<div><dt>{{ row.title }}</dt><dd>{{ row.text }}</dd></div>{% endfor %}
+            <div><dt>Доставка</dt><dd data-sum-ship>{{ tc_cart.shipping }}</dd></div>
+          </dl>
+          {% if tc_cart.ship_left %}<div class="ship-progress summary__ship" data-ship-progress data-free="{{ tc_cart.free }}">
+            <p class="ship-progress__text">До безкоштовної доставки — ще <b data-ship-left>{{ tc_cart.ship_left }}</b></p>
+            <span class="ship-progress__bar"><span class="ship-progress__fill" data-ship-fill style="width:{{ tc_cart.ship_pct }}%"></span></span>
+          </div>{% endif %}
+          {% if tc_cart.coupon_enabled %}<form class="promo-code{% if tc_cart.coupon %} is-applied{% endif %}" action="#" data-promo>
+            <input class="promo-code__input" type="text" name="coupon" value="{{ tc_cart.coupon }}" placeholder="Промокод" aria-label="Промокод" autocomplete="off">
+            <button class="promo-code__btn" type="submit">Ок</button>
+          </form>{% endif %}
+          <div class="summary__total"><span>До сплати</span><span data-sum-total>{{ tc_cart.total }}</span></div>
+          <a class="btn summary__btn" href="{{ tc_cart.checkout }}" data-bottom-bar-target>Оформити замовлення</a>
+          <p class="summary__note"><svg class="icon icon--adv-card" aria-hidden="true"><use href="#i-adv-card"></use></svg><span>Тільки онлайн-оплата <span class="summary__sep">/</span> Без післясплати</span></p>
+          {% if tc_cart.loyalty %}<p class="summary__loyalty"><svg class="icon icon--adv-gift" aria-hidden="true"><use href="#i-adv-gift"></use></svg><span>За це замовлення нарахуємо beauty coins. <a href="{{ tc_cart.loyalty }}">Як працює програма лояльності</a></span></p>{% endif %}
+        </aside>
+      </div>
+    </div>
+
+    <!-- липка кнопка на телефоні: видно, поки блок «Разом» не прокручено в кадр -->
+    <div class="bottom-bar" data-bottom-bar hidden>
+      <div class="bottom-bar__sum"><span>До сплати</span><b data-sum-total>{{ tc_cart.total }}</b></div>
+      <a class="btn bottom-bar__btn" href="{{ tc_cart.checkout }}">Оформити замовлення</a>
+    </div>
+
+    {% if tc_cart.like %}
+    <section class="section section--beige products-section">
+      <div class="container"><div class="section-head"><h2 class="section-title">Вам також може сподобатись</h2></div></div>
+      
+      <div class="slider" data-slider>
+        <button class="slider__arrow slider__arrow--prev" type="button" data-slider-prev aria-label="Попередні товари"><svg class="icon icon--arrow-left" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+        <div class="slider__track" data-slider-track tabindex="0" aria-label="Вам також може сподобатись">{% for card in tc_cart.like %}{{ card }}{% endfor %}
+        </div>
+        <button class="slider__arrow slider__arrow--next" type="button" data-slider-next aria-label="Наступні товари"><svg class="icon icon--arrow-right" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        <div class="dots slider__dots" data-slider-dots></div>
+      </div>
+    </section>
+    {% endif %}
+{{ footer }}

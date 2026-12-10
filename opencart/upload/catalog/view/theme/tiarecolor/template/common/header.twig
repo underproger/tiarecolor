@@ -24,6 +24,7 @@
   <link rel="manifest" href="{{ tc.assets }}icons/site.webmanifest">
   <meta name="theme-color" content="#ffffff">
   <script src="{{ tc.jquery }}"></script>
+  <script>if (window.jQuery && !jQuery.fn.button) { jQuery.fn.button = function (s) { return this.each(function () { if (s === 'loading') this.disabled = true; else if (s === 'reset') this.disabled = false; }); }; }</script>
   {% for script in scripts %}<script src="{{ script }}"></script>
   {% endfor %}{% for analytic in analytics %}{{ analytic }}
   {% endfor %}

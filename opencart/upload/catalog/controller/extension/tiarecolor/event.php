@@ -645,6 +645,175 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		);
 	}
 
+	/* view/information/information/before — інформаційні сторінки */
+	public function information(&$route, &$data) {
+		$html = isset($data['description']) ? $data['description'] : '';
+
+		$data['tc'] = $this->common();
+		$data['tc_info'] = array(
+			// сторінки з вёрстки мають власний заголовок H1 і розмітку блоків; нові сторінки з адмінки — простий текст
+			'full'   => (bool)preg_match('/<h1[\s>]/i', $html),
+			'sprite' => $this->extraSprite($html),
+			'jsonld' => $this->faqJsonLd($html)
+		);
+	}
+
+	/* view/information/contact/before — контакти */
+	public function contact(&$route, &$data) {
+		$this->load->model('extension/tiarecolor/theme');
+
+		$data['tc'] = $this->common();
+		$data['tc_contact'] = array('messengers' => array());
+
+		foreach ((array)$this->model_extension_tiarecolor_theme->get('messengers', array()) as $m) {
+			if (!empty($m['key']) && !empty($m['href'])) {
+				$data['tc_contact']['messengers'][] = array(
+					'key'   => $m['key'],
+					'label' => isset($m['label']) ? $m['label'] : ucfirst($m['key']),
+					'value' => isset($m['value']) ? $m['value'] : '',
+					'href'  => $m['href'],
+					'blank' => (bool)preg_match('#^https?://#', $m['href'])
+				);
+			}
+		}
+	}
+
+	/* language/information/contact/after — заголовок сторінки «Контакти» (у мовному пакеті — «Зворотній зв’язок») */
+	public function langcontact(&$route, &$key, &$output) {
+		$this->language->set('heading_title', 'Контакти');
+	}
+
+	/* view/error/not_found/before — 404, а також порожній кошик і «товар / категорію не знайдено» (OpenCart рендерить їх цим же шаблоном) */
+	public function notfound(&$route, &$data) {
+		$data['tc'] = $this->common();
+
+		$current = $this->route();
+		$nf = array('title' => 'Сторінку не знайдено', 'text' => 'Можливо, її перенесли або в адресі помилка. Спробуйте пошук або загляньте в каталог.', 'cart' => false);
+
+		if ($current == 'checkout/cart') {
+			$nf = array('title' => 'Кошик', 'text' => 'У кошику поки порожньо. Додайте товари з каталогу — вони з’являться тут.', 'cart' => true);
+		} elseif ($current == 'product/product') {
+			$nf['title'] = 'Товар не знайдено';
+			$nf['text'] = 'Можливо, його вже немає в продажу. Перегляньте схожі товари в каталозі.';
+		} elseif ($current == 'product/category' || $current == 'product/manufacturer/info') {
+			$nf['title'] = 'Розділ не знайдено';
+		}
+
+		$data['tc_nf'] = $nf;
+	}
+
+	/* view/checkout/cart/before — сторінка кошика */
+	public function cartpage(&$route, &$data) {
+		$this->load->model('extension/tiarecolor/theme');
+
+		$m = $this->model_extension_tiarecolor_theme;
+		$tc = $this->common();
+
+		$summary = $m->cartSummary();
+
+		// «Вам також може сподобатись»: хіти, яких ще немає в кошику
+		$in_cart = array();
+
+		foreach ($summary['items'] as $item) {
+			$in_cart[] = (int)$item['product_id'];
+		}
+
+		$like = array_values(array_diff($m->hitIds(20), $in_cart));
+
+		if (count($like) < 4) {
+			$like = array_values(array_unique(array_merge($like, array_diff($m->latestIds(12), $in_cart))));
+		}
+
+		$summary['like'] = $m->cards(array_slice($like, 0, 10));
+		$summary['coupon'] = isset($this->session->data['coupon']) ? $this->session->data['coupon'] : '';
+		$summary['coupon_enabled'] = (bool)$this->config->get('total_coupon_status');
+		$summary['checkout'] = $this->url->link('extension/tiarecolor/checkout', '', true);
+		$summary['catalog'] = $tc['links']['latest'];
+		$summary['loyalty'] = isset($tc['info']['loyalty']) ? $tc['info']['loyalty']['href'] : '';
+
+		$data['tc'] = $tc;
+		$data['tc_cart'] = $summary;
+	}
+
+	/* view/extension/tiarecolor/checkout/before — оформлення */
+	public function checkoutpage(&$route, &$data) {
+		$data['tc'] = $this->common();
+	}
+
+	/* view/common/success/before — «Дякуємо за замовлення», «Акаунт створено» тощо */
+	public function success(&$route, &$data) {
+		$tc = $this->common();
+		$current = $this->route();
+
+		$data['tc'] = $tc;
+		$data['tc_success'] = array(
+			'order'   => $current == 'checkout/success',
+			'account' => strpos($current, 'account/') === 0,
+			'catalog' => $tc['links']['latest'],
+			'orders'  => $this->customer->isLogged() ? $tc['links']['order'] : ''
+		);
+	}
+
+	/* controller/checkout/checkout/before — стандартне оформлення → одна сторінка теми */
+	public function checkoutredirect(&$route, &$args) {
+		$this->response->redirect($this->url->link('extension/tiarecolor/checkout', '', true));
+	}
+
+	/* language/extension/payment/bank_transfer/after — поки немає модуля еквайрингу: оплата карткою за посиланням від менеджера */
+	public function langbank(&$route, &$key, &$output) {
+		$this->language->set('text_title', 'Оплата карткою онлайн');
+		$this->language->set('text_instruction', 'Оплата карткою онлайн');
+		$this->language->set('text_description', 'Після підтвердження замовлення менеджер надішле посилання для оплати карткою Visa / Mastercard, Apple Pay або Google Pay.');
+		$this->language->set('text_payment', 'Замовлення відправимо після надходження оплати.');
+	}
+
+	/* Іконки, яких немає в загальному спрайті шапки (іконки інфосторінок, контактів, кабінету): лише ті, що є в розмітці */
+	public function extraSprite($html) {
+		if (!preg_match_all('/#i-([a-z0-9-]+)/', $html, $m)) {
+			return '';
+		}
+
+		$this->load->model('extension/tiarecolor/theme');
+
+		$file = DIR_TEMPLATE . $this->model_extension_tiarecolor_theme->themeDir() . '/assets/sprite-extra.svg';
+
+		if (!is_file($file)) {
+			return '';
+		}
+
+		$svg = file_get_contents($file);
+		$out = '';
+
+		foreach (array_unique($m[1]) as $id) {
+			if (preg_match('#<symbol[^>]*\bid="i-' . preg_quote($id, '#') . '".*?</symbol>#s', $svg, $symbol)) {
+				$out .= $symbol[0];
+			}
+		}
+
+		return $out ? '<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" style="display:none">' . $out . '</svg>' : '';
+	}
+
+	/* FAQPage для пошуковиків — з блоків <details class="faq-item"> */
+	private function faqJsonLd($html) {
+		if (!preg_match_all('#<details[^>]*class="faq-item[^"]*"[^>]*>\s*<summary[^>]*>\s*<span>(.*?)</span>.*?</summary>\s*<div class="faq-item__a">(.*?)</div>\s*</details>#s', $html, $m, PREG_SET_ORDER)) {
+			return '';
+		}
+
+		$items = array();
+
+		foreach ($m as $row) {
+			$items[] = array(
+				'@type' => 'Question',
+				'name' => trim(html_entity_decode(strip_tags($row[1]), ENT_QUOTES, 'UTF-8')),
+				'acceptedAnswer' => array('@type' => 'Answer', 'text' => trim(strip_tags($row[2], '<a><b><br>')))
+			);
+		}
+
+		$json = array('@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $items);
+
+		return '<script type="application/ld+json">' . json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
+	}
+
 	/* view/product/review/before — відгуки при перемиканні сторінок (AJAX) */
 	public function review(&$route, &$data) {
 		$product_id = isset($this->request->get['product_id']) ? (int)$this->request->get['product_id'] : 0;

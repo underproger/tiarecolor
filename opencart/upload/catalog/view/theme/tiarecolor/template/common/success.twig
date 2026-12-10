@@ -1,0 +1,24 @@
+{{ header }}
+  <main id="main" class="info-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+    </div>
+    <div class="info">
+      <header class="info-head info-head--center">
+        {% if tc_success.order %}<span class="review-done__icon success__icon"><svg class="icon icon--check-thin" aria-hidden="true"><use href="#i-check-thin"></use></svg></span>{% endif %}
+        <h1 class="info-head__title">{{ heading_title }}</h1>
+      </header>
+      <div class="info__body success">
+        <div class="text success__text">{{ text_message }}</div>
+        <div class="not-found__actions">
+          {% if tc_success.orders %}<a class="btn btn--outline btn--lg" href="{{ tc_success.orders }}">Мої замовлення</a>{% endif %}
+          <a class="btn btn--dark btn--lg" href="{% if tc_success.order %}{{ tc_success.catalog }}{% else %}{{ continue }}{% endif %}">{% if tc_success.order %}Продовжити покупки{% else %}Продовжити{% endif %}</a>
+        </div>
+      </div>
+    </div>
+{{ footer }}

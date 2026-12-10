@@ -1,0 +1,582 @@
+<?php
+/**
+ * Tiarecolor — оформлення замовлення на одній сторінці (макет checkout.html).
+ *   index.php?route=extension/tiarecolor/checkout          — сторінка (ЧПУ /oformlennia)
+ *   index.php?route=extension/tiarecolor/checkout/confirm  — POST: перевірка, створення замовлення, форма оплати (JSON)
+ * Доставка й оплата — будь-які увімкнені розширення OpenCart/ocStore (доставка tiarecolor_np, оплата bank_transfer тощо).
+ * Замовлення створюється так само, як у стандартному checkout/confirm; далі — контролер розширення оплати
+ * (його кнопка #button-confirm натискається автоматично), він веде на checkout/success.
+ */
+class ControllerExtensionTiarecolorCheckout extends Controller {
+
+	public function index() {
+		if ($redirect = $this->cartRedirect()) {
+			$this->response->redirect($redirect);
+
+			return;
+		}
+
+		$this->load->model('extension/tiarecolor/theme');
+		$this->load->language('checkout/checkout');
+
+		$m = $this->model_extension_tiarecolor_theme;
+
+		$this->document->setTitle('Оформлення замовлення');
+
+		if (method_exists($this->document, 'setRobots')) {
+			$this->document->setRobots('noindex,nofollow');
+		}
+
+		$data['breadcrumbs'] = array(
+			array('text' => 'Головна', 'href' => $this->url->link('common/home')),
+			array('text' => 'Кошик', 'href' => $this->url->link('checkout/cart')),
+			array('text' => 'Оформлення замовлення', 'href' => $this->url->link('extension/tiarecolor/checkout', '', true))
+		);
+
+		// контакти: збережене з попередньої спроби → дані покупця
+		$saved = isset($this->session->data['tc_checkout']) ? (array)$this->session->data['tc_checkout'] : array();
+		$customer = array('firstname' => '', 'lastname' => '', 'telephone' => '', 'email' => '', 'city' => '', 'branch' => '', 'locker' => '', 'address' => '', 'comment' => '', 'shipping' => '', 'payment' => '');
+
+		if ($this->customer->isLogged()) {
+			$customer['firstname'] = $this->customer->getFirstName();
+			$customer['lastname'] = $this->customer->getLastName();
+			$customer['telephone'] = $this->customer->getTelephone();
+			$customer['email'] = $this->customer->getEmail();
+
+			$this->load->model('account/address');
+
+			$address = $this->model_account_address->getAddress($this->customer->getAddressId());
+
+			if ($address) {
+				$customer['city'] = $address['city'];
+			}
+		}
+
+		$data['customer'] = array_merge($customer, array_intersect_key($saved, $customer));
+		$data['logged'] = $this->customer->isLogged();
+		$data['login_href'] = $this->url->link('account/login', '', true);
+
+		$this->setShippingDefaults();
+
+		$data['shipping_methods'] = $this->shippingOptions();
+		$data['payment_methods'] = $this->paymentOptions();
+
+		if (!$data['customer']['shipping'] && $data['shipping_methods']) {
+			$data['customer']['shipping'] = $data['shipping_methods'][0]['code'];
+		}
+
+		if (!$data['customer']['payment'] && $data['payment_methods']) {
+			$data['customer']['payment'] = $data['payment_methods'][0]['code'];
+		}
+
+		$data['summary'] = $m->cartSummary();
+		$data['cities'] = array('Київ', 'Львів', 'Одеса', 'Вінниця');
+		$data['action'] = $this->url->link('extension/tiarecolor/checkout/confirm', '', true);
+		$data['cart'] = $this->url->link('checkout/cart');
+
+		$data['agree'] = '';
+
+		if ($this->config->get('config_checkout_id')) {
+			$this->load->model('catalog/information');
+
+			if ($this->model_catalog_information->getInformation($this->config->get('config_checkout_id'))) {
+				$data['agree'] = $this->url->link('information/information', 'information_id=' . $this->config->get('config_checkout_id'));
+			}
+		}
+
+		$info = $m->get('info');
+		$data['returns'] = isset($info['returns']) ? $this->url->link('information/information', 'information_id=' . (int)$info['returns']) : '';
+
+		$data['column_left'] = $this->load->controller('common/column_left');
+		$data['column_right'] = $this->load->controller('common/column_right');
+		$data['content_top'] = $this->load->controller('common/content_top');
+		$data['content_bottom'] = $this->load->controller('common/content_bottom');
+		$data['footer'] = $this->load->controller('common/footer');
+		$data['header'] = $this->load->controller('common/header');
+
+		$this->response->setOutput($this->load->view('extension/tiarecolor/checkout', $data));
+	}
+
+	/* ---------- Підтвердження: перевірка, створення замовлення, форма оплати ---------- */
+	public function confirm() {
+		$json = array();
+
+		if ($redirect = $this->cartRedirect()) {
+			$json['redirect'] = $redirect;
+			$this->json($json);
+
+			return;
+		}
+
+		if ($this->request->server['REQUEST_METHOD'] != 'POST') {
+			$json['error']['warning'] = 'Некоректний запит.';
+			$this->json($json);
+
+			return;
+		}
+
+		$p = function ($key) {
+			return isset($this->request->post[$key]) ? trim((string)$this->request->post[$key]) : '';
+		};
+
+		$form = array(
+			'firstname' => $p('firstname'), 'lastname' => $p('lastname'), 'telephone' => $p('telephone'), 'email' => $p('email'),
+			'shipping' => $p('shipping'), 'payment' => $p('payment'), 'city' => $p('city'), 'branch' => $p('branch'),
+			'locker' => $p('locker'), 'address' => $p('address'), 'comment' => $p('comment')
+		);
+
+		$this->session->data['tc_checkout'] = $form;
+
+		if (utf8_strlen($form['firstname']) < 1 || utf8_strlen($form['firstname']) > 32) {
+			$json['error']['firstname'] = 'Вкажіть ім’я.';
+		}
+
+		if (utf8_strlen($form['lastname']) < 1 || utf8_strlen($form['lastname']) > 32) {
+			$json['error']['lastname'] = 'Вкажіть прізвище.';
+		}
+
+		if (utf8_strlen(preg_replace('/\D/', '', $form['telephone'])) < 10 || utf8_strlen($form['telephone']) > 32) {
+			$json['error']['telephone'] = 'Перевірте номер телефону.';
+		}
+
+		if (utf8_strlen($form['email']) > 96 || !filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
+			$json['error']['email'] = 'Перевірте e-mail.';
+		}
+
+		$this->setShippingDefaults();
+
+		// доставка
+		$shipping = null;
+
+		if ($this->cart->hasShipping()) {
+			foreach ($this->shippingOptions() as $option) {
+				if ($option['code'] == $form['shipping']) {
+					$shipping = $option;
+				}
+			}
+
+			if (!$shipping) {
+				$json['error']['shipping'] = 'Оберіть спосіб доставки.';
+			} else {
+				if (utf8_strlen($form['city']) < 2) {
+					$json['error']['city'] = 'Вкажіть місто.';
+				}
+
+				if ($shipping['kind'] == 'branch' && utf8_strlen($form['branch']) < 1) {
+					$json['error']['branch'] = 'Вкажіть номер або адресу відділення.';
+				} elseif ($shipping['kind'] == 'locker' && utf8_strlen($form['locker']) < 1) {
+					$json['error']['locker'] = 'Вкажіть номер поштомату.';
+				} elseif (($shipping['kind'] == 'courier' || $shipping['kind'] == 'other') && utf8_strlen($form['address']) < 3) {
+					$json['error']['address'] = 'Вкажіть адресу доставки.';
+				}
+			}
+		}
+
+		if ($this->config->get('config_checkout_id') && empty($this->request->post['agree'])) {
+			$json['error']['agree'] = 'Потрібна згода з публічною офертою.';
+		}
+
+		if (!$json) {
+			// адреса для доставки/оплати: місто + відділення / поштомат / вулиця
+			$address = $this->baseAddress();
+			$address['firstname'] = $form['firstname'];
+			$address['lastname'] = $form['lastname'];
+			$address['city'] = $form['city'];
+
+			if ($shipping) {
+				if ($shipping['kind'] == 'branch') {
+					$address['address_1'] = 'Відділення: ' . $form['branch'];
+				} elseif ($shipping['kind'] == 'locker') {
+					$address['address_1'] = 'Поштомат: ' . $form['locker'];
+				} else {
+					$address['address_1'] = $form['address'];
+				}
+			}
+
+			$this->session->data['shipping_address'] = $address;
+			$this->session->data['payment_address'] = $address;
+
+			if ($shipping) {
+				$this->session->data['shipping_method'] = $shipping['quote'];
+			} else {
+				unset($this->session->data['shipping_method'], $this->session->data['shipping_address']);
+			}
+
+			// оплата — після доставки (від неї залежить сума)
+			$payment = null;
+
+			foreach ($this->paymentOptions() as $option) {
+				if ($option['code'] == $form['payment']) {
+					$payment = $option;
+				}
+			}
+
+			if (!$payment) {
+				$json['error']['payment'] = 'Оберіть спосіб оплати.';
+			} else {
+				$this->session->data['payment_method'] = $payment['method'];
+			}
+		}
+
+		if (!$json) {
+			$this->session->data['comment'] = strip_tags($form['comment']);
+
+			if (!$this->customer->isLogged()) {
+				$this->session->data['guest'] = array(
+					'customer_group_id' => (int)$this->config->get('config_customer_group_id'),
+					'firstname' => $form['firstname'],
+					'lastname' => $form['lastname'],
+					'email' => $form['email'],
+					'telephone' => $form['telephone'],
+					'custom_field' => array()
+				);
+			}
+
+			$order_id = $this->addOrder($form);
+			$this->session->data['order_id'] = $order_id;
+
+			// форма / кнопка розширення оплати (bank_transfer, LiqPay, WayForPay…)
+			$json['payment'] = $this->load->controller('extension/payment/' . $this->session->data['payment_method']['code']);
+			$json['order_id'] = $order_id;
+		}
+
+		$this->json($json);
+	}
+
+	/* ---------- Допоміжне ---------- */
+	private function json($json) {
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode($json));
+	}
+
+	private function cartRedirect() {
+		if ((!$this->cart->hasProducts() && empty($this->session->data['vouchers'])) || (!$this->cart->hasStock() && !$this->config->get('config_stock_checkout'))) {
+			return $this->url->link('checkout/cart');
+		}
+
+		$products = $this->cart->getProducts();
+
+		foreach ($products as $product) {
+			$product_total = 0;
+
+			foreach ($products as $product_2) {
+				if ($product_2['product_id'] == $product['product_id']) {
+					$product_total += $product_2['quantity'];
+				}
+			}
+
+			if ($product['minimum'] > $product_total) {
+				return $this->url->link('checkout/cart');
+			}
+		}
+
+		return '';
+	}
+
+	/* Країна й область магазину — для розрахунку доставки/оплати (геозони) */
+	private function baseAddress() {
+		$this->load->model('localisation/country');
+		$this->load->model('localisation/zone');
+
+		$country_id = (int)$this->config->get('config_country_id');
+		$zone_id = (int)$this->config->get('config_zone_id');
+		$country = $this->model_localisation_country->getCountry($country_id);
+		$zone = $this->model_localisation_zone->getZone($zone_id);
+
+		return array(
+			'address_id' => 0, 'firstname' => '', 'lastname' => '', 'company' => '', 'address_1' => '', 'address_2' => '', 'postcode' => '', 'city' => '',
+			'country_id' => $country_id, 'country' => $country ? $country['name'] : '', 'iso_code_2' => $country ? $country['iso_code_2'] : '',
+			'iso_code_3' => $country ? $country['iso_code_3'] : '', 'address_format' => $country ? $country['address_format'] : '',
+			'zone_id' => $zone_id, 'zone' => $zone ? $zone['name'] : '', 'zone_code' => $zone ? $zone['code'] : '', 'custom_field' => array()
+		);
+	}
+
+	private function setShippingDefaults() {
+		if (!isset($this->session->data['shipping_address'])) {
+			$this->session->data['shipping_address'] = $this->baseAddress();
+		}
+
+		if (!isset($this->session->data['payment_address'])) {
+			$this->session->data['payment_address'] = $this->baseAddress();
+		}
+	}
+
+	/* Варіанти доставки з усіх увімкнених розширень; kind визначає поля (відділення / поштомат / кур'єр / інше) */
+	private function shippingOptions() {
+		$options = array();
+
+		if (!$this->cart->hasShipping()) {
+			return $options;
+		}
+
+		$this->load->model('setting/extension');
+
+		$methods = array();
+
+		foreach ($this->model_setting_extension->getExtensions('shipping') as $result) {
+			if ($this->config->get('shipping_' . $result['code'] . '_status')) {
+				$this->load->model('extension/shipping/' . $result['code']);
+
+				$quote = $this->{'model_extension_shipping_' . $result['code']}->getQuote($this->session->data['shipping_address']);
+
+				if ($quote && empty($quote['error'])) {
+					$methods[] = $quote;
+				}
+			}
+		}
+
+		usort($methods, function ($a, $b) {
+			return (int)$a['sort_order'] - (int)$b['sort_order'];
+		});
+
+		foreach ($methods as $method) {
+			foreach ($method['quote'] as $quote) {
+				$kind = 'other';
+
+				if (isset($quote['kind'])) {
+					$kind = $quote['kind'];
+				}
+
+				$options[] = array(
+					'code'  => $quote['code'],
+					'title' => $quote['title'],
+					'text'  => $quote['text'],
+					'kind'  => $kind,
+					'np'    => strpos($quote['code'], 'tiarecolor_np.') === 0,
+					'quote' => $quote
+				);
+			}
+		}
+
+		return $options;
+	}
+
+	private function paymentOptions() {
+		$this->load->model('extension/tiarecolor/theme');
+
+		$result_totals = $this->model_extension_tiarecolor_theme->cartTotals();
+		$total = $result_totals['total'];
+
+		$this->load->model('setting/extension');
+
+		$recurring = $this->cart->hasRecurringProducts();
+		$methods = array();
+
+		foreach ($this->model_setting_extension->getExtensions('payment') as $result) {
+			if ($this->config->get('payment_' . $result['code'] . '_status')) {
+				$this->load->model('extension/payment/' . $result['code']);
+
+				$method = $this->{'model_extension_payment_' . $result['code']}->getMethod($this->session->data['payment_address'], $total);
+
+				if ($method) {
+					if ($recurring) {
+						if (property_exists($this->{'model_extension_payment_' . $result['code']}, 'recurringPayments') && $this->{'model_extension_payment_' . $result['code']}->recurringPayments()) {
+							$methods[] = $method;
+						}
+					} else {
+						$methods[] = $method;
+					}
+				}
+			}
+		}
+
+		usort($methods, function ($a, $b) {
+			return (int)$a['sort_order'] - (int)$b['sort_order'];
+		});
+
+		// логотип у рядку способу оплати (як у макеті)
+		$logos = array('bank_transfer' => 'visa-mc', 'liqpay' => 'visa-mc', 'wayforpay' => 'visa-mc', 'fondy' => 'visa-mc', 'monobank' => 'visa-mc', 'portmone' => 'visa-mc', 'platon' => 'visa-mc', 'paypal' => 'visa-mc');
+		$options = array();
+
+		foreach ($methods as $method) {
+			$code = $method['code'];
+			$logo = '';
+
+			foreach ($logos as $prefix => $icon) {
+				if (strpos($code, $prefix) === 0) {
+					$logo = $icon;
+				}
+			}
+
+			$options[] = array('code' => $code, 'title' => $method['title'], 'terms' => isset($method['terms']) ? $method['terms'] : '', 'logo' => $logo, 'method' => $method);
+		}
+
+		return $options;
+	}
+
+	/* Те саме, що checkout/confirm: дані замовлення з кошика й сесії → model checkout/order → addOrder */
+	private function addOrder($form) {
+		$this->load->model('extension/tiarecolor/theme');
+
+		$result = $this->model_extension_tiarecolor_theme->cartTotals();
+
+		$order_data = array();
+		$order_data['totals'] = $result['totals'];
+		$order_data['invoice_prefix'] = $this->config->get('config_invoice_prefix');
+		$order_data['store_id'] = $this->config->get('config_store_id');
+		$order_data['store_name'] = $this->config->get('config_name');
+
+		if ($order_data['store_id']) {
+			$order_data['store_url'] = $this->config->get('config_url');
+		} else {
+			$order_data['store_url'] = $this->request->server['HTTPS'] ? HTTPS_SERVER : HTTP_SERVER;
+		}
+
+		$this->load->model('account/customer');
+
+		if ($this->customer->isLogged()) {
+			$customer_info = $this->model_account_customer->getCustomer($this->customer->getId());
+
+			$order_data['customer_id'] = $this->customer->getId();
+			$order_data['customer_group_id'] = $customer_info['customer_group_id'];
+			$order_data['custom_field'] = json_decode($customer_info['custom_field'], true);
+		} else {
+			$order_data['customer_id'] = 0;
+			$order_data['customer_group_id'] = $this->session->data['guest']['customer_group_id'];
+			$order_data['custom_field'] = array();
+		}
+
+		// контакти — з форми (покупець міг вказати інший телефон для цього замовлення)
+		$order_data['firstname'] = $form['firstname'];
+		$order_data['lastname'] = $form['lastname'];
+		$order_data['email'] = $form['email'];
+		$order_data['telephone'] = $form['telephone'];
+
+		$pa = $this->session->data['payment_address'];
+
+		foreach (array('firstname', 'lastname', 'company', 'address_1', 'address_2', 'city', 'postcode', 'zone', 'zone_id', 'country', 'country_id', 'address_format') as $key) {
+			$order_data['payment_' . $key] = isset($pa[$key]) ? $pa[$key] : '';
+		}
+
+		$order_data['payment_custom_field'] = array();
+		$order_data['payment_method'] = $this->session->data['payment_method']['title'];
+		$order_data['payment_code'] = $this->session->data['payment_method']['code'];
+
+		if ($this->cart->hasShipping()) {
+			$sa = $this->session->data['shipping_address'];
+
+			foreach (array('firstname', 'lastname', 'company', 'address_1', 'address_2', 'city', 'postcode', 'zone', 'zone_id', 'country', 'country_id', 'address_format') as $key) {
+				$order_data['shipping_' . $key] = isset($sa[$key]) ? $sa[$key] : '';
+			}
+
+			$order_data['shipping_custom_field'] = array();
+			$order_data['shipping_method'] = $this->session->data['shipping_method']['title'];
+			$order_data['shipping_code'] = $this->session->data['shipping_method']['code'];
+		} else {
+			foreach (array('firstname', 'lastname', 'company', 'address_1', 'address_2', 'city', 'postcode', 'zone', 'zone_id', 'country', 'country_id', 'address_format', 'method', 'code') as $key) {
+				$order_data['shipping_' . $key] = '';
+			}
+
+			$order_data['shipping_custom_field'] = array();
+		}
+
+		$order_data['products'] = array();
+
+		foreach ($this->cart->getProducts() as $product) {
+			$option_data = array();
+
+			foreach ($product['option'] as $option) {
+				$option_data[] = array(
+					'product_option_id'       => $option['product_option_id'],
+					'product_option_value_id' => $option['product_option_value_id'],
+					'option_id'               => $option['option_id'],
+					'option_value_id'         => $option['option_value_id'],
+					'name'                    => $option['name'],
+					'value'                   => $option['value'],
+					'type'                    => $option['type']
+				);
+			}
+
+			$order_data['products'][] = array(
+				'product_id' => $product['product_id'],
+				'name'       => $product['name'],
+				'model'      => $product['model'],
+				'option'     => $option_data,
+				'download'   => $product['download'],
+				'quantity'   => $product['quantity'],
+				'subtract'   => $product['subtract'],
+				'price'      => $product['price'],
+				'total'      => $product['total'],
+				'tax'        => $this->tax->getTax($product['price'], $product['tax_class_id']),
+				'reward'     => $product['reward']
+			);
+		}
+
+		$order_data['vouchers'] = array();
+
+		if (!empty($this->session->data['vouchers'])) {
+			foreach ($this->session->data['vouchers'] as $voucher) {
+				$order_data['vouchers'][] = array(
+					'description'      => $voucher['description'],
+					'code'             => token(10),
+					'to_name'          => $voucher['to_name'],
+					'to_email'         => $voucher['to_email'],
+					'from_name'        => $voucher['from_name'],
+					'from_email'       => $voucher['from_email'],
+					'voucher_theme_id' => $voucher['voucher_theme_id'],
+					'message'          => $voucher['message'],
+					'amount'           => $voucher['amount']
+				);
+			}
+		}
+
+		$order_data['comment'] = $this->session->data['comment'];
+		$order_data['total'] = $result['total'];
+
+		$order_data['affiliate_id'] = 0;
+		$order_data['commission'] = 0;
+		$order_data['marketing_id'] = 0;
+		$order_data['tracking'] = '';
+
+		if (isset($this->request->cookie['tracking'])) {
+			$order_data['tracking'] = $this->request->cookie['tracking'];
+
+			$affiliate_info = $this->model_account_customer->getAffiliateByTracking($this->request->cookie['tracking']);
+
+			if ($affiliate_info) {
+				$order_data['affiliate_id'] = $affiliate_info['customer_id'];
+				$order_data['commission'] = ($this->cart->getSubTotal() / 100) * $affiliate_info['commission'];
+			}
+
+			$this->load->model('checkout/marketing');
+
+			$marketing_info = $this->model_checkout_marketing->getMarketingByCode($this->request->cookie['tracking']);
+
+			if ($marketing_info) {
+				$order_data['marketing_id'] = $marketing_info['marketing_id'];
+			}
+		}
+
+		$order_data['language_id'] = $this->config->get('config_language_id');
+		$order_data['currency_id'] = $this->currency->getId($this->session->data['currency']);
+		$order_data['currency_code'] = $this->session->data['currency'];
+		$order_data['currency_value'] = $this->currency->getValue($this->session->data['currency']);
+		$order_data['ip'] = $this->request->server['REMOTE_ADDR'];
+
+		if (!empty($this->request->server['HTTP_X_FORWARDED_FOR'])) {
+			$order_data['forwarded_ip'] = $this->request->server['HTTP_X_FORWARDED_FOR'];
+		} elseif (!empty($this->request->server['HTTP_CLIENT_IP'])) {
+			$order_data['forwarded_ip'] = $this->request->server['HTTP_CLIENT_IP'];
+		} else {
+			$order_data['forwarded_ip'] = '';
+		}
+
+		$order_data['user_agent'] = isset($this->request->server['HTTP_USER_AGENT']) ? $this->request->server['HTTP_USER_AGENT'] : '';
+		$order_data['accept_language'] = isset($this->request->server['HTTP_ACCEPT_LANGUAGE']) ? $this->request->server['HTTP_ACCEPT_LANGUAGE'] : '';
+
+		$this->load->model('checkout/order');
+
+		// повторна спроба (наприклад, оплата не пройшла) — оновлюємо те саме незавершене замовлення
+		if (!empty($this->session->data['order_id'])) {
+			$existing = $this->model_checkout_order->getOrder($this->session->data['order_id']);
+
+			if ($existing && !$existing['order_status_id']) {
+				$this->model_checkout_order->editOrder($this->session->data['order_id'], $order_data);
+
+				return (int)$this->session->data['order_id'];
+			}
+		}
+
+		return (int)$this->model_checkout_order->addOrder($order_data);
+	}
+}

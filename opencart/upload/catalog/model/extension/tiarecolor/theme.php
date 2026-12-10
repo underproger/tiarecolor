@@ -22,6 +22,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 				'master_group_id' => 2,
 				'socials'       => array('instagram' => 'https://www.instagram.com/tiarecolor.ua/'),
 				'instagram_tag' => '@tiarecolor.ua',
+				'messengers'    => array(),
 				'info'          => array('about' => 1, 'delivery' => 2, 'returns' => 3, 'faq' => 4, 'loyalty' => 5, 'masters' => 6, 'offer' => 7, 'privacy' => 8),
 				'ready'         => array(),
 				'hero'          => array(),
@@ -352,6 +353,129 @@ class ModelExtensionTiarecolorTheme extends Model {
 		array_unshift($ids, (int)$product_id);
 
 		$this->session->data['tc_viewed'] = array_slice($ids, 0, 16);
+	}
+
+	/* ---------- Кошик: підсумки (розширення «Підсумки замовлення») ---------- */
+	public function cartTotals() {
+		$totals = array();
+		$taxes = $this->cart->getTaxes();
+		$total = 0;
+
+		$total_data = array('totals' => &$totals, 'taxes' => &$taxes, 'total' => &$total);
+
+		$this->load->model('setting/extension');
+
+		$results = $this->model_setting_extension->getExtensions('total');
+		$sort_order = array();
+
+		foreach ($results as $key => $value) {
+			$sort_order[$key] = $this->config->get('total_' . $value['code'] . '_sort_order');
+		}
+
+		array_multisort($sort_order, SORT_ASC, $results);
+
+		foreach ($results as $result) {
+			if ($this->config->get('total_' . $result['code'] . '_status')) {
+				$this->load->model('extension/total/' . $result['code']);
+
+				$this->{'model_extension_total_' . $result['code']}->getTotal($total_data);
+			}
+		}
+
+		$sort_order = array();
+
+		foreach ($totals as $key => $value) {
+			$sort_order[$key] = $value['sort_order'];
+		}
+
+		array_multisort($sort_order, SORT_ASC, $totals);
+
+		return array('totals' => $totals, 'total' => $total);
+	}
+
+	/* Підсумок: товари за звичайною ціною, знижка за акціями, доставка, інші рядки (купон, бонуси), до сплати */
+	public function cartSummary() {
+		$this->load->model('catalog/product');
+		$this->load->model('tool/image');
+
+		$m = $this;
+
+		$items = array();
+		$count = 0;
+		$regular = 0;
+		$actual = 0;
+
+		foreach ($this->cart->getProducts() as $product) {
+			$info = $this->model_catalog_product->getProduct($product['product_id']);
+			$options_price = 0;
+			$option_data = array();
+
+			foreach ($product['option'] as $option) {
+				$options_price += ($option['price_prefix'] == '-' ? -1 : 1) * (float)$option['price'];
+				$option_data[] = array('name' => $option['name'], 'value' => $option['value']);
+			}
+
+			$base = $info ? (float)$info['price'] + $options_price : (float)$product['price'];
+			$price = (float)$product['price'];
+
+			$count += (int)$product['quantity'];
+			$regular += $this->tax->calculate(max($base, $price), $product['tax_class_id'], $this->config->get('config_tax')) * $product['quantity'];
+			$actual += $this->tax->calculate($price, $product['tax_class_id'], $this->config->get('config_tax')) * $product['quantity'];
+
+			$items[] = array(
+				'cart_id'    => $product['cart_id'],
+				'product_id' => $product['product_id'],
+				'stock'      => $product['stock'],
+				'line_total' => $m->money($price * $product['quantity'], $product['tax_class_id']),
+				'thumb_lg'   => $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $this->model_tool_image->resize($product['image'], 220, 220) : '',
+				'name'     => $product['name'],
+				'brand'    => $info ? $info['manufacturer'] : '',
+				'thumb'    => $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $this->model_tool_image->resize($product['image'], 144, 144) : '',
+				'option'   => $option_data,
+				'quantity' => (int)$product['quantity'],
+				'price'    => $m->money($price, $product['tax_class_id']),
+				'old'      => $base > $price ? $m->money($base, $product['tax_class_id']) : '',
+				'href'     => $this->url->link('product/product', 'product_id=' . $product['product_id'])
+			);
+		}
+
+		$result = $this->cartTotals();
+		$rows = array();
+		$shipping = '';
+
+		foreach ($result['totals'] as $total) {
+			if ($total['code'] == 'sub_total' || $total['code'] == 'total') {
+				continue;
+			}
+
+			if ($total['code'] == 'shipping') {
+				$shipping = (float)$total['value'] > 0 ? $m->money($total['value']) : '';
+				continue;
+			}
+
+			$rows[] = array('title' => $total['title'], 'text' => $m->money($total['value']));
+		}
+
+		$free = (int)$m->get('free_shipping');
+
+		if (!$shipping) {
+			$shipping = $free && $actual >= $free ? 'безкоштовно' : 'за тарифами перевізника';
+		}
+
+		return array(
+			'items'      => $items,
+			'count'      => $count,
+			'regular'    => $m->money($regular),
+			'discount'   => $regular - $actual > 0.009 ? '−' . $m->money($regular - $actual) : '',
+			'shipping'   => $shipping,
+			'rows'       => $rows,
+			'total'      => $m->money($result['total']),
+			'total_value'=> $result['total'],
+			'count_text' => $count . ' ' . $this->plural($count, 'товар', 'товари', 'товарів'),
+			'ship_left'  => $free && $actual < $free ? $m->money($free - $actual) : '',
+			'ship_pct'   => $free ? min(100, (int)round($actual * 100 / $free)) : 100,
+			'free'       => $free
+		);
 	}
 
 	/* ---------- Пагінація OpenCart → пагінація макета ---------- */

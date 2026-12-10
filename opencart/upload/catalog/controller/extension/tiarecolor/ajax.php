@@ -275,6 +275,58 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		$this->json($json);
 	}
 
+	/* ---------- Форма «Напишіть нам» (контакти): лист на e-mail магазину ---------- */
+	public function contact() {
+		$json = array();
+
+		$name = trim((string)$this->post('name'));
+		$phone = trim((string)$this->post('phone'));
+		$message = trim((string)$this->post('message'));
+
+		if (!$this->isPost()) {
+			$json['error'] = 'Некоректний запит.';
+		} elseif ($this->post('website') !== '') {
+			// приховане поле заповнюють лише боти — відповідаємо «успіхом», лист не надсилаємо
+			$json['success'] = true;
+		} elseif (utf8_strlen($name) < 2 || utf8_strlen($name) > 32) {
+			$json['error'] = 'Вкажіть ім’я.';
+		} elseif (utf8_strlen(preg_replace('/\D/', '', $phone)) < 10) {
+			$json['error'] = 'Перевірте номер телефону.';
+		} elseif (utf8_strlen($message) > 3000) {
+			$json['error'] = 'Повідомлення задовге (до 3000 символів).';
+		}
+
+		if (!$json) {
+			$text  = 'Ім’я: ' . html_entity_decode($name, ENT_QUOTES, 'UTF-8') . "\n";
+			$text .= 'Телефон: ' . html_entity_decode($phone, ENT_QUOTES, 'UTF-8') . "\n\n";
+			$text .= html_entity_decode($message, ENT_QUOTES, 'UTF-8');
+
+			try {
+				$mail = new Mail($this->config->get('config_mail_engine'));
+				$mail->parameter = $this->config->get('config_mail_parameter');
+				$mail->smtp_hostname = $this->config->get('config_mail_smtp_hostname');
+				$mail->smtp_username = $this->config->get('config_mail_smtp_username');
+				$mail->smtp_password = html_entity_decode($this->config->get('config_mail_smtp_password'), ENT_QUOTES, 'UTF-8');
+				$mail->smtp_port = $this->config->get('config_mail_smtp_port');
+				$mail->smtp_timeout = $this->config->get('config_mail_smtp_timeout');
+
+				$mail->setTo($this->config->get('config_email'));
+				$mail->setFrom($this->config->get('config_email'));
+				$mail->setSender(html_entity_decode($this->config->get('config_name'), ENT_QUOTES, 'UTF-8'));
+				$mail->setSubject('Повідомлення з сайту: ' . html_entity_decode($name, ENT_QUOTES, 'UTF-8'));
+				$mail->setText($text);
+				$mail->send();
+
+				$json['success'] = true;
+			} catch (\Exception $e) {
+				$this->log->write('Tiarecolor contact form: ' . $e->getMessage());
+				$json['error'] = 'Не вдалося надіслати повідомлення. Зателефонуйте нам, будь ласка.';
+			}
+		}
+
+		$this->json($json);
+	}
+
 	/* ---------- Відновлення пароля: лист з посиланням (стандартна подія mail/forgotten) ---------- */
 	public function forgotten() {
 		$json = array();

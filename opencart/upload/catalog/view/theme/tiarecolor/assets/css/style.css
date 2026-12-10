@@ -3264,3 +3264,26 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 /* назви товарів в OpenCart повні (з об'ємом) — до 3 рядків і на десктопі */
 .product-card__title { -webkit-line-clamp: 3; line-clamp: 3; min-height: 60px; }
 @media (max-width: 767px) { .product-card__title { min-height: 54px; } }
+/* 404 */
+.not-found { display: grid; justify-items: center; gap: 28px; max-width: 640px; margin: 32px auto 0; }
+.not-found__search { width: 100%; max-width: 520px; }
+.not-found__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.not-found__cats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.not-found__cats .filter-pill { text-decoration: none; }
+/* кошик / оформлення */
+.cart__warning { margin: 0 0 16px; }
+.cart-item__stock { color: #a8323a; font-weight: 500; }
+.cart.is-loading, .catalog__grid.is-loading, [data-reviews-list].is-loading { opacity: .55; pointer-events: none; transition: opacity .2s; }
+.field.is-invalid input, .field.is-invalid textarea, .field.is-invalid select { border-color: #d9534f; }
+.field__error { margin: 6px 0 0; color: #a8323a; font-size: 12px; line-height: 15px; }
+.co-login { margin: -6px 0 16px; font-size: 14px; color: var(--c-gray-dark); }
+.co-login a { color: inherit; text-decoration: underline; }
+.co-comment { display: block; margin-top: 12px; }
+.co-comment textarea { width: 100%; resize: vertical; }
+.co-summary__error { margin: 12px 0 0; }
+.order-item__name .minicart__option { display: block; }
+.co-payment { margin-top: 16px; }
+.btn.is-loading { opacity: .6; pointer-events: none; }
+.success__icon { margin: 0 auto 16px; }
+.success__text { text-align: center; }
+.not-found__actions .btn, .success .btn { text-decoration: none; }

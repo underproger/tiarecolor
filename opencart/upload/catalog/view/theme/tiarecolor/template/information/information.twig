@@ -1,0 +1,23 @@
+{{ header }}
+  {{ tc_info.sprite }}{{ tc_info.jsonld }}
+  <main id="main" class="info-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+    </div>
+    {% if tc_info.full %}
+    {{ description }}
+    {% else %}
+    <div class="info">
+      <header class="info-head info-head--center">
+        <h1 class="info-head__title">{{ heading_title }}</h1>
+      </header>
+      <div class="info__body legal-page__body">{{ description }}</div>
+    </div>
+    {% endif %}
+    {{ content_bottom }}
+{{ footer }}

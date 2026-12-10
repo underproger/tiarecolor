@@ -1198,54 +1198,36 @@
 
   var cartPage = $('[data-cart]');
   if (cartPage) {
-    var recalc = function () {
-      var items = $$('[data-cart-item]', cartPage);
-      var count = 0, subtotal = 0, total = 0;
-      items.forEach(function (it) {
-        var qty = +$('.qty__input', it).value || 1;
-        var price = +it.getAttribute('data-price'), old = +it.getAttribute('data-old') || price;
-        count += qty; subtotal += old * qty; total += price * qty;
-        $('[data-line-total]', it).textContent = money(price * qty);
-      });
-      var set = function (sel, txt) { $$(sel).forEach(function (el) { el.textContent = txt; }); };
-      set('[data-sum-count]', count);
-      set('[data-sum-subtotal]', money(subtotal));
-      set('[data-sum-discount]', '−' + money(subtotal - total));
-      set('[data-sum-total]', money(total));
-      set('[data-cart-label]', count + ' ' + plural(count, 'товар', 'товари', 'товарів'));
-      var dRow = $('[data-sum-discount-row]', cartPage);
-      if (dRow) dRow.hidden = subtotal === total;
-      // доставка безкоштовна від 2000 ₴ + смужка «скільки лишилось»
-      var ship = $('[data-ship-progress]', cartPage), free = ship ? +ship.getAttribute('data-free') : 2000;
-      set('[data-sum-ship]', total >= free ? 'безкоштовно' : 'за тарифами перевізника');
-      if (ship) {
-        ship.hidden = total >= free || !items.length;
-        $('[data-ship-left]', ship).textContent = money(Math.max(0, free - total));
-        $('[data-ship-fill]', ship).style.width = Math.min(100, Math.round(total * 100 / free)) + '%';
-      }
-      var empty = $('[data-cart-empty]', cartPage);
-      if (empty) empty.hidden = items.length > 0;
-      var btn = $('.summary__btn', cartPage);
-      if (btn) btn.classList.toggle('is-disabled', items.length === 0);
-      var bar = $('[data-bottom-bar]');
-      if (bar) bar.classList.toggle('is-off', items.length === 0);
-      // TODO: синхронізація з кошиком на бекенді
-    };
-    cartPage.addEventListener('qty:change', recalc);
+    var cartTimer = null;
+    var cartReload = function () { location.reload(); };
+    cartPage.addEventListener('qty:change', function (e) {
+      var it = e.target.closest('[data-cart-item]');
+      if (!it) return;
+      clearTimeout(cartTimer);
+      cartTimer = setTimeout(function () {
+        var v = Math.max(1, Math.min(999, parseInt($('.qty__input', it).value, 10) || 1));
+        cartPage.classList.add('is-loading');
+        ocPost('extension/tiarecolor/ajax/cart_update', { key: it.getAttribute('data-key'), quantity: v }).then(cartReload);
+      }, 600);
+    });
     cartPage.addEventListener('click', function (e) {
       var rm = e.target.closest('[data-cart-remove]');
       if (!rm) return;
       var it = rm.closest('[data-cart-item]');
       it.classList.add('is-removing');
-      setTimeout(function () { it.remove(); recalc(); }, reduceMotion ? 0 : 250);
+      ocPost('extension/tiarecolor/ajax/cart_remove', { key: it.getAttribute('data-key') }).then(cartReload);
     });
     var promo = $('[data-promo]', cartPage);
     promo && promo.addEventListener('submit', function (e) {
       e.preventDefault();
       var v = $('input', promo).value.trim();
-      promo.classList.toggle('is-error', !v);
-      promo.classList.toggle('is-applied', !!v);
-      // TODO: перевірка промокоду на бекенді
+      promo.classList.remove('is-error');
+      // порожнє поле при застосованому купоні — скасувати купон
+      if (!v && !promo.classList.contains('is-applied')) { promo.classList.add('is-error'); return; }
+      ocPost('extension/total/coupon/coupon', { coupon: v }).then(function (json) {
+        if (json.error) { promo.classList.add('is-error'); promo.classList.remove('is-applied'); toast(ocError(json)); return; }
+        cartReload();
+      });
     });
   }
 
@@ -1524,7 +1506,7 @@
     checkout.addEventListener('click', function (e) {
       var b = e.target.closest('[data-city]');
       if (!b) return;
-      var sel = checkout.querySelector('select[name="' + b.getAttribute('data-city-target') + '"]');
+      var sel = (b.closest('[data-opt]') || checkout).querySelector('[name="' + b.getAttribute('data-city-target') + '"]');
       if (sel) { sel.value = b.getAttribute('data-city'); sel.dispatchEvent(new Event('change', { bubbles: true })); }
     });
     // телефон: підставляємо код країни
@@ -1550,9 +1532,44 @@
         } else if (bad) { bad.focus(); if (bad.reportValidity) bad.reportValidity(); }
         return;
       }
-      // TODO: відправка замовлення та перехід на оплату
-      var btn = document.querySelector('[data-checkout-submit]');
-      if (btn) { btn.classList.add('is-done'); btn.textContent = 'Замовлення прийнято'; }
+      var btns = $$('[data-checkout-submit], .bottom-bar__btn[form="checkout-form"]');
+      var cErr = $('[data-checkout-error]');
+      var setBusy = function (on) { btns.forEach(function (b) { b.disabled = on; b.classList.toggle('is-loading', on); }); };
+      $$('[data-field-error]').forEach(function (x) { x.remove(); });
+      $$('.field.is-invalid').forEach(function (x) { x.classList.remove('is-invalid'); });
+      if (cErr) cErr.hidden = true;
+      setBusy(true);
+      ocPost(checkout.getAttribute('action'), new FormData(checkout)).then(function (json) {
+        if (json.redirect) { location.href = json.redirect; return; }
+        if (json.error) {
+          setBusy(false);
+          var first = null, common = '';
+          Object.keys(json.error).forEach(function (k) {
+            var f = checkout.querySelector('[name="' + k + '"]:not(:disabled)') || document.querySelector('[form="checkout-form"][name="' + k + '"]');
+            var wrap = f && f.closest('.field');
+            if (wrap) {
+              wrap.classList.add('is-invalid');
+              var p = document.createElement('p');
+              p.className = 'field__error'; p.setAttribute('data-field-error', ''); p.textContent = json.error[k];
+              wrap.appendChild(p);
+              first = first || f;
+            } else common = common || json.error[k];
+          });
+          if (common && cErr) { cErr.textContent = common; cErr.hidden = false; }
+          if (first) { first.focus({ preventScroll: true }); first.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }
+          else if (cErr && common) cErr.scrollIntoView({ block: 'center' });
+          return;
+        }
+        if (json.payment !== undefined) {
+          // форма модуля оплати: jQuery виконує її скрипти; кнопку підтвердження натискаємо самі
+          var box = $('[data-checkout-payment]');
+          if (window.jQuery) jQuery(box).html(json.payment); else box.innerHTML = json.payment;
+          var cb = box.querySelector('#button-confirm') || box.querySelector('[type="submit"]');
+          btns.forEach(function (b) { if (b.hasAttribute('data-checkout-submit')) b.textContent = 'Переходимо до оплати…'; });
+          if (!cb) { box.hidden = false; setBusy(false); return; }
+          if (window.jQuery && cb.id === 'button-confirm') jQuery(cb).trigger('click'); else cb.click();
+        }
+      });
     });
   }
   /* ==========================================================================
@@ -1628,14 +1645,31 @@
         if (bad) { bad.focus(); bad.reportValidity(); }
         return;
       }
-      // TODO: збереження на бекенді
       var btn = $('button[type="submit"]', form);
       if (!btn) return;
-      var old = btn.textContent;
-      btn.classList.add('is-done');
-      btn.textContent = form.getAttribute('data-done') || 'Збережено';
-      setTimeout(function () { btn.classList.remove('is-done'); btn.textContent = old; }, 1600);
-      if (form.hasAttribute('data-password-form') || form.hasAttribute('data-done')) form.reset();
+      var formDone = function () {
+        var old = btn.textContent;
+        btn.classList.add('is-done');
+        btn.textContent = form.getAttribute('data-done') || 'Збережено';
+        setTimeout(function () { btn.classList.remove('is-done'); btn.textContent = old; }, 1600);
+        if (form.hasAttribute('data-password-form') || form.hasAttribute('data-done')) form.reset();
+      };
+      var route = form.getAttribute('data-ajax');
+      if (!route) { formDone(); return; }
+      var fErr = $('[data-form-error]', form);
+      if (fErr) fErr.hidden = true;
+      btn.disabled = true;
+      ocPost(route, new FormData(form)).then(function (json) {
+        btn.disabled = false;
+        if (json.error) {
+          var m = ocError(json);
+          if (fErr) { fErr.textContent = m; fErr.hidden = false; fErr.scrollIntoView({ block: 'nearest' }); } else toast(m);
+          return;
+        }
+        if (json.redirect) { location.href = json.redirect; return; }
+        formDone();
+        if (json.message) toast(json.message);
+      });
     });
   });
 

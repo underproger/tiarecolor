@@ -1,0 +1,93 @@
+{{ header }}
+  <main id="main" class="checkout-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+      <h1 class="page-head__title checkout-page__title">Оформлення замовлення</h1>
+
+      <div class="checkout">
+        <form class="checkout__form" id="checkout-form" action="{{ action }}" method="post" novalidate data-checkout>
+          <section class="co-step" aria-labelledby="co-step-1">
+            <h2 class="co-step__head" id="co-step-1"><span class="co-step__num">1</span>Контактні дані</h2>
+            {% if not logged %}<p class="co-login">Вже купували у нас? <a href="{{ login_href }}" data-auth-open>Увійдіть</a> — дані підставляться автоматично.</p>{% endif %}
+            <div class="fields-2">
+              <label class="field"><span class="visually-hidden">Ім'я</span><input type="text" name="firstname" value="{{ customer.firstname }}" placeholder="Ім'я" autocomplete="given-name" maxlength="32" required></label>
+              <label class="field"><span class="visually-hidden">Прізвище</span><input type="text" name="lastname" value="{{ customer.lastname }}" placeholder="Прізвище" autocomplete="family-name" maxlength="32" required></label>
+              <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="telephone" value="{{ customer.telephone }}" placeholder="Телефон" autocomplete="tel" inputmode="tel" required pattern="[+0-9 \(\)\-]{10,19}" data-phone></label>
+              <label class="field"><span class="visually-hidden">Email</span><input type="email" name="email" value="{{ customer.email }}" placeholder="Email" autocomplete="email" required></label>
+            </div>
+            <label class="field co-comment"><span class="visually-hidden">Коментар</span><textarea name="comment" rows="2" maxlength="1000" placeholder="Коментар до замовлення (необов’язково)">{{ customer.comment }}</textarea></label>
+          </section>
+
+          {% if shipping_methods %}
+          <section class="co-step" aria-labelledby="co-step-2">
+            <h2 class="co-step__head" id="co-step-2"><span class="co-step__num">2</span>Доставка</h2>
+            <div class="co-options" data-options>{% for method in shipping_methods %}
+              <div class="ship-opt{% if method.code == customer.shipping %} is-active{% endif %}" data-opt>
+                <label class="ship-opt__head">
+                  <input class="radio" type="radio" name="shipping" value="{{ method.code }}"{% if method.code == customer.shipping %} checked{% endif %}>
+                  <span class="ship-opt__title">{{ method.title }}</span>
+                  {% if method.np %}<svg class="icon icon--np ship-opt__logo" aria-hidden="true"><use href="#i-np"></use></svg>{% endif %}
+                </label>
+                <div class="ship-opt__body">
+                  <div class="fields-2"><label class="field"><span class="visually-hidden">Місто</span><input type="text" name="city" value="{{ customer.city }}" placeholder="Місто" autocomplete="address-level2" required></label>{% if method.kind == 'branch' %}<label class="field"><span class="visually-hidden">Відділення</span><input type="text" name="branch" value="{{ customer.branch }}" placeholder="Номер або адреса відділення" required></label>{% elseif method.kind == 'locker' %}<label class="field"><span class="visually-hidden">Поштомат</span><input type="text" name="locker" value="{{ customer.locker }}" placeholder="Номер поштомату" required></label>{% else %}<label class="field"><span class="visually-hidden">Адреса</span><input type="text" name="address" value="{{ customer.address }}" placeholder="Вулиця, будинок, квартира" autocomplete="street-address" required></label>{% endif %}</div>
+                  <div class="quick-cities">{% for city in cities %}<button type="button" data-city="{{ city }}" data-city-target="city">{{ city }}</button>{% endfor %}</div>
+                </div>
+              </div>{% endfor %}
+            </div>
+          </section>
+          {% endif %}
+
+          <section class="co-step" aria-labelledby="co-step-3">
+            <h2 class="co-step__head" id="co-step-3"><span class="co-step__num">{% if shipping_methods %}3{% else %}2{% endif %}</span>Оплата</h2>
+            <div class="co-options" data-options>{% for method in payment_methods %}
+              <label class="pay-opt{% if method.code == customer.payment %} is-active{% endif %}" data-opt>
+                <input class="radio" type="radio" name="payment" value="{{ method.code }}"{% if method.code == customer.payment %} checked{% endif %}>
+                <span class="pay-opt__title">{{ method.title }}</span>
+                {% if method.logo %}<svg class="icon icon--{{ method.logo }} pay-opt__logo pay-opt__logo--{{ method.logo }}" aria-hidden="true"><use href="#i-{{ method.logo }}"></use></svg>{% endif %}
+              </label>{% else %}
+              <p class="co-note">Спосіб оплати не налаштовано — зв’яжіться з нами, будь ласка.</p>{% endfor %}
+              <p class="co-note">Відправлення тільки після успішної онлайн-оплати. Післяплата та накладений платіж недоступні.</p>
+            </div>
+          </section>
+        </form>
+
+        <aside class="co-summary" aria-label="Ваше замовлення">
+          <h2 class="summary__title">Ваше замовлення</h2>
+          <details class="co-summary__items" open>
+            <summary class="co-summary__toggle">Товари ({{ summary.count }})<svg class="icon icon--chevron-up co-summary__chevron" aria-hidden="true"><use href="#i-chevron-up"></use></svg></summary>
+            <ul class="order-list">{% for item in summary.items %}
+              <li class="order-item">
+                {% if item.thumb %}<img class="order-item__img" src="{{ item.thumb }}" alt="" width="72" height="72" loading="lazy">{% endif %}
+                <div class="order-item__info">
+                  <div class="order-item__brand">{{ item.brand }}</div>
+                  <div class="order-item__name">{{ item.name }}{% for option in item.option %}<span class="minicart__option">{{ option.name }}: {{ option.value }}</span>{% endfor %}</div>
+                  <div class="order-item__bottom"><span class="order-item__qty">х {{ item.quantity }}</span><span class="order-item__price">{% if item.old %}<s>{{ item.old }}</s>{% endif %}<b>{{ item.price }}</b></span></div>
+                </div>
+              </li>{% endfor %}
+            </ul>
+          </details>
+          <dl class="summary__rows co-summary__rows">
+            <div><dt>Товари ({{ summary.count }})</dt><dd>{{ summary.regular }}</dd></div>
+            {% if summary.discount %}<div><dt>Знижка за акціями</dt><dd>{{ summary.discount }}</dd></div>{% endif %}
+            {% for row in summary.rows %}<div><dt>{{ row.title }}</dt><dd>{{ row.text }}</dd></div>{% endfor %}
+            <div><dt>Доставка</dt><dd>{{ summary.shipping }}</dd></div>
+          </dl>
+          <div class="summary__total"><span>До сплати</span><span>{{ summary.total }}</span></div>
+          <p class="product__error co-summary__error" role="alert" hidden data-checkout-error></p>
+          <button class="btn summary__btn co-summary__btn" type="submit" form="checkout-form" data-checkout-submit data-bottom-bar-target>Підтвердити замовлення<span class="co-summary__sep">|</span>{{ summary.total }}</button>
+          {% if agree %}<label class="check co-summary__agree"><input type="checkbox" name="agree" value="1" form="checkout-form" required checked><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Підтверджуючи замовлення, я погоджуюся з <a href="{{ agree }}" target="_blank" rel="noopener">публічною офертою</a>{% if returns %} та <a href="{{ returns }}" target="_blank" rel="noopener">умовами повернення</a>{% endif %}</span></label>{% endif %}
+          <div class="co-payment" data-checkout-payment hidden></div>
+        </aside>
+      </div>
+    </div>
+
+    <div class="bottom-bar" data-bottom-bar hidden>
+      <div class="bottom-bar__sum"><span>До сплати</span><b>{{ summary.total }}</b></div>
+      <button class="btn bottom-bar__btn" type="submit" form="checkout-form">Підтвердити замовлення</button>
+    </div>
+{{ footer }}
