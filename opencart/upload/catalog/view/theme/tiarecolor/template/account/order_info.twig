@@ -1,0 +1,65 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          {% set o = tc_acc.order %}
+          <div class="order-head">
+            <a class="link-more link-more--back" href="{{ o.back }}"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg>Усі замовлення</a>
+            <div class="order-head__row">
+              <h2 class="order-head__title">Замовлення #{{ o.order_id }}</h2>
+              <span class="status status--{{ o.kind }}">{{ o.status }}</span>
+              <span class="order-head__date">від {{ o.date }}</span>
+            </div>
+          </div>
+          <div class="order-layout">
+            <section class="acc-card order-items">
+              <h3 class="acc-card__subtitle">Склад замовлення</h3>
+              <ul class="order-lines">{% for line in o.lines %}
+                <li class="order-line">
+                  {% if line.thumb %}<img class="order-line__img" src="{{ line.thumb }}" alt="" width="72" height="72" loading="lazy">{% endif %}
+                  <div class="order-line__info">
+                    <div class="order-line__brand">{{ line.brand }}</div>
+                    {% if line.href %}<a class="order-line__name" href="{{ line.href }}">{{ line.name }}</a>{% else %}<span class="order-line__name">{{ line.name }}</span>{% endif %}
+                    {% for option in line.options %}<div class="minicart__option">{{ option.name }}: {{ option.value }}</div>{% endfor %}
+                    <div class="order-line__bottom">
+                      <span class="order-line__qty">х {{ line.quantity }}</span>
+                      <span class="order-line__price">{% if line.old %}<s>{{ line.old }}</s>{% endif %}<b>{{ line.price }}</b></span>
+                    </div>
+                  </div>
+                </li>{% endfor %}
+              </ul>
+            </section>
+            <div class="order-side">
+              <section class="acc-card order-total">
+                <h3 class="acc-card__subtitle">Разом</h3>
+                <dl class="order-total__rows">{% for row in o.rows %}
+                  <div><dt>{{ row.title }}</dt><dd>{{ row.text }}</dd></div>{% endfor %}
+                </dl>
+                <div class="order-total__sum"><span>{% if o.paid %}Сплачено{% else %}До сплати{% endif %}</span><b>{{ o.total }}</b></div>
+              </section>
+              <section class="acc-card order-delivery">
+                <h3 class="acc-card__subtitle">Доставка та оплата</h3>
+                <p>{{ o.shipping|join('<br>') }}<br>{{ o.recipient }}<br>{{ o.telephone }}</p>
+                <p class="order-delivery__muted">{{ o.payment }}{% if o.ttn %}<br>ТТН {{ o.ttn }}{% endif %}</p>
+              </section>
+              <button class="btn btn--soft btn--block" type="button" data-reorder="{{ o.order_id }}">Повторити замовлення</button>
+              {% if o.track %}<a class="btn btn--outline btn--block" href="{{ o.track }}" target="_blank" rel="noopener">Відстежити на Новій пошті</a>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+{{ footer }}

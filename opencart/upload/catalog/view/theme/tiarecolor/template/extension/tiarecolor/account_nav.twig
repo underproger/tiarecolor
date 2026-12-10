@@ -1,0 +1,11 @@
+<aside class="account-nav{% if master %} account-nav--master{% endif %}" aria-label="Меню кабінету">
+  <div class="account-nav__user">
+    <span class="avatar" aria-hidden="true">{{ user.initials }}</span>
+    <div>
+      <div class="account-nav__name">{{ user.name }}</div>
+      <div class="account-nav__role">{{ user.role }}</div>
+    </div>
+  </div>
+  <ul class="account-nav__list">{% for item in nav %}<li><a class="account-nav__link{% if item.active %} is-active{% endif %}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.name }}</a></li>{% endfor %}</ul>
+  <a class="account-nav__logout" href="{{ logout }}"><svg class="icon icon--logout" aria-hidden="true"><use href="#i-logout"></use></svg>Вийти</a>
+</aside>

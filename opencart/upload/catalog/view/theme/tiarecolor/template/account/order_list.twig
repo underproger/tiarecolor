@@ -1,0 +1,73 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          {% if tc_acc.master %}<div class="acc-stats acc-stats--2">
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-doc" aria-hidden="true"><use href="#i-cab-doc"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Замовлень за спец-ціною</div>
+                <div class="acc-stat__value">{{ tc_acc.mstats.count }}</div>
+              </div>
+            </div>
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-piggy" aria-hidden="true"><use href="#i-cab-piggy"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Загальна економія</div>
+                <div class="acc-stat__value">{{ tc_acc.mstats.saving }}<small>грн</small></div>
+              </div>
+            </div>
+          </div>{% endif %}
+          <section data-orders>
+            <h2 class="acc-title">Мої замовлення</h2>
+            {% if tc_acc.orders %}<div class="filter-pills" role="group" aria-label="Фільтр замовлень"><button class="filter-pill is-active" type="button" data-filter="all" aria-pressed="true">Усі</button><button class="filter-pill" type="button" data-filter="paid" aria-pressed="false">Оплачені</button><button class="filter-pill" type="button" data-filter="delivered" aria-pressed="false">Доставлені</button><button class="filter-pill" type="button" data-filter="cancelled" aria-pressed="false">Скасовані</button></div>{% endif %}
+            {% set full = true %}
+            {% if tc_acc.orders %}
+            <table class="otable {% if tc_acc.master %}otable--master{% else %}otable--orders{% endif %}">
+              <caption class="visually-hidden">Замовлення</caption>
+              <thead><tr><th scope="col">№ замовлення</th><th scope="col">Дата</th><th scope="col">Товари</th>{% if tc_acc.master and full %}<th scope="col">Роздріб</th><th scope="col">Сплачено</th><th scope="col">Економія</th>{% else %}<th scope="col">Сума</th>{% endif %}<th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Дія</span></th></tr></thead>
+              <tbody>{% for order in tc_acc.orders %}
+                <tr data-status="{{ order.kind }}">
+                  <td class="otable__num" data-label="№ замовлення">#{{ order.order_id }}</td>
+                  <td data-label="Дата">{{ order.date }}</td>
+                  <td class="otable__goods" data-label="Товари"><span class="order-thumbs">{% for thumb in order.thumbs %}{% if thumb %}<img src="{{ thumb }}" alt="" width="50" height="50" loading="lazy">{% endif %}{% endfor %}{% if order.more %}<span class="order-thumbs__more">+ {{ order.more }}</span>{% endif %}</span></td>
+                  {% if tc_acc.master and full %}<td class="otable__retail" data-label="Роздріб"><s>{{ order.retail }}</s></td>
+                  <td class="otable__sum" data-label="Сплачено">{{ order.total }}</td>
+                  <td class="otable__sum" data-label="Економія">{{ order.saving|default('—') }}</td>{% else %}
+                  <td class="otable__sum" data-label="Сума">{{ order.total }}</td>{% endif %}
+                  <td data-label="Статус"><span class="status status--{{ order.kind }}">{{ order.status }}</span></td>
+                  <td class="otable__more"><a class="link-underline" href="{{ order.href }}">Детальніше</a></td>
+                </tr>{% endfor %}
+              </tbody>
+            </table>
+            {% else %}
+            <div class="fav__empty acc-empty">
+              <p class="fav__empty-title">Замовлень поки немає</p>
+              <p>Тут з’являться ваші замовлення та їхні статуси.</p>
+              <a class="btn btn--dark" href="{{ tc.links.latest }}">До каталогу</a>
+            </div>
+            {% endif %}
+            <p class="otable-empty" hidden data-orders-empty>Замовлень з таким статусом немає.</p>{% if tc_acc.pager.pages|length > 1 %}
+          <nav class="pager pager--lg account__pager" aria-label="Сторінки">
+            {% if tc_acc.pager.prev %}<a class="pager__btn pager__btn--arrow" href="{{ tc_acc.pager.prev }}" aria-label="Попередня сторінка"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></a>{% endif %}
+            {% for page in tc_acc.pager.pages %}{% if page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
+            {% if tc_acc.pager.next %}<a class="pager__btn pager__btn--arrow" href="{{ tc_acc.pager.next }}" aria-label="Наступна сторінка"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></a>{% endif %}
+          </nav>{% endif %}
+          </section>
+        </div>
+      </div>
+    </div>
+{{ footer }}

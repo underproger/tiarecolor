@@ -49,6 +49,8 @@
             <div class="catalog__count" data-catalog-count aria-live="polite">{{ list.shown_text }}</div>
           </div>
 
+          {% if ocfilter_description_top %}<div class="ocf-description">{{ ocfilter_description_top }}</div>{% endif %}
+          {% for group in ocfilter_pages.top %}<ul class="ocf-pages" aria-label="{{ group.name|default('Популярні фільтри') }}">{% for page in group.pages %}<li><a class="filter-pill{% if page.selected %} is-active{% endif %}" href="{{ page.href }}">{{ page.name }}</a></li>{% endfor %}</ul>{% endfor %}
           {% if list.cards %}
           <div class="catalog__grid" data-catalog-grid>{% for card in list.cards %}{{ card }}{% endfor %}
           </div>
@@ -70,7 +72,9 @@
             </nav>
           </div>
           {% endif %}
-          {{ content_bottom }}
+          {% for group in ocfilter_pages.bottom %}<ul class="ocf-pages" aria-label="{{ group.name|default('Популярні фільтри') }}">{% for page in group.pages %}<li><a class="filter-pill{% if page.selected %} is-active{% endif %}" href="{{ page.href }}">{{ page.name }}</a></li>{% endfor %}</ul>{% endfor %}
+          {% if ocfilter_description_bottom %}<div class="ocf-description">{{ ocfilter_description_bottom }}</div>{% endif %}
+          {{  content_bottom  }}
         </section>
       </div>
     </div>

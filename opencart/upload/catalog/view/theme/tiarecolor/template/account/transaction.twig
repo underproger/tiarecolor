@@ -1,0 +1,68 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          <div class="bonus-top">
+            <section class="bonus-hero">
+              <span class="bonus-hero__icon"><svg class="icon icon--cab-flower" aria-hidden="true"><use href="#i-cab-flower"></use></svg></span>
+              <div class="bonus-hero__body">
+                <div class="acc-stat__label">Залишок бонусів</div>
+                <div class="bonus-hero__value">{{ tc_acc.stats.balance }}<small>грн</small></div>
+              </div>
+              <a class="btn btn--white bonus-hero__btn" href="{{ tc_acc.cart }}">Оплатити бонусами</a>
+            </section>
+            <div class="bonus-top__side">
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-piggy" aria-hidden="true"><use href="#i-cab-piggy"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Накопичено всього</div>
+                <div class="acc-stat__value">{{ tc_acc.stats.plus }}<small>грн</small></div>
+              </div>
+            </div>
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-receipt" aria-hidden="true"><use href="#i-cab-receipt"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Використано</div>
+                <div class="acc-stat__value">{{ tc_acc.stats.minus }}<small>грн</small></div>
+              </div>
+            </div>
+            </div>
+          </div>
+          <section>
+            <h2 class="acc-title">Історія бонусів</h2>
+            {% if tc_acc.rows %}
+            <table class="otable otable--bonuses">
+              <caption class="visually-hidden">Історія</caption>
+              <thead><tr><th scope="col">Дата</th><th scope="col"><span class="visually-hidden">Операція</span></th><th scope="col">Кешбек</th></tr></thead>
+              <tbody>{% for row in tc_acc.rows %}
+                <tr>
+                  <td data-label="Дата">{{ row.date }}</td>
+                  <td class="otable__desc">{{ row.description }}</td>
+                  <td class="otable__amount otable__amount--{% if row.plus %}plus{% else %}minus{% endif %}" data-label="Кешбек">{{ row.value }}</td>
+                </tr>{% endfor %}
+              </tbody>
+            </table>
+            {% else %}<p class="acc-empty-text">Нарахувань поки немає.</p>{% endif %}{% if tc_acc.pager.pages|length > 1 %}
+          <nav class="pager pager--lg account__pager" aria-label="Сторінки">
+            {% if tc_acc.pager.prev %}<a class="pager__btn pager__btn--arrow" href="{{ tc_acc.pager.prev }}" aria-label="Попередня сторінка"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></a>{% endif %}
+            {% for page in tc_acc.pager.pages %}{% if page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
+            {% if tc_acc.pager.next %}<a class="pager__btn pager__btn--arrow" href="{{ tc_acc.pager.next }}" aria-label="Наступна сторінка"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></a>{% endif %}
+          </nav>{% endif %}
+          </section>
+        </div>
+      </div>
+    </div>
+{{ footer }}

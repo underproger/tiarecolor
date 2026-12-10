@@ -1,0 +1,61 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          <div class="fav__head">
+            <h2 class="acc-title">Адреси доставки</h2>
+            <button class="btn btn--dark btn--sm" type="button" data-addr-add><svg class="icon icon--plus" aria-hidden="true"><use href="#i-plus"></use></svg>Додати адресу</button>
+          </div>
+          <div class="addr-grid" data-addresses>{% for a in tc_acc.addresses %}
+            <article class="addr-card{% if a.main %} is-main{% endif %}" data-addr data-address='{{ a.json }}'>
+              <div class="addr-card__body">
+                <div class="addr-card__top">
+                  <span class="addr-card__label">{{ a.label }}</span>
+                  <input class="radio radio--lg" type="radio" name="main_address" value="{{ a.address_id }}" aria-label="Зробити основною"{% if a.main %} checked{% endif %}>
+                </div>
+                <h3 class="addr-card__title">{{ a.title }}</h3>
+                <p class="addr-card__text">Нова Пошта, {{ a.city }}</p>
+                <div class="addr-card__muted">Отримувач</div>
+                <p class="addr-card__text">{{ a.recipient }}<br>{{ a.phone }}</p>
+              </div>
+              <div class="addr-card__actions">
+                <button class="addr-card__btn" type="button" data-addr-edit><svg class="icon icon--edit" aria-hidden="true"><use href="#i-edit"></use></svg><span>Редагувати</span></button>
+                <button class="addr-card__btn addr-card__btn--del" type="button" data-addr-delete><svg class="icon icon--x-small" aria-hidden="true"><use href="#i-x-small"></use></svg>Видалити</button>
+              </div>
+            </article>{% endfor %}
+          </div>
+          {% if not tc_acc.addresses %}<p class="acc-empty-text">Збережіть адресу — і вона підставлятиметься під час оформлення замовлення.</p>{% endif %}
+          <form class="acc-card acc-form addr-form" id="addr-form" data-addr-form data-acc-form data-ajax="extension/tiarecolor/ajax/address_save" data-defaults='{"recipient": "{{ tc_acc.defaults.recipient|e("html_attr") }}", "phone": "{{ tc_acc.defaults.phone|e("html_attr") }}"}' novalidate{% if tc_acc.addresses %} hidden{% endif %}>
+            <input type="hidden" name="address_id" value="">
+            <div class="addr-form__head">
+              <h3 class="acc-card__subtitle" data-addr-title>{% if tc_acc.addresses %}Редагування адреси{% else %}Нова адреса{% endif %}</h3>
+              <button class="addr-form__close" type="button" aria-label="Закрити" data-addr-cancel><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
+            </div>
+            <p class="auth__error" role="alert" hidden data-form-error></p>
+            <div class="form-grid">
+              <label class="field"><span class="field__label">Отримувач <i>*</i></span><input type="text" name="recipient" value="{% if not tc_acc.addresses %}{{ tc_acc.defaults.recipient }}{% endif %}" autocomplete="name" required></label>
+              <label class="field"><span class="field__label">Телефон <i>*</i></span><input type="tel" name="phone" value="{% if not tc_acc.addresses %}{{ tc_acc.defaults.phone }}{% endif %}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone required pattern="[+0-9 \(\)\-]{10,19}"></label>
+              <label class="field"><span class="field__label">Місто <i>*</i></span><input type="text" name="city" autocomplete="address-level2" required></label>
+              <label class="field"><span class="field__label">Відділення Нової пошти <i>*</i></span><input type="text" name="branch" placeholder="Відділення №12 або адреса" required></label>
+              <label class="check addr-form__check"><input type="checkbox" name="is_main" value="1"{% if not tc_acc.addresses %} checked{% endif %}><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Основна адреса за замовчуванням</span></label>
+              <button class="btn btn--soft btn--block acc-form__btn" type="submit">Зберегти</button>
+              <button class="btn btn--outline btn--block acc-form__btn" type="button" data-addr-cancel>Скасувати</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+{{ footer }}

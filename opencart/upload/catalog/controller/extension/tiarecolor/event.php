@@ -169,6 +169,14 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			return 'page-catalog';
 		}
 
+		if (in_array($route, array('account/login', 'account/register', 'account/forgotten', 'account/reset', 'account/success', 'account/logout'))) {
+			return 'page-info';
+		}
+
+		if (strpos($route, 'extension/tiarecolor/account') === 0) {
+			return 'page-account';
+		}
+
 		if (strpos($route, 'account/') === 0) {
 			return 'page-account';
 		}
@@ -812,6 +820,282 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$json = array('@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $items);
 
 		return '<script type="application/ld+json">' . json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
+	}
+
+	/* ---------- Кабінет: view/account/… (before) і сторінки extension/tiarecolor/verify, referrals ---------- */
+	public function account(&$route, &$data) {
+		$this->load->model('extension/tiarecolor/account');
+		$this->load->model('extension/tiarecolor/theme');
+
+		$acc = $this->model_extension_tiarecolor_account;
+		$m = $this->model_extension_tiarecolor_theme;
+		$tc = $this->common();
+
+		$data['tc'] = $tc;
+
+		// вхід / реєстрація / відновлення — без меню кабінету
+		if (in_array($route, array('account/login', 'account/register', 'account/forgotten', 'account/reset'))) {
+			$data['tc_auth'] = array(
+				'mode' => $route == 'account/register' ? 'register' : ($route == 'account/forgotten' ? 'forgot' : 'login'),
+				// account/login переносить «куди повернутись» із сесії в $data['redirect']
+				'redirect' => !empty($data['redirect']) ? str_replace('&amp;', '&', $data['redirect']) : (isset($this->session->data['redirect']) ? $this->session->data['redirect'] : '')
+			);
+
+			return;
+		}
+
+		if (!$this->customer->isLogged()) {
+			return;
+		}
+
+		$master = $acc->isMaster();
+		$crumbs = array(
+			'account/account' => $master ? 'Огляд' : 'Огляд', 'account/order_list' => $master ? 'Замовлення за спец-цінами' : 'Мої замовлення',
+			'account/order_info' => $master ? 'Замовлення за спец-цінами' : 'Мої замовлення', 'account/edit' => 'Особисті дані',
+			'account/address_list' => 'Адреси доставки', 'account/wishlist' => 'Обране', 'account/reward' => 'Beauty coins',
+			'account/transaction' => 'Бонуси', 'extension/tiarecolor/verify' => $master ? 'Статус і верифікація' : 'Верифікація майстра',
+			'extension/tiarecolor/referrals' => 'Реферали'
+		);
+
+		$nav = $acc->nav();
+		$user = $acc->user();
+
+		$tc_acc = array(
+			'master'   => $master,
+			'section'  => $master ? 'Кабінет майстра' : 'Особистий кабінет',
+			'crumb'    => isset($crumbs[$route]) ? $crumbs[$route] : (isset($data['heading_title']) ? $data['heading_title'] : ''),
+			'root'     => $tc['links']['account'],
+			'nav'      => $this->load->view('extension/tiarecolor/account_nav', array('nav' => $nav, 'user' => $user, 'master' => $master, 'logout' => $tc['links']['logout'])),
+			'sprite'   => $this->extraSprite(implode(' ', array_map(function ($n) { return '#i-' . $n; }, array('verified', 'logout', 'edit', 'tick', 'cab-bag', 'cab-doc', 'cab-pct', 'cab-piggy', 'cab-receipt', 'cab-wallet', 'cab-userplus', 'cab-flower', 'cab-pdf', 'cab-jpg', 'cab-hourglass', 'cab-xcircle')))),
+			'loyalty'  => isset($tc['info']['loyalty']) ? $tc['info']['loyalty']['href'] : '',
+			'masters'  => isset($tc['info']['masters']) ? $tc['info']['masters']['href'] : '',
+			'verify'   => $this->url->link('extension/tiarecolor/account/verify', '', true),
+			'referrals'=> $this->url->link('extension/tiarecolor/account/referrals', '', true),
+			'transactions' => $this->url->link('account/transaction', '', true),
+			'phone'    => $tc['phones'] ? $tc['phones'][0] : null
+		);
+
+		$money = function ($v) {
+			return $this->currency->format($v, $this->session->data['currency']);
+		};
+		$amount = function ($v) {
+			// «2 450» без валюти — для великих цифр у плитках статистики
+			return number_format(round($v), 0, '', ' ');
+		};
+
+		switch ($route) {
+			case 'account/account':
+				$stats = $acc->orderStats();
+				$tc_acc['stats'] = array('paid' => $amount($stats['paid']), 'count' => $stats['count'], 'wishlist' => $m->wishlistCount());
+				$tc_acc['coins'] = $this->customer->getRewardPoints();
+				$tc_acc['orders'] = $acc->orders(0, 3);
+
+				if ($master) {
+					$tx = $acc->transactionStats();
+					$affiliate = $acc->affiliate(true);
+					$tc_acc['tx'] = array('plus' => $amount($tx['plus']), 'minus' => $amount($tx['minus']), 'balance' => $amount($tx['balance']));
+					$tc_acc['commission'] = rtrim(rtrim(number_format((float)$affiliate['commission'], 2, '.', ''), '0'), '.');
+					$tc_acc['link'] = $acc->referralLink($affiliate['tracking']);
+				}
+				break;
+
+			case 'account/order_list':
+				$page = isset($this->request->get['page']) ? max(1, (int)$this->request->get['page']) : 1;
+				$tc_acc['orders'] = $acc->orders(($page - 1) * 10, 10);
+				$tc_acc['pager'] = $m->pager(isset($data['pagination']) ? $data['pagination'] : '');
+
+				if ($master) {
+					$ms = $acc->masterStats();
+					$tc_acc['mstats'] = array('count' => $ms['count'], 'saving' => $amount($ms['saving']));
+				}
+				break;
+
+			case 'account/order_info':
+				$tc_acc['order'] = $this->orderDetails(isset($this->request->get['order_id']) ? (int)$this->request->get['order_id'] : 0, $master);
+				break;
+
+			case 'account/edit':
+				$info = $acc->info();
+				$tc_acc['form'] = array('firstname' => $info['firstname'], 'lastname' => $info['lastname'], 'telephone' => $info['telephone'], 'email' => $info['email'], 'newsletter' => (int)$info['newsletter']);
+				break;
+
+			case 'account/address_list':
+				$this->load->model('account/address');
+
+				$default = (int)$this->customer->getAddressId();
+				$tc_acc['addresses'] = array();
+				$n = 0;
+
+				foreach ($this->model_account_address->getAddresses() as $address) {
+					$n++;
+					$tc_acc['addresses'][] = array(
+						'address_id' => $address['address_id'],
+						'label'      => $address['address_id'] == $default ? 'Основна адреса' : 'Адреса №' . $n,
+						'main'       => $address['address_id'] == $default,
+						'title'      => $address['address_1'],
+						'city'       => $address['city'],
+						'recipient'  => trim($address['firstname'] . ' ' . $address['lastname']),
+						'phone'      => $address['address_2'],
+						'json'       => htmlspecialchars(json_encode(array(
+							'address_id' => $address['address_id'], 'recipient' => html_entity_decode(trim($address['firstname'] . ' ' . $address['lastname']), ENT_QUOTES, 'UTF-8'),
+							'phone' => html_entity_decode($address['address_2'], ENT_QUOTES, 'UTF-8'), 'city' => html_entity_decode($address['city'], ENT_QUOTES, 'UTF-8'),
+							'branch' => html_entity_decode($address['address_1'], ENT_QUOTES, 'UTF-8'), 'is_main' => $address['address_id'] == $default
+						), JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8')
+					);
+				}
+
+				$info = $acc->info();
+				$tc_acc['defaults'] = array('recipient' => trim($info['firstname'] . ' ' . $info['lastname']), 'phone' => $info['telephone']);
+				break;
+
+			case 'account/wishlist':
+				$tc_acc['cards'] = $m->cards($m->wishlistIds());
+				break;
+
+			case 'account/reward':
+				$stats = $acc->rewardStats();
+				$tc_acc['stats'] = array('plus' => $amount($stats['plus']), 'minus' => $amount($stats['minus']), 'balance' => $amount($stats['balance']));
+				$tc_acc['rows'] = array();
+
+				foreach (isset($data['rewards']) ? $data['rewards'] : array() as $row) {
+					$points = (int)$row['points'];
+					$tc_acc['rows'][] = array('date' => $row['date_added'], 'description' => $row['description'], 'plus' => $points >= 0, 'value' => ($points >= 0 ? '+ ' : '- ') . abs($points));
+				}
+
+				$tc_acc['pager'] = $m->pager(isset($data['pagination']) ? $data['pagination'] : '');
+				break;
+
+			case 'account/transaction':
+				$stats = $acc->transactionStats();
+				$tc_acc['stats'] = array('plus' => $amount($stats['plus']), 'minus' => $amount($stats['minus']), 'balance' => $amount($stats['balance']));
+				$tc_acc['rows'] = array();
+
+				$this->load->model('account/transaction');
+
+				$page = isset($this->request->get['page']) ? max(1, (int)$this->request->get['page']) : 1;
+
+				foreach ($this->model_account_transaction->getTransactions(array('sort' => 'date_added', 'order' => 'DESC', 'start' => ($page - 1) * 10, 'limit' => 10)) as $row) {
+					$tc_acc['rows'][] = array('date' => date('d.m.y', strtotime($row['date_added'])), 'description' => $row['description'], 'plus' => $row['amount'] >= 0, 'value' => ($row['amount'] >= 0 ? '+ ' : '- ') . $money(abs($row['amount'])));
+				}
+
+				$tc_acc['pager'] = $m->pager(isset($data['pagination']) ? $data['pagination'] : '');
+				$tc_acc['cart'] = $tc['links']['cart'];
+				break;
+		}
+
+		$data['tc_acc'] = $tc_acc;
+	}
+
+	/* Деталі замовлення для макета: позиції, підсумки, доставка, ТТН (номер з коментаря в історії) */
+	private function orderDetails($order_id, $master) {
+		$this->load->model('account/order');
+		$this->load->model('catalog/product');
+		$this->load->model('tool/image');
+		$this->load->model('extension/tiarecolor/account');
+
+		$order = $this->model_account_order->getOrder($order_id);
+
+		if (!$order) {
+			return array();
+		}
+
+		$cur = function ($v) use ($order) {
+			return $this->currency->format($v, $order['currency_code'], $order['currency_value']);
+		};
+
+		$lines = array();
+		$count = 0;
+		$retail = 0;
+		$sum = 0;
+
+		foreach ($this->model_account_order->getOrderProducts($order_id) as $product) {
+			$info = $this->model_catalog_product->getProduct($product['product_id']);
+			$options = array();
+
+			foreach ($this->model_account_order->getOrderOptions($order_id, $product['order_product_id']) as $option) {
+				$options[] = array('name' => $option['name'], 'value' => $option['value']);
+			}
+
+			$base = $info ? (float)$info['price'] : (float)$product['price'];
+			$count += (int)$product['quantity'];
+			$retail += max($base, (float)$product['price']) * $product['quantity'];
+			$sum += (float)$product['total'];
+
+			$lines[] = array(
+				'name'     => $product['name'],
+				'brand'    => $info ? $info['manufacturer'] : '',
+				'thumb'    => $info && $info['image'] && is_file(DIR_IMAGE . $info['image']) ? $this->model_tool_image->resize($info['image'], 144, 144) : '',
+				'href'     => $info ? $this->url->link('product/product', 'product_id=' . $product['product_id']) : '',
+				'options'  => $options,
+				'quantity' => (int)$product['quantity'],
+				'price'    => $cur($product['price'] + ($this->config->get('config_tax') ? $product['tax'] : 0)),
+				'old'      => $base > (float)$product['price'] ? $cur($base) : '',
+				'order_product_id' => $product['order_product_id']
+			);
+		}
+
+		$rows = array(array('title' => 'Товари (' . $count . ')' . ($master ? ', роздріб' : ''), 'text' => $cur($retail)));
+
+		if ($retail - $sum > 0.009) {
+			$rows[] = array('title' => $master ? 'Спец-ціна майстра' : 'Знижка за акціями', 'text' => '−' . $cur($retail - $sum));
+		}
+
+		$total = 0;
+		$shipping_text = 'за тарифами Нової пошти';
+
+		foreach ($this->model_account_order->getOrderTotals($order_id) as $row) {
+			if ($row['code'] == 'total') {
+				$total = $row['value'];
+			} elseif ($row['code'] == 'shipping') {
+				$shipping_text = (float)$row['value'] > 0 ? $cur($row['value']) : $shipping_text;
+			} elseif ($row['code'] != 'sub_total') {
+				$rows[] = array('title' => $row['title'], 'text' => $cur($row['value']));
+			}
+		}
+
+		$rows[] = array('title' => 'Доставка', 'text' => $shipping_text);
+
+		$ttn = '';
+
+		foreach ($this->model_account_order->getOrderHistories($order_id) as $history) {
+			if (preg_match('/\b(20\d{12}|59\d{12})\b/', $history['comment'], $match)) {
+				$ttn = $match[1];
+			}
+		}
+
+		$status = $this->db->query("SELECT name FROM " . DB_PREFIX . "order_status WHERE order_status_id = '" . (int)$order['order_status_id'] . "' AND language_id = '" . (int)$this->config->get('config_language_id') . "'")->row;
+
+		return array(
+			'order_id'  => $order['order_id'],
+			'date'      => date('d.m.Y', strtotime($order['date_added'])),
+			'status'    => $status ? $status['name'] : '',
+			'kind'      => $this->model_extension_tiarecolor_account->statusKind($order['order_status_id']),
+			'lines'     => $lines,
+			'rows'      => $rows,
+			'total'     => $cur($total),
+			'paid'      => $this->model_extension_tiarecolor_account->statusKind($order['order_status_id']) != 'accepted',
+			'shipping'  => array_filter(array($order['shipping_method'], trim($order['shipping_address_1'] . ', ' . $order['shipping_city'], ', '))),
+			'recipient' => trim($order['shipping_firstname'] . ' ' . $order['shipping_lastname']) ?: trim($order['firstname'] . ' ' . $order['lastname']),
+			'telephone' => $order['telephone'],
+			'payment'   => $order['payment_method'],
+			'ttn'       => $ttn,
+			'track'     => $ttn ? 'https://novaposhta.ua/tracking/?cargo_number=' . $ttn : '',
+			'back'      => $this->url->link('account/order', '', true),
+			'comment'   => $order['comment']
+		);
+	}
+
+	/* controller/account/password/before, controller/account/address/add|edit/before — ці форми є на сторінках макета */
+	public function accredirect(&$route, &$args) {
+		if (!$this->customer->isLogged()) {
+			return;
+		}
+
+		if ($route == 'account/password') {
+			$this->response->redirect($this->url->link('account/edit', '', true) . '#password');
+		} else {
+			$this->response->redirect($this->url->link('account/address', '', true));
+		}
 	}
 
 	/* view/product/review/before — відгуки при перемиканні сторінок (AJAX) */

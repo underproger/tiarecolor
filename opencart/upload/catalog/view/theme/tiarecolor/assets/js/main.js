@@ -1684,29 +1684,43 @@
         $('.addr-card__label', card).textContent = on ? 'Основна адреса' : 'Адреса №' + (i + 1);
       });
     };
-    addrBox.addEventListener('change', function (e) { if (e.target.classList.contains('radio')) syncMain(); });
+    var fillForm = function (d) {
+      if (!addrForm) return;
+      d = d || {};
+      var defs = {};
+      try { defs = JSON.parse(addrForm.getAttribute('data-defaults') || '{}'); } catch (err) { /* */ }
+      addrForm.elements.address_id.value = d.address_id || '';
+      addrForm.elements.recipient.value = d.recipient || defs.recipient || '';
+      addrForm.elements.phone.value = d.phone || defs.phone || '';
+      addrForm.elements.city.value = d.city || '';
+      addrForm.elements.branch.value = d.branch || '';
+      addrForm.elements.is_main.checked = d.address_id ? !!d.is_main : !$('[data-addr]', addrBox);
+      var t = $('[data-addr-title]', addrForm);
+      if (t) t.textContent = d.address_id ? 'Редагування адреси' : 'Нова адреса';
+      addrForm.hidden = false;
+      addrForm.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+      addrForm.elements.recipient.focus({ preventScroll: true });
+    };
+    addrBox.addEventListener('change', function (e) {
+      if (!e.target.classList.contains('radio')) return;
+      syncMain();
+      ocPost('extension/tiarecolor/ajax/address_default', { address_id: e.target.value }).then(function (json) { if (json.error) toast(ocError(json)); });
+    });
     addrBox.addEventListener('click', function (e) {
       var card = e.target.closest('[data-addr]');
       if (!card) return;
-      if (e.target.closest('[data-addr-edit]') && addrForm) {
-        // TODO: підставити дані вибраної адреси у форму
-        addrForm.hidden = false;
-        addrForm.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
-        var first = $('input', addrForm);
-        if (first) first.focus({ preventScroll: true });
-      }
+      var d = {};
+      try { d = JSON.parse(card.getAttribute('data-address') || '{}'); } catch (err) { /* */ }
+      if (e.target.closest('[data-addr-edit]')) fillForm(d);
       if (e.target.closest('[data-addr-delete]')) {
-        // TODO: видалення на бекенді
-        var wasMain = card.classList.contains('is-main');
         card.classList.add('is-removing');
-        setTimeout(function () {
-          card.parentNode.removeChild(card);
-          var rest = $$('[data-addr]', addrBox);
-          if (wasMain && rest[0]) $('.radio', rest[0]).checked = true;
-          syncMain();
-        }, reduceMotion ? 0 : 250);
+        ocPost('extension/tiarecolor/ajax/address_delete', { address_id: d.address_id }).then(function (json) {
+          if (json.error) { card.classList.remove('is-removing'); toast(ocError(json)); return; }
+          location.reload();
+        });
       }
     });
+    $$('[data-addr-add]').forEach(function (b) { b.addEventListener('click', function () { fillForm(null); }); });
     if (addrForm) {
       $$('[data-addr-cancel]', addrForm).forEach(function (b) {
         b.addEventListener('click', function () { addrForm.hidden = true; });
@@ -1751,6 +1765,12 @@
     });
     auth.addEventListener('close', function () { document.documentElement.classList.remove('has-modal'); });
     $$('[data-auth-close]', auth).forEach(function (b) { b.addEventListener('click', closeAuth); });
+    var autoAuth = $('[data-auth-autoopen]');
+    if (autoAuth) {
+      var autoMode = autoAuth.getAttribute('data-auth-autoopen');
+      openAuth(autoMode);
+      if (autoMode === 'forgot') { var fo = $('[data-auth-forgot-open]', auth); fo && fo.click(); }
+    }
     // клік по затемненню поза вікном
     auth.addEventListener('click', function (e) {
       if (e.target !== auth) return;
@@ -1796,7 +1816,10 @@
         if (!authValid(form)) return;
         var btn = $('button[type="submit"]', form);
         btn.disabled = true;
-        ocPost('extension/tiarecolor/ajax/' + form.getAttribute('data-auth-form'), new FormData(form)).then(function (json) {
+        var afd = new FormData(form);
+        var back = $('[data-auth-redirect]');
+        if (back) afd.append('redirect', back.getAttribute('data-auth-redirect'));
+        ocPost('extension/tiarecolor/ajax/' + form.getAttribute('data-auth-form'), afd).then(function (json) {
           btn.disabled = false;
           if (json.error) { authError(form, ocError(json)); return; }
           if (json.message) {
@@ -1940,11 +1963,17 @@
         if (bad) { bad.focus(); bad.reportValidity(); }
         return;
       }
-      // TODO: відправка заявки на бекенд (FormData з файлами), після успіху — у кабінет на сторінку статусу
-      var btn = $('.vf-form__submit', vForm);
+      var btn = $('.vf-form__submit', vForm), vErr = $('[data-form-error]', vForm), btnText = btn.textContent;
       btn.disabled = true;
       btn.textContent = 'Надсилаємо…';
-      setTimeout(function () { window.location.href = vForm.getAttribute('action'); }, 500);
+      if (vErr) vErr.hidden = true;
+      ocPost(vForm.getAttribute('action'), new FormData(vForm)).then(function (json) {
+        if (json.redirect) { location.href = json.redirect; return; }
+        btn.disabled = false; btn.textContent = btnText;
+        var m = ocError(json) || 'Не вдалося надіслати заявку. Спробуйте ще раз.';
+        if (json.error && json.error.documents) { errBox.textContent = json.error.documents; errBox.hidden = false; zone.classList.add('is-invalid'); }
+        if (vErr) { vErr.textContent = m; vErr.hidden = false; vErr.scrollIntoView({ block: 'center' }); } else toast(m);
+      });
     });
   }
   /* ---------- Мінікошик (OpenCart) ----------
@@ -2305,6 +2334,10 @@
       if (!heart) return;
       e.stopPropagation();   // не перемикати сердечко глобальним обробником — картку прибираємо
       var card = heart.closest('.product-card');
+      ocPost('extension/tiarecolor/ajax/wishlist', { product_id: card.getAttribute('data-product-id') }).then(function (json) {
+        if (json.error) return;
+        $$('[data-wishlist-count]').forEach(function (b) { b.hidden = !json.total; b.textContent = json.total; });
+      });
       var cards = $$('.product-card', favGrid), i = cards.indexOf(card);
       card.classList.add('is-removing');
       setTimeout(function () {
@@ -2316,8 +2349,17 @@
       }, reduceMotion ? 0 : 320);
     });
     favAll.addEventListener('click', function () {
-      $$('.product-card', favGrid).forEach(function (c) { addToCart(cardItem(c), true); });
-      renderBadge(true); renderMini(); openMini();
+      // товари з опціями (відтінок) додаються лише зі сторінки товару
+      var cards = $$('.product-card:not([data-options]):not(.is-out)', favGrid);
+      var skipped = $$('.product-card', favGrid).length - cards.length;
+      favAll.disabled = true;
+      cards.reduce(function (p, c) { return p.then(function () { return addToCart(cardItem(c), true); }); }, Promise.resolve())
+        .then(function () { return renderMini(cards.length ? cards[0].getAttribute('data-product-id') : null); })
+        .then(function () {
+          favAll.disabled = false;
+          openMini();
+          if (skipped) toast('Товари з вибором відтінку чи об’єму додайте зі сторінки товару.');
+        });
     });
   }
 
@@ -2460,6 +2502,18 @@
       });
     });
   }
+
+  /* ---------- Повторити замовлення (кабінет) ---------- */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-reorder]');
+    if (!b) return;
+    b.disabled = true;
+    ocPost('extension/tiarecolor/ajax/reorder', { order_id: b.getAttribute('data-reorder') }).then(function (json) {
+      b.disabled = false;
+      if (json.redirect) { location.href = json.redirect; return; }
+      toast(ocError(json) || 'Не вдалося повторити замовлення.');
+    });
+  });
 
   /* ---------- Відгуки: сторінки без перезавантаження ---------- */
   var reviewsList = $('[data-reviews-list]');

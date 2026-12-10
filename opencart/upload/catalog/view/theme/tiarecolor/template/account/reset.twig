@@ -1,0 +1,28 @@
+{{ header }}
+  <main id="main" class="info-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+    </div>
+    <div class="info">
+      <header class="info-head info-head--center">
+        <h1 class="info-head__title">Новий пароль</h1>
+        <p class="info-head__sub">Придумайте новий пароль для входу в кабінет.</p>
+      </header>
+      <div class="info__body not-found">
+        <form class="acc-card acc-form reset-form" action="{{ action }}" method="post">
+          {% if error_password %}<p class="product__error" role="alert">{{ error_password }}</p>{% endif %}
+          {% if error_confirm %}<p class="product__error" role="alert">{{ error_confirm }}</p>{% endif %}
+          <div class="form-grid">
+            <label class="field"><span class="field__label">Новий пароль</span><input type="password" name="password" value="{{ password }}" autocomplete="new-password" minlength="4" maxlength="40" required></label>
+            <label class="field"><span class="field__label">Повторіть пароль</span><input type="password" name="confirm" value="{{ confirm }}" autocomplete="new-password" minlength="4" maxlength="40" required></label>
+            <button class="btn btn--soft btn--block acc-form__btn" type="submit">Зберегти пароль</button>
+          </div>
+        </form>
+      </div>
+    </div>
+{{ footer }}

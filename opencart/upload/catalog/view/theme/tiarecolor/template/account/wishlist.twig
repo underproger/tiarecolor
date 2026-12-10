@@ -1,0 +1,35 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          <section class="fav" data-fav-page>
+            <div class="fav__head">
+              <h2 class="acc-title">Обране <span class="fav__count" data-fav-count>({{ tc_acc.cards|length }})</span></h2>
+              <button class="btn btn--dark btn--sm fav__all" type="button" data-fav-all{% if not tc_acc.cards %} hidden{% endif %}><svg class="icon icon--bag" aria-hidden="true"><use href="#i-bag"></use></svg>Усе в кошик</button>
+            </div>
+            <div class="fav__grid" data-fav-grid{% if not tc_acc.cards %} hidden{% endif %}>{% for card in tc_acc.cards %}{{ card }}{% endfor %}
+            </div>
+            <div class="fav__empty" data-fav-empty{% if tc_acc.cards %} hidden{% endif %}>
+              <span class="fav__empty-icon"><svg class="icon icon--heart" aria-hidden="true"><use href="#i-heart"></use></svg></span>
+              <p class="fav__empty-title">Тут поки порожньо</p>
+              <p>Натискайте сердечко на картці товару — і він з’явиться в обраному.</p>
+              <a class="btn btn--dark" href="{{ tc.links.latest }}">До каталогу</a>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+{{ footer }}

@@ -1,0 +1,74 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          <section class="acc-card ref-hero">
+            <div class="ref-hero__main">
+              <h2 class="acc-card__title">Ваше посилання</h2>
+              <div class="ref-link">
+                <input class="ref-link__input" type="text" value="{{ link }}" readonly aria-label="Реферальне посилання" data-copy-src>
+                <button class="btn btn--dark ref-link__btn" type="button" data-copy>Копіювати</button>
+              </div>
+            </div>
+            <div class="ref-hero__pct">
+              <div class="acc-info__label">Відсоток кешбеку</div>
+              <div class="ref-hero__value">{{ commission }}&nbsp;%</div>
+            </div>
+          </section>
+          <div class="acc-stats">
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-userplus" aria-hidden="true"><use href="#i-cab-userplus"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Покупців</div>
+                <div class="acc-stat__value">{{ stats.buyers }}</div>
+              </div>
+            </div>
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-bag" aria-hidden="true"><use href="#i-cab-bag"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Замовлень</div>
+                <div class="acc-stat__value">{{ stats.orders }}</div>
+              </div>
+            </div>
+            <div class="acc-stat acc-stat--accent">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-flower" aria-hidden="true"><use href="#i-cab-flower"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Нараховано кешбеку</div>
+                <div class="acc-stat__value">{{ stats.commission }}</div>
+              </div>
+            </div>
+          </div>
+          <section>
+            <h2 class="acc-title">Реферали</h2>
+            {% if rows %}
+            <table class="otable otable--refs">
+              <caption class="visually-hidden">Реферали</caption>
+              <thead><tr><th scope="col">Клієнт</th><th scope="col">Дата покупки</th><th scope="col">Сума</th><th scope="col">Кешбек</th></tr></thead>
+              <tbody>{% for row in rows %}
+                <tr>
+                  <td data-label="Клієнт">{{ row.name }}</td>
+                  <td data-label="Дата покупки">{{ row.date }}</td>
+                  <td class="otable__sum" data-label="Сума">{{ row.total }}</td>
+                  <td class="otable__sum" data-label="Кешбек">+ {{ row.commission }}</td>
+                </tr>{% endfor %}
+              </tbody>
+            </table>
+            {% else %}<p class="acc-empty-text">Поділіться посиланням з клієнтами — тут з’являться їхні покупки й ваш кешбек.</p>{% endif %}
+          </section>
+        </div>
+      </div>
+    </div>
+{{ footer }}

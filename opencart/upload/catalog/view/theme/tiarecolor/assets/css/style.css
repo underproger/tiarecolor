@@ -3287,3 +3287,115 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .success__icon { margin: 0 auto 16px; }
 .success__text { text-align: center; }
 .not-found__actions .btn, .success .btn { text-decoration: none; }
+/* кабінет */
+.acc-alert { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: #eef7ee; color: #2f6b34; font-size: 14px; line-height: 18px; }
+.acc-empty-text { margin: 0 0 24px; color: var(--c-gray-dark); font-size: 14px; line-height: 20px; }
+.acc-lead { margin: -8px 0 24px; color: var(--c-gray-dark); font-size: 15px; line-height: 21px; }
+.acc-empty { text-align: center; padding: 32px 16px; }
+.verify-step.is-pending .tick-circle { background: #f3eeea; color: var(--c-gray-dark); }
+.verify-step.is-pending .verify-step__text { color: var(--c-gray-dark); }
+.reset-form { width: 100%; max-width: 480px; }
+.fav__head .btn .icon { margin-right: 6px; }
+
+/* ==========================================================================
+   OCFilter 4.8 у сайдбарі каталогу — вигляд фільтрів макета (.filters / .filter / .check / .price-range).
+   Розмітку й скрипти модуля не чіпаємо — лише стилі, тож оновлення OCFilter нічого не ламає.
+   ========================================================================== */
+.catalog__sidebar .ocf-container { display: block; position: static; width: auto; height: auto; margin-top: 42px; transform: none; background: none; font-family: inherit; color: var(--c-text); }
+.catalog__sidebar .ocf-container .ocf-content { position: static; height: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.catalog__sidebar .ocf-container .ocf-header {
+  display: flex; align-items: center; gap: 11px; margin: 0 0 5px; padding: 0; border: 0; background: none;
+  font-size: 14px; line-height: 14px; font-weight: 700; text-transform: uppercase; color: var(--c-text);
+}
+.catalog__sidebar .ocf-container .ocf-header .ocf-brand {
+  flex: 0 0 13.8px; width: 13.8px; min-width: 0; height: 13.2px; min-height: 0; margin: 0; background: var(--c-pink-300);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13.8 13.2'%3E%3Cpath fill='%23000' d='M13 7.4q.8-.1.8-.8t-.7-.7v1.5M4.9 5.9q-.8 0-.8.7t.8.8zm-4.1 0a.7.7 0 1 0 0 1.5zM13 11.8q.6-.1.7-.8t-.7-.7zM.8 10.3q-.8 0-.8.7t.8.8zM13 3q.6-.1.7-.8t-.7-.8zm-2-1.5q-.8 0-.8.7t.7.8V1.4M.8 1.5q-.8.1-.8.8t.8.8V1.4m8.8 2.3v.7zM11 2.2h.8zM5 6.6h.7zm2.9 5.9v.7zm0-3v-.7zm5.3-3V6H4.9v1.5H13zM2 6.5V6H.8v1.5h1.1zM13.1 11v-.7H9.3v1.5H13zm-6.8 0v-.7H.8v1.5h5.5zm6.8-8.8v-.8h-2V3h2zm-5 0v-.8H.8V3H8zm1.5 1.5v.7l.8-.2-.3-.7-.3-.6h-.2zm.5-.2.3.7q.4 0 .7-.4l-.5-.6-.5-.5-.3.1zm.5-.4.5.6.5-.7-.7-.3-.7-.3-.1.2zm.3-.4.7.3.2-.9h-1.5v.3zm.1-.6h.8q0-.5-.2-.8l-.7.3-.7.2v.3zm-.1-.6.7-.2-.5-.7-.5.5-.5.5.1.2zm-.3-.5.5-.5q-.3-.4-.7-.5l-.3.7-.3.7.3.1zM10 .9l.3-.7-.8-.2v1.5h.2zM9.6.7V0q-1 0-1.6.7l.5.5.6.5.5-.2zm-1 .4L8 .7q-.6.7-.6 1.5h1.5q0-.3.2-.5zm-.4 1h-.7q0 1 .6 1.6l.5-.6.6-.5-.2-.5zm.4 1-.5.6q.7.6 1.6.6V3q-.3 0-.5-.2zm-5.2 5v.7q.9 0 1.6-.6l-.6-.6-.5-.5-.5.2zm1-.5.5.6q.7-.7.7-1.6H4.1q0 .3-.2.5zm.4-1h.8q0-.9-.6-1.5l-.6.5L4 6l.2.5zm-.5-1L5 5q-.7-.7-1.5-.7v1.5q.3 0 .5.2zm-1-.4v-.8q-.9 0-1.6.6l.6.6.5.5.5-.2zm-1 .4L1.8 5q-.6.7-.6 1.5h1.5q0-.3.2-.5zm-.5 1h-.7q0 1 .6 1.6l.6-.6.5-.5-.2-.5zm.5 1-.6.6q.7.6 1.6.6V7.3q-.3 0-.5-.2zm5.4 4.9v.7q.9 0 1.6-.6l-.6-.6-.5-.5-.5.2zm1-.5.6.6q.6-.7.6-1.6H8.5q0 .3-.2.5zm.4-1h.8q0-.9-.6-1.6l-.6.6-.5.5.2.5zm-.5-1 .6-.6q-.7-.6-1.6-.6v1.5q.3 0 .5.2zm-1-.4v-.8q-.9 0-1.6.6l.6.6.5.5.5-.2zm-1 .4L6 9.4q-.6.7-.6 1.6H7l.2-.5zm-.5 1h-.7q0 1 .6 1.6l.6-.6.5-.5-.2-.5zm.5 1-.6.6q.7.6 1.6.6v-1.5q-.3 0-.5-.2z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13.8 13.2'%3E%3Cpath fill='%23000' d='M13 7.4q.8-.1.8-.8t-.7-.7v1.5M4.9 5.9q-.8 0-.8.7t.8.8zm-4.1 0a.7.7 0 1 0 0 1.5zM13 11.8q.6-.1.7-.8t-.7-.7zM.8 10.3q-.8 0-.8.7t.8.8zM13 3q.6-.1.7-.8t-.7-.8zm-2-1.5q-.8 0-.8.7t.7.8V1.4M.8 1.5q-.8.1-.8.8t.8.8V1.4m8.8 2.3v.7zM11 2.2h.8zM5 6.6h.7zm2.9 5.9v.7zm0-3v-.7zm5.3-3V6H4.9v1.5H13zM2 6.5V6H.8v1.5h1.1zM13.1 11v-.7H9.3v1.5H13zm-6.8 0v-.7H.8v1.5h5.5zm6.8-8.8v-.8h-2V3h2zm-5 0v-.8H.8V3H8zm1.5 1.5v.7l.8-.2-.3-.7-.3-.6h-.2zm.5-.2.3.7q.4 0 .7-.4l-.5-.6-.5-.5-.3.1zm.5-.4.5.6.5-.7-.7-.3-.7-.3-.1.2zm.3-.4.7.3.2-.9h-1.5v.3zm.1-.6h.8q0-.5-.2-.8l-.7.3-.7.2v.3zm-.1-.6.7-.2-.5-.7-.5.5-.5.5.1.2zm-.3-.5.5-.5q-.3-.4-.7-.5l-.3.7-.3.7.3.1zM10 .9l.3-.7-.8-.2v1.5h.2zM9.6.7V0q-1 0-1.6.7l.5.5.6.5.5-.2zm-1 .4L8 .7q-.6.7-.6 1.5h1.5q0-.3.2-.5zm-.4 1h-.7q0 1 .6 1.6l.5-.6.6-.5-.2-.5zm.4 1-.5.6q.7.6 1.6.6V3q-.3 0-.5-.2zm-5.2 5v.7q.9 0 1.6-.6l-.6-.6-.5-.5-.5.2zm1-.5.5.6q.7-.7.7-1.6H4.1q0 .3-.2.5zm.4-1h.8q0-.9-.6-1.5l-.6.5L4 6l.2.5zm-.5-1L5 5q-.7-.7-1.5-.7v1.5q.3 0 .5.2zm-1-.4v-.8q-.9 0-1.6.6l.6.6.5.5.5-.2zm-1 .4L1.8 5q-.6.7-.6 1.5h1.5q0-.3.2-.5zm-.5 1h-.7q0 1 .6 1.6l.6-.6.5-.5-.2-.5zm.5 1-.6.6q.7.6 1.6.6V7.3q-.3 0-.5-.2zm5.4 4.9v.7q.9 0 1.6-.6l-.6-.6-.5-.5-.5.2zm1-.5.6.6q.6-.7.6-1.6H8.5q0 .3-.2.5zm.4-1h.8q0-.9-.6-1.6l-.6.6-.5.5.2.5zm-.5-1 .6-.6q-.7-.6-1.6-.6v1.5q.3 0 .5.2zm-1-.4v-.8q-.9 0-1.6.6l.6.6.5.5.5-.2zm-1 .4L6 9.4q-.6.7-.6 1.6H7l.2-.5zm-.5 1h-.7q0 1 .6 1.6l.6-.6.5-.5-.2-.5zm.5 1-.6.6q.7.6 1.6.6v-1.5q-.3 0-.5-.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.catalog__sidebar .ocf-container .ocf-body, .catalog__sidebar .ocf-container .ocf-filter-list { padding: 0; }
+.catalog__sidebar .ocf-container .ocf-filter, .catalog__sidebar .ocf-container .ocf-filter + .ocf-filter { margin: 0; padding: 21px 0 20px; border: 0; border-bottom: 1px solid var(--c-line); background: none; }
+.catalog__sidebar .ocf-container .ocf-filter-body { position: static; padding: 0; }
+.catalog__sidebar .ocf-container .ocf-filter-header {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0; padding: 0; cursor: default; background: none;
+  font-size: 12px; line-height: 12px; font-weight: 700; text-transform: uppercase; color: var(--c-text);
+}
+.catalog__sidebar .ocf-container .ocf-filter-name { order: -1; flex: 1; font: inherit; color: inherit; }
+.catalog__sidebar .ocf-container .ocf-active-label { display: none !important; }
+.catalog__sidebar .ocf-container .ocf-filter-header-append { order: 2; }
+.catalog__sidebar .ocf-container .ocf-active .ocf-filter-discard { display: block; width: 14px; height: 14px; min-width: 14px; min-height: 14px; cursor: pointer; opacity: .6; }
+.catalog__sidebar .ocf-container .ocf-active .ocf-filter-discard:hover { opacity: 1; filter: none; }
+.catalog__sidebar .ocf-container .ocf-filter-body > .ocf-value-list { position: static !important; display: block !important; width: auto; min-width: 0 !important; height: auto; margin: 0 !important; padding: 17px 0 0 !important; transform: none !important; background: none; overflow: visible; }
+.catalog__sidebar .ocf-container .ocf-value-list-body { display: grid; gap: 13px; padding: 0; }
+.catalog__sidebar .ocf-container .ocf-value {
+  display: flex; align-items: center; gap: 9px; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
+  font: inherit; font-size: 14px; line-height: 18px; color: var(--c-text); text-align: left; cursor: pointer;
+}
+.catalog__sidebar .ocf-container .ocf-value:hover, .catalog__sidebar .ocf-container .ocf-value:focus { background: none; color: var(--c-text); }
+.catalog__sidebar .ocf-container .ocf-value-input {
+  position: relative; display: grid; place-items: center; flex: 0 0 18px; width: 18px; height: 18px; margin: 0; border: 0; border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--c-gray-dark); background: #fff; transition: background-color .15s, box-shadow .15s;
+}
+.catalog__sidebar .ocf-container .ocf-value-input-radio { border-radius: 50%; }
+.catalog__sidebar .ocf-container .ocf-value-input::before, .catalog__sidebar .ocf-container .ocf-value-input::after { display: none; }
+.catalog__sidebar .ocf-container .ocf-value:hover .ocf-value-input { box-shadow: inset 0 0 0 1px var(--c-pink-300); }
+.catalog__sidebar .ocf-container .ocf-value.ocf-selected .ocf-value-input { background: var(--c-pink-50); box-shadow: inset 0 0 0 1px var(--c-pink-300); }
+.catalog__sidebar .ocf-container .ocf-value.ocf-selected .ocf-value-input-checkbox::after {
+  content: ""; display: block; position: static; width: 8px; height: 4.5px; margin-top: -2px; border: 0; background: none;
+  border-left: 1.5px solid var(--c-text); border-bottom: 1.5px solid var(--c-text); transform: rotate(-45deg);
+}
+.catalog__sidebar .ocf-container .ocf-value.ocf-selected .ocf-value-input-radio::after { content: ""; display: block; position: static; width: 8px; height: 8px; border-radius: 50%; background: var(--c-text); }
+.catalog__sidebar .ocf-container .ocf-value-name { flex: 1; min-width: 0; font-weight: 400; }
+.catalog__sidebar .ocf-container .ocf-value-append { margin-left: auto; }
+.catalog__sidebar .ocf-container .ocf-value-count { display: inline; padding: 0; border: 0; border-radius: 0; background: none; font-size: 12px; line-height: 18px; color: var(--c-gray); }
+.catalog__sidebar .ocf-container .ocf-value.ocf-disabled { opacity: .45; cursor: default; }
+/* ціна — два поля-«пігулки», рожевий повзунок */
+.catalog__sidebar .ocf-container .ocf-slider-input-group { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; margin: 0 0 20px; }
+.catalog__sidebar .ocf-container .ocf-slider-input-group .ocf-form-control,
+.catalog__sidebar .ocf-container .ocf-slider-input-group .ocf-form-control:first-child,
+.catalog__sidebar .ocf-container .ocf-slider-input-group .ocf-form-control:last-child,
+.catalog__sidebar .ocf-container .ocf-slider-input-group .ocf-form-control:not(:first-child):not(:last-child) {
+  float: none; display: block; width: 100%; height: 35px; padding: 0 14px; border: 0; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--c-gray-dark);
+  background: #fff; font-size: 13px; line-height: 35px; color: var(--c-text); outline: none; -moz-appearance: textfield; appearance: textfield;
+}
+.catalog__sidebar .ocf-container .ocf-slider-input-group .ocf-form-control:focus { border: 0 !important; box-shadow: inset 0 0 0 1px var(--c-pink-300); }
+.catalog__sidebar .ocf-container .ocf-input-group-addon { display: block; padding: 0; border: 0; background: none; font-size: 13px; color: var(--c-gray-dark); }
+.catalog__sidebar .ocf-container .ocf-value-slider { padding: 0 9px 4px; }
+.catalog__sidebar .ocf-container .ocf-noUi-base::before, .catalog__sidebar .ocf-container .ocf-noUi-connect::before { height: 3px; margin-top: -1.5px; border-radius: 2px; }
+.catalog__sidebar .ocf-container .ocf-noUi-base::before { background: var(--c-line); }
+.catalog__sidebar .ocf-container .ocf-noUi-connect::before { background: var(--c-pink-300); }
+.catalog__sidebar .ocf-container .ocf-noUi-connects::before, .catalog__sidebar .ocf-container .ocf-noUi-connects::after { display: none; }
+.catalog__sidebar .ocf-container .ocf-noUi-handle { top: 0; right: -9px; width: 18px; height: 18px; border: 2px solid var(--c-pink-300); border-radius: 50%; background: #fff; box-shadow: none; cursor: grab; }
+.catalog__sidebar .ocf-container .ocf-loading .ocf-noUi-handle { background: #fff; }
+.catalog__sidebar .ocf-container .ocf-noUi-pips { display: none; }
+.catalog__sidebar .ocf-container .ocf-noUi-active { box-shadow: none; }
+/* підказка «Показати N товарів» біля зміненого фільтра */
+.catalog__sidebar .ocf-container .ocf-popover { padding: 8px; border: 0; border-radius: 14px; background: #fff; box-shadow: 0 8px 28px rgba(39, 42, 51, .14); }
+.catalog__sidebar .ocf-container .ocf-popover .ocf-arrow { display: none; }
+.catalog__sidebar .ocf-container .ocf-popover-content { padding: 0; }
+.catalog__sidebar .ocf-container .ocf-search-btn-popover, .catalog__sidebar .ocf-container .ocf-search-btn-popover:focus {
+  display: inline-block; height: 40px; padding: 0 20px; border: 0; border-radius: 21px; line-height: 40px; white-space: nowrap;
+  background: var(--c-text); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; box-shadow: none;
+}
+.catalog__sidebar .ocf-container .ocf-search-btn-popover:hover { background: var(--c-pink-300); color: var(--c-text); }
+/* обрані значення й кнопки модуля */
+.catalog__sidebar .ocf-container .ocf-btn { font-family: var(--font); border-radius: 21px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+.catalog__sidebar .ocf-container .ocf-btn-link { padding: 0; color: var(--c-gray-dark); text-transform: none; font-weight: 400; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.catalog__sidebar .ocf-container .ocf-selected-card { margin: 12px 0 4px; padding: 0; border: 0; background: none; }
+.catalog__sidebar .ocf-container .ocf-selected-header { display: none; }
+.catalog__sidebar .ocf-container .ocf-selected-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.catalog__sidebar .ocf-container .ocf-selected-filter .ocf-btn { padding: 6px 12px; border: 0; border-radius: 16px; background: var(--c-pink-50); color: var(--c-text); font-size: 12px; font-weight: 400; text-transform: none; }
+/* власна мобільна панель модуля не потрібна — на телефоні фільтри вже у висувній панелі каталогу.
+   .ocf-is-mobile прихований → скрипт OCFilter працює в «десктопному» режимі на всіх ширинах */
+.catalog__sidebar .ocf-container .ocf-mobile, .catalog__sidebar .ocf-container .ocf-is-mobile, .ocf-btn-mobile-fixed, .ocf-btn-mobile-static { display: none !important; }
+.catalog__sidebar .ocf-container .ocf-body { position: static; top: auto; bottom: auto; width: auto; }
+.catalog__sidebar .ocf-container .ocf-body > .ocf-filter-list { height: auto; padding: 0; overflow: visible; }
+.catalog__sidebar .ocf-container .ocf-filter.ocf-active { padding-left: 0; padding-right: 0; }
+.catalog__sidebar .ocf-container .ocf-filter-name { flex-basis: auto; }
+@media (max-width: 1023px) {
+  .catalog__sidebar .ocf-container { margin-top: 28px; }
+  .catalog__sidebar .ocf-container .ocf-header { display: none; }
+}
+/* SEO-сторінки OCFilter («популярні фільтри») над і під товарами */
+.ocf-pages { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
+.ocf-pages .filter-pill { text-decoration: none; }
+.ocf-pages .filter-pill.is-active { background: var(--c-pink-50); box-shadow: inset 0 0 0 1px var(--c-pink-300); }
+.ocf-description { margin: 0 0 24px; font-size: 15px; line-height: 22px; color: var(--c-gray-dark); }

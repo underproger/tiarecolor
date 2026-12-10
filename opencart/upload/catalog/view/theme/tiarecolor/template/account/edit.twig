@@ -1,0 +1,42 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          <h2 class="acc-title">Особисті дані</h2>
+          <form class="acc-card acc-form" data-acc-form data-ajax="extension/tiarecolor/ajax/profile" novalidate>
+            <h3 class="acc-card__subtitle">Контактні дані</h3>
+            <p class="auth__error" role="alert" hidden data-form-error></p>
+            <div class="form-grid">
+              <label class="field"><span class="field__label">Ім’я</span><input type="text" name="firstname" value="{{ tc_acc.form.firstname }}" autocomplete="given-name" maxlength="32" required></label>
+              <label class="field"><span class="field__label">Прізвище</span><input type="text" name="lastname" value="{{ tc_acc.form.lastname }}" autocomplete="family-name" maxlength="32" required></label>
+              <label class="field"><span class="field__label">Телефон</span><input type="tel" name="telephone" value="{{ tc_acc.form.telephone }}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone pattern="[+0-9 \(\)\-]{10,19}"></label>
+              <label class="field"><span class="field__label">Email</span><input type="email" name="email" value="{{ tc_acc.form.email }}" autocomplete="email" required></label>
+              <button class="btn btn--soft btn--block acc-form__btn" type="submit">Зберегти</button>
+            </div>
+          </form>
+          <form class="acc-card acc-form acc-form--password" id="password" data-acc-form data-password-form data-ajax="extension/tiarecolor/ajax/password" novalidate>
+            <h3 class="acc-card__subtitle">Зміна пароля</h3>
+            <p class="auth__error" role="alert" hidden data-form-error></p>
+            <div class="form-grid">
+              <label class="field"><span class="field__label">Новий пароль</span><input type="password" name="password" placeholder="******" autocomplete="new-password" minlength="4" maxlength="40" required></label>
+              <label class="field"><span class="field__label">Повторіть пароль</span><input type="password" name="password2" placeholder="******" autocomplete="new-password" minlength="4" maxlength="40" required></label>
+              <button class="btn btn--outline btn--block acc-form__btn" type="submit">Оновити пароль</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+{{ footer }}

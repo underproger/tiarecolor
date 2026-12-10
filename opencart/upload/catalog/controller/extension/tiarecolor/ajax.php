@@ -155,6 +155,18 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 					$this->model_account_customer->deleteLoginAttempts($email);
 					$this->afterLogin();
 					$json['success'] = true;
+
+					// сторінка, з якої OpenCart відправив на вхід (кабінет, обране, оформлення…)
+					$back = str_replace('&amp;', '&', (string)$this->post('redirect'));
+
+					if ($back && (strpos($back, $this->config->get('config_url')) === 0 || ($this->config->get('config_ssl') && strpos($back, $this->config->get('config_ssl')) === 0))) {
+						$json['redirect'] = $back;
+					} elseif (!empty($this->session->data['redirect']) && strpos($this->session->data['redirect'], $this->config->get('config_url')) === 0) {
+						$json['redirect'] = str_replace('&amp;', '&', $this->session->data['redirect']);
+						unset($this->session->data['redirect']);
+					} elseif ($this->post('page') == 'login') {
+						$json['redirect'] = $this->url->link('account/account', '', true);
+					}
 				}
 			}
 		}
@@ -269,6 +281,240 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 				$this->customer->login($email, $password);
 				$this->afterLogin();
 				$json['redirect'] = $this->url->link('account/account', '', true);
+			}
+		}
+
+		$this->json($json);
+	}
+
+	/* ---------- Кабінет: потрібен вхід ---------- */
+	private function needLogin(&$json) {
+		if (!$this->customer->isLogged()) {
+			$json['redirect'] = $this->url->link('account/login', '', true);
+
+			return true;
+		}
+
+		if (!$this->isPost()) {
+			$json['error'] = 'Некоректний запит.';
+
+			return true;
+		}
+
+		return false;
+	}
+
+	/* ---------- Особисті дані ---------- */
+	public function profile() {
+		$json = array();
+
+		if (!$this->needLogin($json)) {
+			$this->load->model('account/customer');
+
+			$data = array(
+				'firstname' => trim((string)$this->post('firstname')),
+				'lastname'  => trim((string)$this->post('lastname')),
+				'email'     => trim((string)$this->post('email')),
+				'telephone' => trim((string)$this->post('telephone'))
+			);
+
+			if (utf8_strlen($data['firstname']) < 1 || utf8_strlen($data['firstname']) > 32) {
+				$json['error'] = 'Вкажіть ім’я.';
+			} elseif (utf8_strlen($data['lastname']) < 1 || utf8_strlen($data['lastname']) > 32) {
+				$json['error'] = 'Вкажіть прізвище.';
+			} elseif (utf8_strlen($data['email']) > 96 || !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+				$json['error'] = 'Перевірте e-mail.';
+			} elseif (utf8_strtolower($this->customer->getEmail()) != utf8_strtolower($data['email']) && $this->model_account_customer->getTotalCustomersByEmail($data['email'])) {
+				$json['error'] = 'Цей e-mail уже використовує інший акаунт.';
+			} elseif ($data['telephone'] !== '' && utf8_strlen(preg_replace('/\D/', '', $data['telephone'])) < 10) {
+				$json['error'] = 'Перевірте номер телефону.';
+			}
+
+			if (!$json) {
+				$info = $this->model_account_customer->getCustomer($this->customer->getId());
+				$data['custom_field'] = $info['custom_field'] ? json_decode($info['custom_field'], true) : array();
+
+				// editCustomer записує custom_field['account'] — зберігаємо наші поля (заявка майстра) окремим запитом
+				$this->model_account_customer->editCustomer($this->customer->getId(), $data);
+				$this->db->query("UPDATE " . DB_PREFIX . "customer SET custom_field = '" . $this->db->escape($info['custom_field']) . "' WHERE customer_id = '" . (int)$this->customer->getId() . "'");
+
+				$json['success'] = true;
+			}
+		}
+
+		$this->json($json);
+	}
+
+	/* ---------- Зміна пароля ---------- */
+	public function password() {
+		$json = array();
+
+		if (!$this->needLogin($json)) {
+			$password = (string)$this->post('password');
+			$confirm = (string)$this->post('password2');
+			$length = utf8_strlen(html_entity_decode($password, ENT_QUOTES, 'UTF-8'));
+
+			if ($length < 4 || $length > 40) {
+				$json['error'] = 'Пароль — від 4 до 40 символів.';
+			} elseif ($password !== $confirm) {
+				$json['error'] = 'Паролі не збігаються.';
+			} else {
+				$this->load->model('account/customer');
+
+				$this->model_account_customer->editPassword($this->customer->getEmail(), $password);
+
+				$json['success'] = true;
+			}
+		}
+
+		$this->json($json);
+	}
+
+	/* ---------- Адреси: збереження (нова / редагування) ---------- */
+	public function address_save() {
+		$json = array();
+
+		if (!$this->needLogin($json)) {
+			$this->load->model('account/address');
+
+			$address_id = (int)$this->post('address_id', 0);
+			$recipient = trim(preg_replace('/\s+/u', ' ', (string)$this->post('recipient')));
+			$phone = trim((string)$this->post('phone'));
+			$city = trim((string)$this->post('city'));
+			$branch = trim((string)$this->post('branch'));
+
+			if (utf8_strlen($recipient) < 3) {
+				$json['error'] = 'Вкажіть отримувача: ім’я та прізвище.';
+			} elseif (utf8_strlen(preg_replace('/\D/', '', $phone)) < 10) {
+				$json['error'] = 'Перевірте телефон отримувача.';
+			} elseif (utf8_strlen($city) < 2) {
+				$json['error'] = 'Вкажіть місто.';
+			} elseif (utf8_strlen($branch) < 1 || utf8_strlen($branch) > 128) {
+				$json['error'] = 'Вкажіть відділення Нової пошти або адресу.';
+			} elseif ($address_id && !$this->model_account_address->getAddress($address_id)) {
+				$json['error'] = 'Адресу не знайдено.';
+			}
+
+			if (!$json) {
+				$parts = explode(' ', $recipient, 2);
+
+				// телефон отримувача зберігаємо в полі «Адреса 2» (окремого поля для телефону в адресі OpenCart немає)
+				$data = array(
+					'firstname' => utf8_substr($parts[0], 0, 32), 'lastname' => isset($parts[1]) ? utf8_substr($parts[1], 0, 32) : '',
+					'company' => '', 'address_1' => $branch, 'address_2' => $phone, 'postcode' => '', 'city' => $city,
+					'country_id' => (int)$this->config->get('config_country_id'), 'zone_id' => (int)$this->config->get('config_zone_id'),
+					'custom_field' => array(), 'default' => $this->post('is_main') ? 1 : 0
+				);
+
+				if ($address_id) {
+					$this->model_account_address->editAddress($address_id, $data);
+				} else {
+					$address_id = $this->model_account_address->addAddress($this->customer->getId(), $data);
+				}
+
+				// перша адреса — основна
+				if (!$this->customer->getAddressId()) {
+					$this->load->model('account/customer');
+					$this->model_account_customer->editAddressId($this->customer->getId(), $address_id);
+				}
+
+				$json['redirect'] = $this->url->link('account/address', '', true);
+			}
+		}
+
+		$this->json($json);
+	}
+
+	public function address_delete() {
+		$json = array();
+
+		if (!$this->needLogin($json)) {
+			$this->load->model('account/address');
+
+			$address_id = (int)$this->post('address_id', 0);
+
+			if (!$this->model_account_address->getAddress($address_id)) {
+				$json['error'] = 'Адресу не знайдено.';
+			} else {
+				$this->model_account_address->deleteAddress($address_id);
+
+				// основну видалили — основною стає перша з решти
+				if ((int)$this->customer->getAddressId() == $address_id || !$this->customer->getAddressId()) {
+					$rest = $this->model_account_address->getAddresses();
+					$this->load->model('account/customer');
+					$this->model_account_customer->editAddressId($this->customer->getId(), $rest ? (int)key($rest) : 0);
+				}
+
+				unset($this->session->data['shipping_address'], $this->session->data['payment_address']);
+
+				$json['success'] = true;
+			}
+		}
+
+		$this->json($json);
+	}
+
+	public function address_default() {
+		$json = array();
+
+		if (!$this->needLogin($json)) {
+			$this->load->model('account/address');
+
+			$address_id = (int)$this->post('address_id', 0);
+
+			if (!$this->model_account_address->getAddress($address_id)) {
+				$json['error'] = 'Адресу не знайдено.';
+			} else {
+				$this->load->model('account/customer');
+				$this->model_account_customer->editAddressId($this->customer->getId(), $address_id);
+
+				$json['success'] = true;
+			}
+		}
+
+		$this->json($json);
+	}
+
+	/* ---------- Повторити замовлення: усі товари з опціями → кошик ---------- */
+	public function reorder() {
+		$json = array();
+
+		if (!$this->needLogin($json)) {
+			$this->load->model('account/order');
+			$this->load->model('catalog/product');
+
+			$order_id = (int)$this->post('order_id', 0);
+			$order = $this->model_account_order->getOrder($order_id);
+			$added = 0;
+
+			if ($order) {
+				foreach ($this->model_account_order->getOrderProducts($order_id) as $product) {
+					if (!$this->model_catalog_product->getProduct($product['product_id'])) {
+						continue;
+					}
+
+					$options = array();
+
+					foreach ($this->model_account_order->getOrderOptions($order_id, $product['order_product_id']) as $option) {
+						if ($option['type'] == 'select' || $option['type'] == 'radio' || $option['type'] == 'image') {
+							$options[$option['product_option_id']] = $option['product_option_value_id'];
+						} elseif ($option['type'] == 'checkbox') {
+							$options[$option['product_option_id']][] = $option['product_option_value_id'];
+						} elseif (in_array($option['type'], array('text', 'textarea', 'date', 'datetime', 'time'))) {
+							$options[$option['product_option_id']] = $option['value'];
+						}
+					}
+
+					$this->cart->add($product['product_id'], $product['quantity'], $options);
+					$added++;
+				}
+			}
+
+			if ($added) {
+				$this->resetCheckout();
+				$json['redirect'] = $this->url->link('checkout/cart');
+			} else {
+				$json['error'] = 'Товарів із цього замовлення вже немає в продажу.';
 			}
 		}
 

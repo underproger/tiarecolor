@@ -1,0 +1,25 @@
+{{ header }}
+  <main id="main" class="info-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+    </div>
+    <div class="info" data-auth-autoopen="{{ tc_auth.mode }}"{% if tc_auth.redirect %} data-auth-redirect="{{ tc_auth.redirect|e('html_attr') }}"{% endif %}>
+      <header class="info-head info-head--center">
+        <h1 class="info-head__title">{% if tc_auth.mode == 'register' %}Реєстрація{% elseif tc_auth.mode == 'forgot' %}Відновлення пароля{% else %}Вхід до кабінету{% endif %}</h1>
+        <p class="info-head__sub">{% if tc_auth.mode == 'register' %}Створіть акаунт покупця або майстра — це займе хвилину.{% elseif tc_auth.mode == 'forgot' %}Вкажіть e-mail, з яким реєструвались, — надішлемо посилання для нового пароля.{% else %}Увійдіть, щоб бачити замовлення, обране й бонуси.{% endif %}</p>
+      </header>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      {% if error_warning %}<p class="product__error" role="alert">{{ error_warning }}</p>{% endif %}
+      <div class="info__body not-found">
+        <div class="not-found__actions">
+          <a class="btn btn--dark btn--lg" href="{{ tc.links.login }}" data-auth-open>Увійти</a>
+          <a class="btn btn--outline btn--lg" href="{{ tc.links.register }}" data-auth-open="register">Зареєструватися</a>
+        </div>
+      </div>
+    </div>
+{{ footer }}

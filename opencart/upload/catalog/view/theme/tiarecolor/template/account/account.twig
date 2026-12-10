@@ -1,0 +1,132 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          {% if tc_acc.master %}
+          <div class="acc-info-grid">
+            <section class="acc-info">
+              <div class="acc-info__label">Ціноутворення</div>
+              <h2 class="acc-info__title">Ціна майстра активна</h2>
+              <p class="acc-info__text">Спеціальні ціни показуються в каталозі й у кошику, поки ви в акаунті.</p>
+              <p class="acc-info__note">Рекомендована ціна продажу вказана в кожній картці товару.</p>
+            </section>
+            <section class="acc-info">
+              <div class="acc-info__label">Реферальний кешбек</div>
+              <h2 class="acc-info__title">{{ tc_acc.commission }}% з покупок рефералів</h2>
+              {% if tc_acc.masters %}<a class="link-underline acc-info__link" href="{{ tc_acc.masters }}">Умови програми</a>{% endif %}
+            </section>
+          </div>
+          <div class="acc-stats">
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-piggy" aria-hidden="true"><use href="#i-cab-piggy"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Накопичено</div>
+                <div class="acc-stat__value">{{ tc_acc.tx.plus }}<small>грн</small></div>
+              </div>
+            </div>
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-receipt" aria-hidden="true"><use href="#i-cab-receipt"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Використано</div>
+                <div class="acc-stat__value">{{ tc_acc.tx.minus }}<small>грн</small></div>
+              </div>
+            </div>
+            <div class="acc-stat acc-stat--accent">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-wallet" aria-hidden="true"><use href="#i-cab-wallet"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Залишок</div>
+                <div class="acc-stat__value">{{ tc_acc.tx.balance }}<small>грн</small></div>
+              </div>
+            </div>
+          </div>
+          <section class="acc-card ref-card">
+            <h2 class="acc-card__title">Персональне реферальне посилання</h2>
+            <div class="ref-link">
+              <input class="ref-link__input" type="text" value="{{ tc_acc.link }}" readonly aria-label="Реферальне посилання" data-copy-src>
+              <button class="btn btn--dark ref-link__btn" type="button" data-copy>Копіювати</button>
+            </div>
+            <p class="ref-card__note">Клієнт переходить за посиланням і робить покупку → вам нараховується кешбек.</p>
+          </section>
+          <div class="acc-actions">
+            <a class="btn btn--soft btn--block" href="{{ tc.links.cart }}">Оплатити бонусами в кошику</a>
+            {% if tc_acc.phone %}<a class="btn btn--outline btn--block" href="tel:{{ tc_acc.phone.tel }}">Зв'язатися з менеджером</a>{% endif %}
+          </div>
+          {% else %}
+          <section class="discount-banner">
+            <div>
+              <h2 class="discount-banner__title">Ваші beauty coins</h2>
+              <p class="discount-banner__text">Нараховуємо за кожну покупку. Слідкуйте за балансом і акціями з подвійними бонусами.</p>
+              {% if tc_acc.loyalty %}<a class="discount-banner__link" href="{{ tc_acc.loyalty }}">Як працює програма лояльності</a>{% endif %}
+            </div>
+            <div class="discount-banner__value">{{ tc_acc.coins }}</div>
+            <img class="discount-banner__coin" src="{{ tc.assets }}img/account/coin.webp" alt="" width="119" height="125">
+          </section>
+          <div class="acc-stats">
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-bag" aria-hidden="true"><use href="#i-cab-bag"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Сума оплачених</div>
+                <div class="acc-stat__value">{{ tc_acc.stats.paid }}<small>грн</small></div>
+              </div>
+            </div>
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-doc" aria-hidden="true"><use href="#i-cab-doc"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Замовлень</div>
+                <div class="acc-stat__value">{{ tc_acc.stats.count }}</div>
+              </div>
+            </div>
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--heart" aria-hidden="true"><use href="#i-heart"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">В обраному</div>
+                <div class="acc-stat__value">{{ tc_acc.stats.wishlist }}</div>
+              </div>
+            </div>
+          </div>
+          <section class="acc-card acc-card--table">
+            <h2 class="acc-card__title">Останні замовлення</h2>
+            {% if tc_acc.orders %}
+            <table class="otable {% if tc_acc.master %}otable--master{% else %}otable--orders{% endif %}">
+              <caption class="visually-hidden">Замовлення</caption>
+              <thead><tr><th scope="col">№ замовлення</th><th scope="col">Дата</th><th scope="col">Товари</th>{% if tc_acc.master and full %}<th scope="col">Роздріб</th><th scope="col">Сплачено</th><th scope="col">Економія</th>{% else %}<th scope="col">Сума</th>{% endif %}<th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Дія</span></th></tr></thead>
+              <tbody>{% for order in tc_acc.orders %}
+                <tr data-status="{{ order.kind }}">
+                  <td class="otable__num" data-label="№ замовлення">#{{ order.order_id }}</td>
+                  <td data-label="Дата">{{ order.date }}</td>
+                  <td class="otable__goods" data-label="Товари"><span class="order-thumbs">{% for thumb in order.thumbs %}{% if thumb %}<img src="{{ thumb }}" alt="" width="50" height="50" loading="lazy">{% endif %}{% endfor %}{% if order.more %}<span class="order-thumbs__more">+ {{ order.more }}</span>{% endif %}</span></td>
+                  {% if tc_acc.master and full %}<td class="otable__retail" data-label="Роздріб"><s>{{ order.retail }}</s></td>
+                  <td class="otable__sum" data-label="Сплачено">{{ order.total }}</td>
+                  <td class="otable__sum" data-label="Економія">{{ order.saving|default('—') }}</td>{% else %}
+                  <td class="otable__sum" data-label="Сума">{{ order.total }}</td>{% endif %}
+                  <td data-label="Статус"><span class="status status--{{ order.kind }}">{{ order.status }}</span></td>
+                  <td class="otable__more"><a class="link-underline" href="{{ order.href }}">Детальніше</a></td>
+                </tr>{% endfor %}
+              </tbody>
+            </table>
+            {% else %}
+            <div class="fav__empty acc-empty">
+              <p class="fav__empty-title">Замовлень поки немає</p>
+              <p>Тут з’являться ваші замовлення та їхні статуси.</p>
+              <a class="btn btn--dark" href="{{ tc.links.latest }}">До каталогу</a>
+            </div>
+            {% endif %}
+          </section>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+{{ footer }}

@@ -1,0 +1,93 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          {% if state == 'form' %}
+          <section class="vf-page">
+            <h2 class="acc-title">Верифікація майстра</h2>
+            <p class="acc-lead">Підтвердіть професійний статус, щоб отримати спеціальні ціни, реферальну програму та бонуси.</p>
+            <ol class="vf-steps" aria-label="Етапи верифікації"><li class="vf-steps__item is-current" aria-current="step"><span class="vf-steps__num">01</span><span class="vf-steps__label">Заповнити форму</span></li><li class="vf-steps__item"><span class="vf-steps__num">02</span><span class="vf-steps__label">Перевірка адміном</span></li><li class="vf-steps__item"><span class="vf-steps__num">03</span><span class="vf-steps__label">Доступ до спеціальних цін</span></li></ol>
+            <form class="vf-form" action="{{ action }}" method="post" enctype="multipart/form-data" novalidate data-verify>
+              <p class="auth__error" role="alert" hidden data-form-error></p>
+              <div class="vf-form__grid">
+                <label class="field"><span class="field__label">Ім’я та прізвище <i aria-hidden="true">*</i></span><input type="text" name="name" value="{{ customer.name }}" autocomplete="name" required></label>
+                <label class="field"><span class="field__label">Телефон <i aria-hidden="true">*</i></span><input type="tel" name="phone" value="{{ customer.telephone }}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone pattern="[+0-9 \(\)\-]{10,19}" required></label>
+                <label class="field"><span class="field__label">Назва салону / студії</span><input type="text" name="salon" placeholder="Наприклад, Beauty Studio" autocomplete="organization" maxlength="64"></label>
+                <label class="field"><span class="field__label">Адреса місця роботи</span><input type="text" name="address" placeholder="Київ, вул. Шевченківська, 102" autocomplete="street-address" maxlength="128"></label>
+              </div>
+              <div class="vf-upload" data-dropzone>
+                <span class="field__label" id="vf-doc-label">Документ (диплом / сертифікат / інше підтвердження) <i aria-hidden="true">*</i></span>
+                <label class="dropzone">
+                  <input class="dropzone__input" type="file" name="documents[]" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple required aria-labelledby="vf-doc-label" aria-describedby="vf-doc-hint vf-doc-error">
+                  <span class="dropzone__icon"><svg class="icon icon--download" aria-hidden="true"><use href="#i-download"></use></svg></span>
+                  <span class="dropzone__title">Перетягніть файл або натисніть, щоб завантажити</span>
+                  <span class="dropzone__hint" id="vf-doc-hint">JPG, PNG або PDF · до 10 МБ</span>
+                </label>
+                <ul class="dropzone__files" aria-live="polite" hidden></ul>
+                <p class="dropzone__error" id="vf-doc-error" role="alert" hidden></p>
+              </div>
+              <div class="vf-form__agree">
+                <label class="check"><input type="checkbox" name="agree" value="1" required><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Даю згоду на обробку наданих даних для верифікації</span></label>
+                {% if privacy %}<a class="vf-form__policy" href="{{ privacy }}" target="_blank">Політика конфіденційності</a>{% endif %}
+              </div>
+              <button class="btn btn--pink btn--block vf-form__submit" type="submit">Надіслати на перевірку</button>
+              <p class="vf-note"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span>Перевірка ручна: адміністратор переглядає документи й підтверджує або відхиляє статус.</span></p>
+            </form>
+          </section>
+          {% else %}
+          <section>
+            <h2 class="acc-title">Стан заявки</h2>
+          <ol class="verify-steps">
+            <li class="verify-step"><span class="tick-circle"><svg class="icon icon--tick" aria-hidden="true"><use href="#i-tick"></use></svg></span><span class="verify-step__text">Заявку<br>надіслано</span></li>
+            <li class="verify-steps__arrow" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></li>
+            <li class="verify-step{% if state != 'ok' %} is-pending{% endif %}"><span class="tick-circle">{% if state == 'ok' %}<svg class="icon icon--tick" aria-hidden="true"><use href="#i-tick"></use></svg>{% else %}<svg class="icon icon--cab-hourglass" aria-hidden="true"><use href="#i-cab-hourglass"></use></svg>{% endif %}</span><span class="verify-step__text">Перевірено<br>адміном</span></li>
+            <li class="verify-steps__arrow" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></li>
+            <li class="verify-step{% if state != 'ok' %} is-pending{% endif %}"><span class="tick-circle">{% if state == 'ok' %}<svg class="icon icon--tick" aria-hidden="true"><use href="#i-tick"></use></svg>{% else %}<svg class="icon icon--cab-hourglass" aria-hidden="true"><use href="#i-cab-hourglass"></use></svg>{% endif %}</span><span class="verify-step__text">Підтверджено,<br>ціни відкрито</span></li>
+          </ol>
+          </section>
+          {% if request %}<div class="status-cols">
+            <section>
+              <h2 class="acc-title">Надані дані</h2>
+              <div class="acc-card status-data">
+                <p class="status-data__name">{{ request.name }}</p>
+                <p>{{ request.phone }}</p>
+                {% if request.salon %}<p>{{ request.salon }}</p>{% endif %}
+                {% if request.address %}<p>{{ request.address }}</p>{% endif %}
+              </div>
+            </section>
+            {% if request.files %}<section>
+              <h2 class="acc-title">Документи</h2>
+              <ul class="doc-list">{% for file in request.files %}
+                <li class="doc-card">
+                  <span class="acc-stat__icon">{% if file.name|lower ends with '.pdf' %}<svg class="icon icon--cab-pdf" aria-hidden="true"><use href="#i-cab-pdf"></use></svg>{% else %}<svg class="icon icon--cab-jpg" aria-hidden="true"><use href="#i-cab-jpg"></use></svg>{% endif %}</span>
+                  <div>
+                    <div class="doc-card__name">{{ file.name }}</div>
+                    <div class="doc-card__state">{% if state == 'ok' %}<span class="ok-box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span>Прийнято{% else %}На перевірці{% endif %}</div>
+                  </div>
+                </li>{% endfor %}
+              </ul>
+            </section>{% endif %}
+          </div>{% endif %}
+          <ul class="status-legend" aria-label="Можливі статуси">
+            <li class="status-legend__item status-legend__item--wait{% if state == 'wait' %} is-current{% endif %}"{% if state == 'wait' %} aria-current="true"{% endif %}><span class="acc-stat__icon"><svg class="icon icon--cab-hourglass" aria-hidden="true"><use href="#i-cab-hourglass"></use></svg></span><div><b>На перевірці</b><span>{% if state == 'wait' %}Поточний статус.<br>{% endif %}Адмін розглядає заявку вручну</span></div></li>
+            <li class="status-legend__item status-legend__item--ok{% if state == 'ok' %} is-current{% endif %}"{% if state == 'ok' %} aria-current="true"{% endif %}><span class="tick-circle"><svg class="icon icon--tick" aria-hidden="true"><use href="#i-tick"></use></svg></span><div><b>Підтверджено</b><span>{% if state == 'ok' %}Поточний статус.<br>Ціни майстра активні.{% else %}Відкриються ціни майстра.{% endif %}</span></div></li>
+            <li class="status-legend__item status-legend__item--no{% if state == 'rejected' %} is-current{% endif %}"><span class="acc-stat__icon"><svg class="icon icon--cab-xcircle" aria-hidden="true"><use href="#i-cab-xcircle"></use></svg></span><div><b>Відхилено</b><span>Можна подати повторно.</span></div></li>
+          </ul>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+{{ footer }}

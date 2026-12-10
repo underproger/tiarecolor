@@ -1,0 +1,267 @@
+<?php
+/**
+ * Tiarecolor — сторінки кабінету, яких немає в OpenCart:
+ *   extension/tiarecolor/account/verify     — верифікація майстра: форма з документами / стан заявки
+ *   extension/tiarecolor/account/referrals  — реферальне посилання й покупки рефералів (партнерська програма OpenCart)
+ *   extension/tiarecolor/account/send       — POST: заявка на верифікацію (лист адміністратору з документами)
+ */
+class ControllerExtensionTiarecolorAccount extends Controller {
+
+	private function guard($route) {
+		if (!$this->customer->isLogged()) {
+			$this->session->data['redirect'] = $this->url->link($route, '', true);
+			$this->response->redirect($this->url->link('account/login', '', true));
+
+			return false;
+		}
+
+		return true;
+	}
+
+	private function render($template, $title, $data) {
+		$this->document->setTitle($title);
+
+		if (method_exists($this->document, 'setRobots')) {
+			$this->document->setRobots('noindex,nofollow');
+		}
+
+		$data['heading_title'] = $title;
+		$data['breadcrumbs'] = array(
+			array('text' => 'Головна', 'href' => $this->url->link('common/home')),
+			array('text' => 'Кабінет', 'href' => $this->url->link('account/account', '', true)),
+			array('text' => $title, 'href' => '')
+		);
+
+		$data['column_left'] = $this->load->controller('common/column_left');
+		$data['column_right'] = $this->load->controller('common/column_right');
+		$data['content_top'] = $this->load->controller('common/content_top');
+		$data['content_bottom'] = $this->load->controller('common/content_bottom');
+		$data['footer'] = $this->load->controller('common/footer');
+		$data['header'] = $this->load->controller('common/header');
+
+		$this->response->setOutput($this->load->view($template, $data));
+	}
+
+	/* ---------- Верифікація майстра ---------- */
+	public function verify() {
+		if (!$this->guard('extension/tiarecolor/account/verify')) {
+			return;
+		}
+
+		$this->load->model('extension/tiarecolor/account');
+		$this->load->model('extension/tiarecolor/theme');
+
+		$m = $this->model_extension_tiarecolor_account;
+		$info = $m->info();
+		$request = $m->verification();
+
+		if ($m->isMaster()) {
+			$state = 'ok';
+		} elseif (!empty($request['status']) && $request['status'] == 'rejected') {
+			$state = 'rejected';
+		} elseif ($request) {
+			$state = 'wait';
+		} else {
+			$state = 'form';
+		}
+
+		$theme_info = $this->model_extension_tiarecolor_theme->get('info');
+
+		$data['state'] = $state;
+		$data['request'] = $request;
+		$data['customer'] = array(
+			'name' => trim($info['firstname'] . ' ' . $info['lastname']),
+			'telephone' => $info['telephone'],
+			'email' => $info['email']
+		);
+		$data['action'] = $this->url->link('extension/tiarecolor/account/send', '', true);
+		$data['privacy'] = isset($theme_info['privacy']) ? $this->url->link('information/information', 'information_id=' . (int)$theme_info['privacy']) : '';
+
+		$this->render('extension/tiarecolor/verify', $state == 'form' ? 'Верифікація майстра' : 'Статус і верифікація', $data);
+	}
+
+	/* POST: заявка з документами → лист адміністратору (файли вкладенням) + позначка «на перевірці» в профілі */
+	public function send() {
+		$json = array();
+
+		if (!$this->customer->isLogged()) {
+			$json['redirect'] = $this->url->link('account/login', '', true);
+		} elseif ($this->request->server['REQUEST_METHOD'] != 'POST') {
+			$json['error'] = 'Некоректний запит.';
+		}
+
+		$p = function ($key) {
+			return isset($this->request->post[$key]) ? trim((string)$this->request->post[$key]) : '';
+		};
+
+		if (!$json) {
+			if (utf8_strlen($p('name')) < 3) {
+				$json['error']['name'] = 'Вкажіть ім’я та прізвище.';
+			}
+
+			if (utf8_strlen(preg_replace('/\D/', '', $p('phone'))) < 10) {
+				$json['error']['phone'] = 'Перевірте номер телефону.';
+			}
+
+			if (empty($this->request->post['agree'])) {
+				$json['error']['agree'] = 'Потрібна згода на обробку даних.';
+			}
+		}
+
+		// документи: JPG / PNG / PDF, до 10 МБ, до 5 файлів
+		$files = array();
+
+		if (!$json) {
+			$uploads = isset($this->request->files['documents']) ? $this->request->files['documents'] : array();
+			$names = isset($uploads['name']) ? (array)$uploads['name'] : array();
+
+			foreach ($names as $i => $name) {
+				if ($uploads['error'][$i] == UPLOAD_ERR_NO_FILE) {
+					continue;
+				}
+
+				$ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+
+				if ($uploads['error'][$i] != UPLOAD_ERR_OK || !is_uploaded_file($uploads['tmp_name'][$i])) {
+					$json['error']['documents'] = 'Не вдалося завантажити файл «' . htmlspecialchars($name) . '».';
+				} elseif (!in_array($ext, array('jpg', 'jpeg', 'png', 'pdf'))) {
+					$json['error']['documents'] = 'Формат файлу «' . htmlspecialchars($name) . '» не підтримується: JPG, PNG або PDF.';
+				} elseif ($uploads['size'][$i] > 10 * 1024 * 1024) {
+					$json['error']['documents'] = 'Файл «' . htmlspecialchars($name) . '» більший за 10 МБ.';
+				} else {
+					$mime = function_exists('mime_content_type') ? mime_content_type($uploads['tmp_name'][$i]) : '';
+
+					if ($mime && !in_array($mime, array('image/jpeg', 'image/png', 'application/pdf'))) {
+						$json['error']['documents'] = 'Файл «' . htmlspecialchars($name) . '» не схожий на зображення чи PDF.';
+					} else {
+						$files[] = array('name' => basename($name), 'tmp' => $uploads['tmp_name'][$i]);
+					}
+				}
+			}
+
+			if (!$files && empty($json['error']['documents'])) {
+				$json['error']['documents'] = 'Додайте документ: диплом, сертифікат або інше підтвердження.';
+			}
+
+			if (count($files) > 5) {
+				$json['error']['documents'] = 'Не більше 5 файлів.';
+			}
+		}
+
+		if (!$json) {
+			$this->load->model('tool/upload');
+			$this->load->model('extension/tiarecolor/account');
+
+			$saved = array();
+
+			foreach ($files as $file) {
+				$filename = $file['name'] . '.' . token(32);
+
+				move_uploaded_file($file['tmp'], DIR_UPLOAD . $filename);
+
+				$saved[] = array('name' => $file['name'], 'code' => $this->model_tool_upload->addUpload($file['name'], $filename), 'path' => DIR_UPLOAD . $filename);
+			}
+
+			$request = array(
+				'status' => 'wait',
+				'date'   => date('Y-m-d H:i'),
+				'name'   => $p('name'),
+				'phone'  => $p('phone'),
+				'salon'  => $p('salon'),
+				'address'=> $p('address'),
+				'files'  => array_map(function ($f) { return array('name' => $f['name'], 'code' => $f['code']); }, $saved)
+			);
+
+			$this->model_extension_tiarecolor_account->saveVerification($request);
+
+			// лист адміністратору: дані заявки + документи вкладенням
+			$text  = "Заявка на верифікацію майстра\n\n";
+			$text .= 'Покупець: ' . html_entity_decode($request['name'], ENT_QUOTES, 'UTF-8') . ' (' . $this->customer->getEmail() . ', ID ' . $this->customer->getId() . ")\n";
+			$text .= 'Телефон: ' . html_entity_decode($request['phone'], ENT_QUOTES, 'UTF-8') . "\n";
+			$text .= 'Салон / студія: ' . html_entity_decode($request['salon'], ENT_QUOTES, 'UTF-8') . "\n";
+			$text .= 'Адреса: ' . html_entity_decode($request['address'], ENT_QUOTES, 'UTF-8') . "\n\n";
+			$text .= "Щоб відкрити ціни майстра: Покупці → Покупці → редагувати покупця → «Група покупців» = «Майстер / салон».\n";
+
+			try {
+				$mail = new Mail($this->config->get('config_mail_engine'));
+				$mail->parameter = $this->config->get('config_mail_parameter');
+				$mail->smtp_hostname = $this->config->get('config_mail_smtp_hostname');
+				$mail->smtp_username = $this->config->get('config_mail_smtp_username');
+				$mail->smtp_password = html_entity_decode($this->config->get('config_mail_smtp_password'), ENT_QUOTES, 'UTF-8');
+				$mail->smtp_port = $this->config->get('config_mail_smtp_port');
+				$mail->smtp_timeout = $this->config->get('config_mail_smtp_timeout');
+				$mail->setTo($this->config->get('config_email'));
+				$mail->setFrom($this->config->get('config_email'));
+				$mail->setReplyTo($this->customer->getEmail());
+				$mail->setSender(html_entity_decode($this->config->get('config_name'), ENT_QUOTES, 'UTF-8'));
+				$mail->setSubject('Верифікація майстра: ' . html_entity_decode($request['name'], ENT_QUOTES, 'UTF-8'));
+				$mail->setText($text);
+
+				// вкладення з людськими назвами (у сховищі файли мають випадковий суфікс)
+				$copies = array();
+
+				foreach ($saved as $file) {
+					$copy = DIR_UPLOAD . 'tc-' . token(8) . '-' . preg_replace('/[^\w.\-]+/u', '_', $file['name']);
+
+					if (@copy($file['path'], $copy)) {
+						$mail->addAttachment($copy);
+						$copies[] = $copy;
+					}
+				}
+
+				$mail->send();
+
+				foreach ($copies as $copy) {
+					@unlink($copy);
+				}
+			} catch (\Exception $e) {
+				$this->log->write('Tiarecolor verify: ' . $e->getMessage());
+			}
+
+			$json['redirect'] = $this->url->link('extension/tiarecolor/account/verify', '', true);
+		}
+
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode($json));
+	}
+
+	/* ---------- Реферали ---------- */
+	public function referrals() {
+		if (!$this->guard('extension/tiarecolor/account/referrals')) {
+			return;
+		}
+
+		$this->load->model('extension/tiarecolor/account');
+		$this->load->model('extension/tiarecolor/theme');
+
+		$m = $this->model_extension_tiarecolor_account;
+
+		if (!$m->isMaster()) {
+			$this->response->redirect($this->url->link('extension/tiarecolor/account/verify', '', true));
+
+			return;
+		}
+
+		$affiliate = $m->affiliate(true);
+		$stats = $m->referralStats();
+		$money = function ($v) {
+			return $this->currency->format($v, $this->session->data['currency']);
+		};
+
+		$data['link'] = $m->referralLink($affiliate['tracking']);
+		$data['commission'] = rtrim(rtrim(number_format((float)$affiliate['commission'], 2, '.', ''), '0'), '.');
+		$data['stats'] = array('buyers' => $stats['buyers'], 'orders' => $stats['orders'], 'commission' => $money($stats['commission']));
+		$data['rows'] = array();
+
+		foreach ($m->referralOrders() as $order) {
+			$data['rows'][] = array(
+				'name'       => html_entity_decode($order['firstname'], ENT_QUOTES, 'UTF-8') . ' ' . utf8_substr(html_entity_decode($order['lastname'], ENT_QUOTES, 'UTF-8'), 0, 1) . '.',
+				'date'       => date('d.m.y', strtotime($order['date_added'])),
+				'total'      => $this->currency->format($order['total'], $order['currency_code'], $order['currency_value']),
+				'commission' => $money($order['commission'])
+			);
+		}
+
+		$this->render('extension/tiarecolor/referrals', 'Реферали', $data);
+	}
+}
