@@ -551,6 +551,7 @@ h1, h2, h3, p { margin: 0; }
   padding: 20px var(--edge) 22px; margin-block: -20px 0;
   scrollbar-width: none;
 }
+.slider__track.is-auto { scroll-snap-type: none; }
 .slider__track::-webkit-scrollbar { display: none; }
 .slider__track:focus-visible { outline-offset: -2px; }
 .slider__arrow {
@@ -3085,4 +3086,128 @@ a.post-tag:hover { background: var(--c-pink-100); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
   .marquee__track { animation: none; }
+}
+
+/* ==========================================================================
+   Правки 10.12: каталог на реальних товарах, кошик, мобільні блоки
+   ========================================================================== */
+
+/* ---------- Заголовки сторінок: +30 % ---------- */
+.catalog-head__title, .page-head__title { font-size: 31px; line-height: 34px; }
+.section-title { font-size: 28px; }
+@media (max-width: 767px) {
+  .catalog-head__title, .page-head__title { font-size: 26px; line-height: 29px; }
+  .section-title { font-size: 23px; }
+}
+
+/* ---------- Картка товару: новинка, відтінок, немає в наявності ---------- */
+.product-card__tag {
+  position: absolute; left: 14px; top: 16px; padding: 5px 10px 4px; border-radius: 12px;
+  background: var(--c-pink-50); font-size: 11px; line-height: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: var(--ls-caps);
+}
+.product-card__swatch {
+  position: absolute; right: 14px; bottom: 6px; width: 40px; height: 40px; border-radius: 50%;
+  box-shadow: 0 0 0 3px #fff, 0 4px 12px rgba(34, 34, 34, .15); object-fit: cover;
+}
+.product-card__out { font-size: 13px; line-height: 15px; color: var(--c-gray-dark); text-align: right; max-width: 90px; }
+.product-card.is-out .product-card__img { opacity: .55; }
+
+/* ---------- Каталог: розділи, фільтри, порожній стан ---------- */
+.cat-nav__sub { padding: 2px 0 6px; }
+.cat-nav__link--sub { min-height: 30px; padding-left: 28px; font-size: 13px; }
+.cat-nav__link--sub.is-active { min-height: 32px; }
+.cat-nav__link.is-open { font-weight: 700; }
+.check.is-disabled { cursor: default; opacity: .45; }
+.check.is-disabled:hover .check__box { box-shadow: inset 0 0 0 1px var(--c-gray-dark); }
+.pill:has(input:disabled) { opacity: .45; pointer-events: none; }
+.pager__btn.is-disabled { opacity: .35; pointer-events: none; }
+.catalog__empty {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 19px; padding: 54px 24px 58px;
+  border-radius: var(--radius); background: var(--c-beige); text-align: center;
+}
+.catalog__empty-title { font-size: 20px; line-height: 24px; font-weight: 700; text-transform: uppercase; }
+.catalog__empty-text { max-width: 430px; font-size: 16px; line-height: 21px; color: var(--c-gray-dark); }
+.catalog__empty .btn { margin-top: 8px; min-width: 200px; }
+.catalog__grid .product-card { animation: card-in .35s var(--ease) both; }
+@keyframes card-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .catalog__grid .product-card { animation: none; } }
+
+/* ---------- Кошик: доставка, лояльність ---------- */
+.ship-progress { margin-top: 14px; padding: 12px 16px 14px; border-radius: 14px; background: var(--c-beige); font-size: 14px; line-height: 18px; }
+.ship-progress b { font-weight: 700; }
+.ship-progress__bar { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: #fff; overflow: hidden; }
+.ship-progress__fill { display: block; height: 100%; border-radius: inherit; background: var(--c-pink-300); transition: width .4s var(--ease); }
+.summary__loyalty { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; font-size: 13px; line-height: 17px; color: var(--c-gray-dark); }
+.summary__loyalty .icon { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; color: var(--c-pink-300); }
+.summary__loyalty a { color: var(--c-text); text-decoration: underline; text-underline-offset: 3px; }
+.summary__loyalty a:hover { color: var(--c-pink-300); }
+
+/* ---------- Липка кнопка «Оформити замовлення» на телефоні ---------- */
+.bottom-bar { display: none; }
+@media (max-width: 767px) {
+  .bottom-bar:not([hidden]) {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: flex; align-items: center; gap: 14px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: #fff; box-shadow: 0 -8px 24px rgba(34, 34, 34, .08);
+    transition: transform .3s var(--ease), visibility .3s;
+  }
+  .bottom-bar.is-off, .bottom-bar.is-away { transform: translateY(110%); visibility: hidden; }
+  .bottom-bar__sum { display: grid; flex: none; font-size: 12px; line-height: 14px; color: var(--c-gray-dark); }
+  .bottom-bar__sum b { font-size: 18px; line-height: 22px; font-weight: 700; color: var(--c-text); white-space: nowrap; }
+  .bottom-bar__btn { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border-radius: 24px; background: var(--c-pink-50); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: var(--ls-caps); }
+  body.has-bottom-bar .to-top { bottom: 84px; }
+  body.has-bottom-bar .site-footer, body.has-bottom-bar .footer { padding-bottom: 72px; }
+}
+
+/* ---------- Смуга переваг на телефоні: плитки 2 × 2 + одна на всю ширину ---------- */
+@media (max-width: 767px) {
+  .advantages__list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 10px; padding-block: 24px; }
+  .advantages__item, .advantages__link {
+    flex-direction: column; justify-content: flex-start; gap: 10px; text-align: center;
+  }
+  .advantages__item { padding: 16px 10px 15px; border-radius: 16px; background: #fff; font-size: 14px; line-height: 17px; }
+  .advantages__item .icon {
+    box-sizing: content-box; flex: none; width: 22px; height: 22px; padding: 10px; border-radius: 50%; background: #fdeeee;
+  }
+  .advantages__item:last-child { grid-column: 1 / -1; padding-block: 14px; }
+  .advantages__item:last-child, .advantages__item:last-child .advantages__link { flex-direction: row; justify-content: center; gap: 14px; text-align: left; }
+}
+
+/* ---------- Кабінет клієнта: рівень програми лояльності ---------- */
+.discount-banner__text { max-width: 470px; }
+.discount-banner__link { display: inline-block; margin-top: 12px; font-size: 14px; line-height: 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.discount-banner__link:hover { color: var(--c-pink-300); }
+.discount-banner { padding-block: 26px; }
+
+/* ---------- Картка товару: підказка про програму лояльності ---------- */
+.product__coins { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 14px; line-height: 18px; color: var(--c-gray-dark); }
+.product__coins .icon { flex: 0 0 18px; width: 18px; height: 18px; color: var(--c-pink-300); }
+.product__coins u { color: var(--c-text); text-underline-offset: 3px; }
+.product__coins:hover u { color: var(--c-pink-300); }
+
+/* ---------- Вікно входу: «Хто ви?» і відновлення пароля ---------- */
+.auth__role { display: flex; gap: 8px; margin: 0; padding: 0; border: 0; }
+.auth__role .pill { flex: 1; }
+.auth__role .pill span { display: flex; align-items: center; justify-content: center; width: 100%; height: 40px; padding: 0 10px; border-radius: 20px; box-shadow: inset 0 0 0 1px var(--c-line); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: var(--ls-caps); }
+.auth__note { margin: -4px 0 0; font-size: 13px; line-height: 17px; color: var(--c-gray-dark); text-align: center; }
+.auth__note a { color: var(--c-text); text-decoration: underline; text-underline-offset: 3px; }
+.auth__note--ok { padding: 10px 14px; border-radius: 12px; background: #eef7ef; color: #2d6a3a; }
+.auth__forgot { margin-top: 31px; }
+.auth__back { justify-self: center; background: none; border: 0; cursor: pointer; }
+button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 14px; color: inherit; }
+
+/* ---------- Контакти: три телефони ---------- */
+.contacts-band__phones { display: grid; gap: 4px; margin-top: 15px; }
+.contacts-band__phones .contacts-band__value { margin-top: 0; font-size: 20px; line-height: 26px; }
+.contacts-band__phones li + li .icon { visibility: hidden; }
+
+/* назва на картці: на телефоні до 3 рядків, щоб не губився об’єм */
+@media (max-width: 767px) {
+  .product-card__title { -webkit-line-clamp: 3; line-clamp: 3; min-height: 54px; }
+  .auth__role .pill span { font-size: 12px; letter-spacing: .03em; padding: 0 6px; }
+}
+/* вузькі картки в сітці каталогу (3 колонки): назва до 3 рядків */
+@media (max-width: 1180px) and (min-width: 768px) {
+  .catalog__grid .product-card__title { -webkit-line-clamp: 3; line-clamp: 3; }
+  .catalog__grid .product-card { height: auto; min-height: 420px; }
 }

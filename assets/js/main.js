@@ -423,6 +423,49 @@
     window.addEventListener('resize', onResize);
     window.addEventListener('load', onResize);
 
+    /* Автопрокрутка (data-slider-auto): стрічка повільно й безперервно їде справа наліво.
+       Зупиняється, поки курсор над стрічкою, фокус усередині, палець на екрані чи тягнуть мишею,
+       і коли слайдер поза екраном або вкладка неактивна. Після ручного гортання — пауза 4 с.
+       При «зменшенні руху» в системі вимкнена. */
+    if (root.hasAttribute('data-slider-auto') && !reduceMotion) {
+      var SPEED = 32;                      // px за секунду
+      var hover = false, focus = false, seen = false, holdUntil = 0, aRaf = 0, last = 0, acc = 0;
+      var hold = function (ms) { holdUntil = Date.now() + ms; };
+      var canRun = function () { return loop && seen && !hover && !focus && !busy && !document.hidden && Date.now() > holdUntil && target === null; };
+      var tick = function (t) {
+        aRaf = requestAnimationFrame(tick);
+        var dt = last ? Math.min(50, t - last) : 0;
+        last = t;
+        if (!canRun()) {
+          acc = 0;
+          // під час ручного гортання повертаємо scroll-snap; при наведенні — ні, щоб стрічка не смикалась
+          if (busy || target !== null || Date.now() <= holdUntil) track.classList.remove('is-auto');
+          return;
+        }
+        track.classList.add('is-auto');    // без scroll-snap, інакше браузер тягне назад до картки
+        acc += SPEED * dt / 1000;
+        if (acc >= 1) {
+          var px = Math.floor(acc);
+          acc -= px;
+          setLeft(track.scrollLeft + px);
+          normalize();
+        }
+      };
+      root.addEventListener('mouseenter', function () { hover = true; });
+      root.addEventListener('mouseleave', function () { hover = false; });
+      root.addEventListener('focusin', function () { focus = true; });
+      root.addEventListener('focusout', function () { focus = false; });
+      track.addEventListener('touchstart', function () { hold(4000); }, { passive: true });
+      track.addEventListener('wheel', function () { hold(4000); }, { passive: true });
+      [prev, next].forEach(function (b) { b && b.addEventListener('click', function () { hold(4000); }); });
+      dotsWrap && dotsWrap.addEventListener('click', function () { hold(4000); });
+      track.addEventListener('pointerdown', function () { hold(4000); });
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (en) { seen = en[0].isIntersecting; }, { threshold: 0.25 }).observe(root);
+      } else { seen = true; }
+      aRaf = requestAnimationFrame(tick);
+    }
+
     rebuild(0);
     return {
       next: function () { step(1); },
@@ -593,7 +636,7 @@
         s.classList.toggle('is-active', on);
         s.setAttribute('aria-pressed', String(on));
       });
-      $$('[data-shade-name]', form).forEach(function (el) { el.textContent = o.getAttribute('data-name'); });
+      $$('[data-shade-name]').forEach(function (el) { el.textContent = o.getAttribute('data-name'); });
       var price = $('[data-shade-price]', box); if (price) price.textContent = o.getAttribute('data-price') + ' грн';
       var img = $('[data-shade-img]', box); if (img) img.src = o.getAttribute('data-img');
     }
@@ -764,97 +807,321 @@
     document.addEventListener('click', function (e) { if (!dd.contains(e.target)) open(false); });
   });
 
-  /* ---------- Фільтри ---------- */
-  var filtersForm = $('[data-filters-form]');
-  var chipsBox = $('[data-chips]');
+  function plural(n, one, few, many) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
+
+  /* ---------- Каталог: фільтри, сортування, пагінація ----------
+     Стан — у параметрах URL: cat, type, brand, line, hair, effect, volume, flag (кілька значень через кому),
+     price_from, price_to, q, sort, page. Товари на сторінці всі (data-атрибути в картках), JS лише показує потрібні.
+     На CMS ту саму логіку виконує бекенд (GET-параметри ті самі) — TODO. */
+  var catalog = $('[data-catalog]');
   var sidebar = $('[data-filters]');
   var filtersBtn = $('[data-filters-open]');
+  var filtersForm = $('[data-filters-form]');
 
-  function inputLabel(input) {
-    var l = input.closest('label');
-    var t = l && ($('.check__label', l) || $('span', l));
-    return t ? t.textContent.trim() : input.value;
-  }
-  function updateBadge() {
-    if (!filtersForm || !filtersBtn) return;
-    var n = $$('input:checked', filtersForm).length;
-    var b = $('.catalog-head__badge', filtersBtn);
-    if (b) { b.textContent = n; b.hidden = n === 0; }
-  }
-  // Чіпи будуються з відмічених фільтрів (після першої зміни у формі)
-  function renderChips() {
-    if (!chipsBox || !filtersForm) return;
-    $$('.chip', chipsBox).forEach(function (c) { c.remove(); });
-    var clear = $('[data-chips-clear]', chipsBox);
-    $$('input:checked', filtersForm).forEach(function (inp) {
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip';
-      b.setAttribute('data-chip', inp.name + ':' + inp.value);
-      b.innerHTML = inputLabel(inp) + '<svg class="icon icon--x-small" aria-hidden="true"><use href="#i-x-small"></use></svg><span class="visually-hidden">— прибрати фільтр</span>';
-      chipsBox.insertBefore(b, clear);
+  if (catalog) (function () {
+    var DATA = JSON.parse($('#catalog-data').textContent);
+    var SEO = JSON.parse($('#catalog-seo').textContent);
+    var PAGE = 8;
+    var GROUPS = ['brand', 'line', 'hair', 'effect', 'volume', 'flag'];
+    var grid = $('[data-catalog-grid]', catalog);
+    var cards = $$('.product-card', grid);
+    var chipsBox = $('[data-chips]', catalog);
+    var countEl = $('[data-catalog-count]', catalog);
+    var emptyBox = $('[data-catalog-empty]', catalog);
+    var moreBox = $('[data-catalog-more]', catalog);
+    var loadBtn = $('[data-catalog-load]', catalog);
+    var pager = $('[data-catalog-pager]', catalog);
+    var applyBtn = $('[data-filters-apply]', catalog);
+    var sortBox = $('[data-sort]', catalog);
+    var priceFrom = $('input[name="price_from"]', filtersForm), priceTo = $('input[name="price_to"]', filtersForm);
+    var st = {};
+
+    var items = cards.map(function (c) {
+      var a = function (n) { return c.getAttribute('data-' + n) || ''; };
+      return {
+        el: c, brand: a('brand'), cat: a('cat'), type: a('type'), line: a('line'), volume: a('volume'),
+        hair: a('hair').split(' '), effect: a('effect').split(' '), flag: a('flags').split(' '),
+        price: +a('price'), rating: +a('rating'), reviews: +a('reviews'), pop: +a('pop'),
+        text: ($('.product-card__title', c).textContent + ' ' + $('.product-card__brand', c).textContent).toLowerCase()
+      };
     });
-    chipsBox.classList.toggle('is-empty', !$('.chip', chipsBox));
-    updateBadge();
-  }
-  if (chipsBox) {
-    chipsBox.addEventListener('click', function (e) {
-      var chip = e.target.closest('.chip');
+
+    function words(n) { return n + ' ' + plural(n, 'товар', 'товари', 'товарів'); }
+    function list(v) { return v ? v.split(',').filter(Boolean) : []; }
+
+    function readUrl() {
+      var p = new URLSearchParams(location.search);
+      st = { cat: p.get('cat') || '', type: p.get('type') || '', q: (p.get('q') || '').trim(),
+        from: +p.get('price_from') || 0, to: +p.get('price_to') || 0, sort: p.get('sort') || 'pop',
+        page: Math.max(1, +p.get('page') || 1), shown: 1 };
+      if (st.type && DATA.types[st.type]) st.cat = DATA.types[st.type][0];
+      GROUPS.forEach(function (g) { st[g] = list(p.get(g)); });
+    }
+    function writeUrl(push) {
+      var p = new URLSearchParams();
+      if (st.type) p.set('type', st.type); else if (st.cat) p.set('cat', st.cat);
+      if (st.q) p.set('q', st.q);
+      GROUPS.forEach(function (g) { if (st[g].length) p.set(g, st[g].join(',')); });
+      if (st.from) p.set('price_from', st.from);
+      if (st.to) p.set('price_to', st.to);
+      if (st.sort !== 'pop') p.set('sort', st.sort);
+      if (st.page > 1) p.set('page', st.page);
+      var url = location.pathname + (p.toString() ? '?' + p.toString() : '');
+      history[push ? 'pushState' : 'replaceState'](null, '', url);
+    }
+    // стан → форма (після читання URL)
+    function syncForm() {
+      $$('input[type="checkbox"]', filtersForm).forEach(function (i) { i.checked = (st[i.name] || []).indexOf(i.value) > -1; });
+      priceFrom.value = st.from || ''; priceTo.value = st.to || '';
+      var opts = $$('[role="option"]', sortBox);
+      opts.forEach(function (o) {
+        var on = o.getAttribute('data-value') === st.sort;
+        o.classList.toggle('is-selected', on); o.setAttribute('aria-selected', String(on));
+        if (on) $('[data-dropdown-value]', sortBox).textContent = o.textContent;
+      });
+      $$('.header__search .search__input, .drawer__search .search__input').forEach(function (i) { i.value = st.q; });
+    }
+    // форма → стан
+    function readForm() {
+      GROUPS.forEach(function (g) { st[g] = $$('input[name="' + g + '"]:checked', filtersForm).map(function (i) { return i.value; }); });
+      st.from = +priceFrom.value || 0; st.to = +priceTo.value || 0;
+    }
+
+    // чи підходить товар; skip — група, яку не враховуємо (для лічильників у фільтрах)
+    function match(it, skip) {
+      if (st.type && it.type !== st.type) return false;
+      if (!st.type && st.cat && it.cat !== st.cat) return false;
+      if (st.q && st.q.toLowerCase().split(/\s+/).some(function (w) { return it.text.indexOf(w) === -1; })) return false;
+      if (skip !== 'price') {
+        if (st.from && it.price < st.from) return false;
+        if (st.to && it.price > st.to) return false;
+      }
+      for (var k = 0; k < GROUPS.length; k++) {
+        var g = GROUPS[k], sel = st[g];
+        if (g === skip || !sel.length) continue;
+        if (g === 'flag') { if (sel.some(function (f) { return it.flag.indexOf(f) === -1; })) return false; }
+        else if (g === 'brand' || g === 'line' || g === 'volume') { if (sel.indexOf(it[g]) === -1) return false; }
+        else if (!sel.some(function (v) { return it[g].indexOf(v) > -1; })) return false;
+      }
+      return true;
+    }
+    function has(it, g, v) { return g === 'brand' || g === 'line' || g === 'volume' ? it[g] === v : it[g].indexOf(v) > -1; }
+
+    var SORTS = {
+      pop: function (a, b) { return b.pop - a.pop; },
+      cheap: function (a, b) { return a.price - b.price || b.pop - a.pop; },
+      expensive: function (a, b) { return b.price - a.price || b.pop - a.pop; },
+      'new': function (a, b) { return (b.flag.indexOf('new') > -1) - (a.flag.indexOf('new') > -1) || b.pop - a.pop; },
+      rating: function (a, b) { return b.rating - a.rating || b.reviews - a.reviews; }
+    };
+
+    function heading() {
+      var t = DATA.types[st.type], secName = DATA.sections[st.cat];
+      var oneBrand = !st.q && !st.cat && st.brand.length === 1 && DATA.brands[st.brand[0]];
+      var title = st.q ? 'Пошук: «' + st.q + '»' : t ? t[1] : secName || (oneBrand ? 'Бренд ' + oneBrand : st.cat ? 'Розділ наповнюється' : 'Каталог товарів');
+      $('[data-catalog-title]').textContent = title;
+      document.title = title + ' — купити в Україні | Tiarecolor';
+      var crumbs = '<li><a href="index.html">Головна</a></li>';
+      if (st.cat || st.q) crumbs += '<li><a href="catalog.html">Каталог товарів</a></li>';
+      if (t) crumbs += '<li><a href="catalog.html?cat=' + st.cat + '">' + secName + '</a></li>';
+      crumbs += '<li aria-current="page">' + title.replace(/[<>&]/g, '') + '</li>';
+      $('[data-catalog-crumbs]').innerHTML = crumbs;
+      // активний пункт у розділах
+      $$('.cat-nav__link', catalog).forEach(function (l) {
+        var on = l.hasAttribute('data-nav-type') ? l.getAttribute('data-nav-type') === st.type
+          : l.getAttribute('data-nav-cat') === (st.type ? '\u0000' : st.cat);
+        l.classList.toggle('is-active', on);
+        if (on) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current');
+        l.classList.toggle('is-open', !st.type && l.getAttribute('data-nav-cat') === st.cat && !!st.cat);
+      });
+      $$('.cat-nav__sub', catalog).forEach(function (u) {
+        var head = u.previousElementSibling;
+        u.hidden = !(st.cat && head.getAttribute('data-nav-cat') === st.cat);
+      });
+      // SEO-текст розділу
+      var seo = SEO[st.cat] || SEO[''];
+      $('[data-seo-title]').textContent = t ? t[1] + ' — купити в Україні' : seo.title;
+      $('[data-seo-text]').innerHTML = seo.text.map(function (p) { return '<p>' + p + '</p>'; }).join('');
+    }
+
+    function chips() {
+      $$('.chip', chipsBox).forEach(function (c) { c.remove(); });
+      var clear = $('[data-chips-clear]', chipsBox), n = 0;
+      function add(key, label) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip'; b.setAttribute('data-chip', key);
+        b.innerHTML = label + '<svg class="icon icon--x-small" aria-hidden="true"><use href="#i-x-small"></use></svg><span class="visually-hidden">— прибрати фільтр</span>';
+        chipsBox.insertBefore(b, clear); n++;
+      }
+      if (st.q) add('q:', '«' + st.q + '»');
+      GROUPS.forEach(function (g) {
+        st[g].forEach(function (v) {
+          var label = g === 'brand' ? DATA.brands[v] : g === 'volume' ? v + ' мл' : (DATA.labels[g] || {})[v];
+          if (g === 'flag' && v === 'stock') label = 'В наявності';
+          add(g + ':' + v, label || v);
+        });
+      });
+      if (st.from || st.to) add('price:', (st.from ? 'від ' + st.from + ' ' : '') + (st.to ? 'до ' + st.to + ' ' : '') + '₴');
+      chipsBox.classList.toggle('is-empty', !n);
+      var active = GROUPS.reduce(function (s, g) { return s + st[g].length; }, 0) + (st.from || st.to ? 1 : 0);
+      var badge = filtersBtn && $('.catalog-head__badge', filtersBtn);
+      if (badge) { badge.textContent = active; badge.hidden = !active; }
+    }
+
+    // лічильники біля пунктів фільтрів: скільки товарів буде, якщо відмітити цей пункт
+    function facets() {
+      GROUPS.forEach(function (g) {
+        var pool = items.filter(function (it) { return match(it, g); });
+        $$('input[name="' + g + '"]', filtersForm).forEach(function (inp) {
+          var n = pool.filter(function (it) { return has(it, g, inp.value); }).length;
+          var label = inp.closest('label'), cnt = $('[data-count]', label);
+          if (cnt) cnt.textContent = n;
+          label.classList.toggle('is-disabled', !n && !inp.checked);
+          inp.disabled = !n && !inp.checked;
+        });
+      });
+    }
+
+    function pagerHtml(pages, cur, last) {
+      if (pages < 2) return '';
+      var h = '', nums = [];
+      for (var i = 1; i <= pages; i++) if (i === 1 || i === pages || Math.abs(i - cur) <= 1 || (cur <= 3 && i <= 4) || (cur >= pages - 2 && i >= pages - 3)) nums.push(i);
+      function link(p, inner, cls, label) {
+        return '<a class="pager__btn' + (cls || '') + '" href="?page=' + p + '" data-page="' + p + '"' + (label ? ' aria-label="' + label + '"' : '') + '>' + inner + '</a>';
+      }
+      h += cur > 1 ? link(cur - 1, '<svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg>', ' pager__btn--arrow', 'Попередня сторінка')
+        : '<span class="pager__btn pager__btn--arrow is-disabled" aria-hidden="true"><svg class="icon icon--arrow-thin-left"><use href="#i-arrow-thin-left"></use></svg></span>';
+      nums.forEach(function (p, k) {
+        if (k && p - nums[k - 1] > 1) h += '<span class="pager__dots" aria-hidden="true">...</span>';
+        var on = p >= cur && p <= last;
+        h += on ? '<span class="pager__btn is-active" aria-current="page">' + p + '</span>' : link(p, p);
+      });
+      h += last < pages ? link(last + 1, '<svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg>', ' pager__btn--arrow', 'Наступна сторінка')
+        : '<span class="pager__btn pager__btn--arrow is-disabled" aria-hidden="true"><svg class="icon icon--arrow-thin-right"><use href="#i-arrow-thin-right"></use></svg></span>';
+      return h;
+    }
+
+    function render() {
+      var found = items.filter(function (it) { return match(it); }).sort(SORTS[st.sort] || SORTS.pop);
+      var total = found.length, pages = Math.max(1, Math.ceil(total / PAGE));
+      if (st.page > pages) st.page = pages;
+      var a = (st.page - 1) * PAGE, b = Math.min(total, (st.page - 1 + st.shown) * PAGE);
+      var visible = found.slice(a, b);
+      // порядок у DOM = порядок сортування; решта карток ховається
+      found.forEach(function (it) { grid.appendChild(it.el); });
+      items.forEach(function (it) { it.el.hidden = visible.indexOf(it) === -1; it.el.classList.remove('rv'); });
+      countEl.textContent = total ? 'Показано ' + visible.length + ' із ' + total + ' ' + plural(total, 'товару', 'товарів', 'товарів') : '';
+      $('[data-catalog-sub]').textContent = st.q ? 'Знайдено ' + words(total) : words(total) + (st.type || st.cat ? '' : ' — фарбування, догляд і стайлінг Fanola та RR Line');
+      emptyBox.hidden = total > 0;
+      if (!total) {
+        var emptySec = st.cat && DATA.filled.indexOf(st.cat) === -1;
+        var emptyBrand = st.brand.filter(function (b) { return DATA.brandsFilled.indexOf(b) === -1; })[0];
+        $('[data-catalog-empty-text]', emptyBox).textContent = st.q
+          ? 'За запитом «' + st.q + '» нічого немає. Перевірте написання або пошукайте за брендом чи назвою лінійки.'
+          : emptySec ? 'Товари цього розділу ще додаються до каталогу. Перегляньте інші розділи або напишіть консультанту — підкажемо, коли надійдуть.'
+            : emptyBrand ? 'Товари бренду ' + DATA.brands[emptyBrand] + ' скоро з’являться в каталозі. Поки що перегляньте інші бренди.'
+              : 'Спробуйте прибрати частину фільтрів — товарів з такими параметрами поки немає.';
+        $('[data-chips-clear]', emptyBox).textContent = emptySec || emptyBrand ? 'Усі товари' : 'Скинути фільтри';
+      }
+      moreBox.hidden = pages < 2;
+      loadBtn.hidden = b >= total;
+      pager.innerHTML = pagerHtml(pages, st.page, st.page + st.shown - 1);
+      if (applyBtn) applyBtn.textContent = total ? 'Показати ' + words(total) : 'Нічого не знайдено';
+      heading(); chips(); facets();
+    }
+
+    function update(opts) {
+      opts = opts || {};
+      if (!opts.keepPage) { st.page = 1; st.shown = 1; }
+      writeUrl(opts.push);
+      render();
+    }
+    function toGrid() {
+      var y = catalog.querySelector('.catalog').getBoundingClientRect().top + window.pageYOffset - 140;
+      if (window.pageYOffset > y) scrollToY(y);
+    }
+
+    // ---- події ----
+    filtersForm.addEventListener('change', function (e) {
+      if (e.target.name === 'price_from' || e.target.name === 'price_to') return;
+      readForm(); update();
+    });
+    var priceT = 0;
+    [priceFrom, priceTo].forEach(function (i) {
+      i.addEventListener('input', function () { clearTimeout(priceT); priceT = setTimeout(function () { readForm(); update(); }, 500); });
+    });
+    filtersForm.addEventListener('submit', function (e) { e.preventDefault(); readForm(); update(); closeFilters(); toGrid(); });
+    function resetAll() {
+      GROUPS.forEach(function (g) { st[g] = []; });
+      st.from = st.to = 0; st.q = '';
+      syncForm(); update();
+    }
+    $$('[data-filters-reset]', catalog).forEach(function (b) { b.addEventListener('click', resetAll); });
+    catalog.addEventListener('click', function (e) {
+      if (e.target.closest('[data-chips-clear]')) {
+        if (e.target.closest('[data-catalog-empty]') && st.cat && DATA.filled.indexOf(st.cat) === -1) st.cat = st.type = '';
+        resetAll(); return;
+      }
+      var chip = e.target.closest('.chip[data-chip]');
       if (chip) {
-        var parts = chip.getAttribute('data-chip').split(':');
-        var inp = filtersForm && filtersForm.querySelector('input[name="' + parts[0] + '"][value="' + parts[1] + '"]');
-        if (inp) inp.checked = false;
-        chip.remove();
-        chipsBox.classList.toggle('is-empty', !$('.chip', chipsBox));
-        updateBadge();
+        var kv = chip.getAttribute('data-chip').split(':'), g = kv[0], v = kv[1];
+        if (g === 'q') st.q = '';
+        else if (g === 'price') st.from = st.to = 0;
+        else st[g] = st[g].filter(function (x) { return x !== v; });
+        syncForm(); update();
         return;
       }
-      if (e.target.closest('[data-chips-clear]')) clearFilters();
+      var nav = e.target.closest('.cat-nav__link');
+      if (nav && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        st.type = nav.getAttribute('data-nav-type') || '';
+        st.cat = st.type ? DATA.types[st.type][0] : nav.getAttribute('data-nav-cat') || '';
+        update({ push: true });
+        if (window.innerWidth < 1024) closeFilters();
+        toGrid();
+        return;
+      }
+      var pg = e.target.closest('[data-page]');
+      if (pg) {
+        e.preventDefault();
+        st.page = +pg.getAttribute('data-page'); st.shown = 1;
+        update({ keepPage: true });
+        toGrid();
+      }
     });
-  }
-  // «Скинути» / «Очистити все»: знімаємо всі позначки (а не повертаємо стан за замовчуванням)
-  function clearFilters() {
-    if (!filtersForm) return;
-    $$('input', filtersForm).forEach(function (i) {
-      if (i.type === 'checkbox' || i.type === 'radio') i.checked = false; else i.value = '';
+    loadBtn.addEventListener('click', function () {
+      loadBtn.classList.add('is-loading');
+      // TODO: на CMS — AJAX-запит наступної сторінки
+      setTimeout(function () {
+        loadBtn.classList.remove('is-loading');
+        var first = items.filter(function (it) { return !it.el.hidden; }).length;
+        st.shown++;
+        render();
+        // фокус на першу нову картку — для клавіатури й скрінрідерів
+        var shown = items.filter(function (it) { return !it.el.hidden; });
+        var next = shown[first] && $('.product-card__title a', shown[first].el);
+        next && next.focus({ preventScroll: true });
+      }, reduceMotion ? 0 : 450);
     });
-    $$('[data-filter-search]', filtersForm).forEach(function (i) { i.dispatchEvent(new Event('input')); });
-    renderChips();
-  }
-  if (filtersForm) {
-    filtersForm.addEventListener('change', function (e) { if (e.target.type === 'checkbox') renderChips(); });
-    $$('[data-filters-reset]', filtersForm).forEach(function (b) { b.addEventListener('click', clearFilters); });
-    filtersForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      // TODO: застосування фільтрів (запит до CMS / оновлення URL)
-      closeFilters();
-    });
-    updateBadge();
-  }
-
-  // пошук по брендах + «Показати всі»
-  $$('[data-filter-search]').forEach(function (input) {
-    var body = input.closest('.filter__body');
-    var more = $('[data-filter-more]', body);
-    var toggle = $('[data-filter-more-toggle]', body);
-    input.addEventListener('input', function () {
-      var q = input.value.trim().toLowerCase();
-      if (more) more.hidden = !q && toggle.getAttribute('aria-expanded') !== 'true';
-      $$('.check', body).forEach(function (c) {
-        c.classList.toggle('is-hidden', !!q && $('.check__label', c).textContent.toLowerCase().indexOf(q) === -1);
+    sortBox && sortBox.addEventListener('dropdown:change', function (e) { st.sort = e.detail.value; update(); });
+    window.addEventListener('popstate', function () { readUrl(); syncForm(); render(); });
+    // пошук у шапці на сторінці каталогу — без перезавантаження
+    $$('.header__search, .drawer__search').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        st.q = $('input', f).value.trim(); st.cat = st.type = '';
+        update({ push: true });
+        if (typeof closeDrawer === 'function') closeDrawer();
       });
     });
-  });
-  $$('[data-filter-more-toggle]').forEach(function (btn) {
-    var more = $('[data-filter-more]', btn.closest('.filter__body'));
-    var label = btn.textContent;
-    btn.setAttribute('aria-expanded', 'false');
-    btn.addEventListener('click', function () {
-      var open = more.hidden;
-      more.hidden = !open;
-      btn.setAttribute('aria-expanded', String(open));
-      btn.textContent = open ? 'Згорнути' : label;
-    });
-  });
+
+    readUrl(); syncForm(); render();
+  })();
 
   // панель фільтрів на планшеті/мобільному
   function openFilters() {
@@ -877,29 +1144,15 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeFilters(); });
   window.addEventListener('resize', function () { if (window.innerWidth >= 1024) closeFilters(); });
 
-  /* ---------- «Завантажити ще» ---------- */
-  $$('.catalog__load').forEach(function (b) {
-    b.addEventListener('click', function () {
-      // TODO: підвантаження наступної сторінки товарів (AJAX)
-      b.classList.add('is-loading');
-      setTimeout(function () { b.classList.remove('is-loading'); }, 900);
-    });
-  });
   /* ==========================================================================
      КОШИК
      ========================================================================== */
-  function plural(n, one, few, many) {
-    var m10 = n % 10, m100 = n % 100;
-    if (m10 === 1 && m100 !== 11) return one;
-    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-    return many;
-  }
   function money(v) { return v + ' грн'; }
 
-  var cart = $('[data-cart]');
-  if (cart) {
+  var cartPage = $('[data-cart]');
+  if (cartPage) {
     var recalc = function () {
-      var items = $$('[data-cart-item]', cart);
+      var items = $$('[data-cart-item]', cartPage);
       var count = 0, subtotal = 0, total = 0;
       items.forEach(function (it) {
         var qty = +$('.qty__input', it).value || 1;
@@ -910,24 +1163,36 @@
       var set = function (sel, txt) { $$(sel).forEach(function (el) { el.textContent = txt; }); };
       set('[data-sum-count]', count);
       set('[data-sum-subtotal]', money(subtotal));
-      set('[data-sum-discount]', money(subtotal - total));
+      set('[data-sum-discount]', '−' + money(subtotal - total));
       set('[data-sum-total]', money(total));
-      set('[data-cart-count]', count + ' ' + plural(count, 'товар', 'товари', 'товарів'));
-      var empty = $('[data-cart-empty]', cart);
+      set('[data-cart-label]', count + ' ' + plural(count, 'товар', 'товари', 'товарів'));
+      var dRow = $('[data-sum-discount-row]', cartPage);
+      if (dRow) dRow.hidden = subtotal === total;
+      // доставка безкоштовна від 2000 ₴ + смужка «скільки лишилось»
+      var ship = $('[data-ship-progress]', cartPage), free = ship ? +ship.getAttribute('data-free') : 2000;
+      set('[data-sum-ship]', total >= free ? 'безкоштовно' : 'за тарифами перевізника');
+      if (ship) {
+        ship.hidden = total >= free || !items.length;
+        $('[data-ship-left]', ship).textContent = money(Math.max(0, free - total));
+        $('[data-ship-fill]', ship).style.width = Math.min(100, Math.round(total * 100 / free)) + '%';
+      }
+      var empty = $('[data-cart-empty]', cartPage);
       if (empty) empty.hidden = items.length > 0;
-      var btn = $('.summary__btn', cart);
+      var btn = $('.summary__btn', cartPage);
       if (btn) btn.classList.toggle('is-disabled', items.length === 0);
+      var bar = $('[data-bottom-bar]');
+      if (bar) bar.classList.toggle('is-off', items.length === 0);
       // TODO: синхронізація з кошиком на бекенді
     };
-    cart.addEventListener('qty:change', recalc);
-    cart.addEventListener('click', function (e) {
+    cartPage.addEventListener('qty:change', recalc);
+    cartPage.addEventListener('click', function (e) {
       var rm = e.target.closest('[data-cart-remove]');
       if (!rm) return;
       var it = rm.closest('[data-cart-item]');
       it.classList.add('is-removing');
       setTimeout(function () { it.remove(); recalc(); }, reduceMotion ? 0 : 250);
     });
-    var promo = $('[data-promo]', cart);
+    var promo = $('[data-promo]', cartPage);
     promo && promo.addEventListener('submit', function (e) {
       e.preventDefault();
       var v = $('input', promo).value.trim();
@@ -935,6 +1200,22 @@
       promo.classList.toggle('is-applied', !!v);
       // TODO: перевірка промокоду на бекенді
     });
+  }
+
+  /* ---------- Липка кнопка «Оформити замовлення» / «Підтвердити» на телефоні ----------
+     Видно одразу; ховається, щойно в кадрі з’являється основна кнопка блоку «Разом» (або її вже прокрутили). */
+  var bottomBar = $('[data-bottom-bar]'), barTarget = $('[data-bottom-bar-target]');
+  if (bottomBar && barTarget && 'IntersectionObserver' in window) {
+    bottomBar.hidden = false;
+    var barSync = function (away) {
+      bottomBar.classList.toggle('is-away', away);
+      document.body.classList.toggle('has-bottom-bar', !away && !bottomBar.classList.contains('is-off') && window.innerWidth < 768);
+    };
+    new IntersectionObserver(function (en) {
+      var r = en[0].boundingClientRect;
+      barSync(en[0].isIntersecting || r.bottom < 0);
+    }, { rootMargin: '0px 0px -40px 0px' }).observe(barTarget);
+    window.addEventListener('resize', function () { barSync(bottomBar.classList.contains('is-away')); });
   }
 
   /* ==========================================================================
@@ -1360,6 +1641,8 @@
   if (auth && typeof auth.showModal === 'function' && !document.body.classList.contains('page-account')) {
     var tabs = $$('[data-auth-tab]', auth);
     var setTab = function (name, focus) {
+      var fp = $('[data-auth-forgot]', auth);
+      if (fp) fp.hidden = true;
       tabs.forEach(function (t) {
         var on = t.getAttribute('data-auth-tab') === name;
         t.classList.toggle('is-active', on);
@@ -1414,14 +1697,46 @@
     });
     // поки без бекенда: «Увійти» і «Створити акаунт» одразу ведуть у кабінет.
     // TODO: вхід / реєстрація на бекенді (перевірка полів — form.checkValidity(), стилі .was-validated вже є)
+    // перевірка полів (нативна валідація) → поки без бекенда одразу в кабінет; майстер — на верифікацію
+    var authValid = function (form) {
+      form.classList.add('was-validated');
+      var bad = $('input:invalid', form);
+      if (bad) { bad.focus(); return false; }
+      return true;
+    };
     $$('[data-auth-form]', auth).forEach(function (form) {
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        window.location.href = 'account.html';
+        if (!authValid(form)) return;
+        var role = $('input[name="role"]:checked', form);
+        // TODO: вхід / реєстрація на бекенді
+        window.location.href = role && role.value === 'master' ? 'verify.html' : 'account.html';
       });
     });
-    // TODO: сторінка / крок відновлення пароля (макета немає)
-    $$('.auth__link', auth).forEach(function (l) { l.addEventListener('click', function (e) { e.preventDefault(); }); });
+    // «Я покупець / Я майстер» — підказка під перемикачем
+    $$('input[name="role"]', auth).forEach(function (r) {
+      r.addEventListener('change', function () {
+        $$('[data-role-note]', auth).forEach(function (n) { n.hidden = n.getAttribute('data-role-note') !== r.value; });
+      });
+    });
+    // відновлення пароля (TODO: відправка посилання на бекенді)
+    var forgot = $('[data-auth-forgot]', auth), loginPanel = $('#auth-login', auth);
+    if (forgot) {
+      $('[data-auth-forgot-open]', auth).addEventListener('click', function () {
+        loginPanel.hidden = true; forgot.hidden = false;
+        var l = $('input[name="login"]', loginPanel).value;
+        $('input', forgot).value = l; $('input', forgot).focus();
+      });
+      $('[data-auth-forgot-close]', forgot).addEventListener('click', function () {
+        forgot.hidden = true; loginPanel.hidden = false; $('[data-auth-forgot-done]', forgot).hidden = true;
+        $('input', loginPanel).focus();
+      });
+      forgot.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!authValid(forgot)) return;
+        $('[data-auth-forgot-done]', forgot).hidden = false;
+      });
+    }
   }
   /* ---------- FAQ: фільтр за темою ---------- */
   $$('[data-faq]').forEach(function (box) {
@@ -1532,13 +1847,13 @@
      Поки без бекенда: локальний кошик у localStorage (на першому візиті — ті самі 3 товари, що й на cart.html).
      TODO: на CMS — дані й дії з API кошика; cart.html теж рендериться з нього. */
   var mini = $('[data-minicart]');
-  var CART_KEY = 'tc-cart', FREE_SHIP = 2000;
+  var CART_KEY = 'tc-cart-v2', FREE_SHIP = 2000;
   var cart = (function () {
     try { var v = JSON.parse(localStorage.getItem(CART_KEY)); if (Array.isArray(v)) return v; } catch (err) { /* приватний режим */ }
     return [
-      { id: 'demo-1', brand: 'Tiarecolor', name: 'Крем-фарба для волосся 100 мл, тон 7.0', price: 980, old: 0, img: 'assets/img/products/fanola-color-mask-pink.webp', qty: 1 },
-      { id: 'demo-2', brand: 'Tiarecolor', name: 'Флюїд для реконструкції волосся з маслом аргана і кератином, 60 мл', price: 1200, old: 1680, img: 'assets/img/products/rr-argan-oil.webp', qty: 1 },
-      { id: 'demo-3', brand: 'Tiarecolor', name: 'Золотиста маска для догляду за волоссям, об’єм 300 мл', price: 2500, old: 3250, img: 'assets/img/products/fanola-oro-therapy-mask.webp', qty: 1 }
+      { id: 'fanola-color-mask-pink', brand: 'Fanola', name: 'Тонувальна маска Fanola Color Mask Pink Sugar, 200 мл', price: 420, old: 0, img: 'assets/img/products/fanola-color-mask-pink.webp', qty: 1 },
+      { id: 'rr-argan-oil', brand: 'RR Line', name: 'Флюїд з аргановою олією та кератином RR Line Argan Star, 60 мл', price: 440, old: 0, img: 'assets/img/products/rr-argan-oil.webp', qty: 1 },
+      { id: 'fanola-oro-therapy-mask', brand: 'Fanola', name: 'Маска для блиску Fanola Oro Therapy 24K Gold Mask, 300 мл', price: 760, old: 950, img: 'assets/img/products/fanola-oro-therapy-mask.webp', qty: 1 }
     ];
   })();
   var saveCart = function () { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (err) { /* ігноруємо */ } };
@@ -1556,7 +1871,7 @@
     var num = function (el) { return el ? parseInt(el.textContent.replace(/\D/g, ''), 10) || 0 : 0; };
     var src = img ? img.getAttribute('src') : '';
     var name = title ? title.textContent.trim() : '';
-    return { id: src + '|' + name, brand: ($('.product-card__brand', card) || { textContent: '' }).textContent.trim(), name: name,
+    return { id: card.getAttribute('data-id') || src + '|' + name, brand: ($('.product-card__brand', card) || { textContent: '' }).textContent.trim(), name: name,
       price: num($('.price__current', card)), old: num($('.price__old', card)), img: src, qty: 1 };
   }
   function renderBadge(bump) {
