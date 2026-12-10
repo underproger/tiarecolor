@@ -196,7 +196,7 @@ h1, h2, h3, p { margin: 0; }
 
 .logo { display: block; color: var(--c-black); }
 .header__logo { margin-left: -7px; }
-.logo__img { width: 205px; height: 48px; }
+.logo__img { width: 205px; height: 45px; }
 
 .header__right { display: flex; align-items: center; justify-content: flex-end; }
 .header__master {
@@ -621,10 +621,10 @@ h1, h2, h3, p { margin: 0; }
 /* ==========================================================================
    BRANDS
    ========================================================================== */
-.brands__list { display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; min-height: 169px; }
+.brands__list { display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; min-height: 169px; }
 .brands__item a { display: grid; place-items: center; height: 80px; opacity: .9; transition: opacity .2s, transform .2s; }
 .brands__item a:hover { opacity: 1; transform: translateY(-2px); }
-.brands__item img { max-height: 46px; }
+.brands__item img { max-width: none; height: auto; }
 
 /* ==========================================================================
    REVIEWS
@@ -704,7 +704,7 @@ h1, h2, h3, p { margin: 0; }
   padding-top: 61px; padding-bottom: 32px;
 }
 .footer__logo { display: inline-flex; flex-direction: column; color: #fff; }
-.footer__logo .icon--logo { width: 205px; height: 48px; margin-top: 2px; }
+.footer__logo .icon--logo { width: 205px; height: 45px; margin-top: 2px; }
 .footer__tagline { margin-top: 7px; font-size: 10px; line-height: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .18em; color: #fff; }
 .footer__about { max-width: 250px; margin-top: 20px; line-height: 16.5px; }
 .footer__title { display: block; margin-bottom: 15px; color: #fff; font-size: 14px; line-height: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0; }
@@ -2354,7 +2354,7 @@ a.post-tag:hover { background: var(--c-pink-100); }
     box-shadow: 0 10px 30px rgba(34, 34, 34, .1);
   }
   .header__nav { display: none; }
-  .logo__img { width: 160px; height: 38px; }
+  .logo__img { width: 160px; height: 35px; }
   .header__logo { margin-left: 0; }
   .header__master { display: none; }
   .header-action--search-toggle { display: flex; }
@@ -2407,7 +2407,7 @@ a.post-tag:hover { background: var(--c-pink-100); }
   .topbar__inner { font-size: 12px; min-height: 30px; }
   .header__main { grid-template-columns: auto 1fr auto; gap: 12px; }
   .header__logo { justify-self: center; }
-  .logo__img { width: 128px; height: 30px; }
+  .logo__img { width: 128px; height: 28px; }
   .header__actions { gap: 12px; }
   .header-action:nth-child(3) { display: none; } /* "Обране" — у меню */
 
