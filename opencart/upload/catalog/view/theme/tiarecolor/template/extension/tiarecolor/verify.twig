@@ -15,9 +15,10 @@
       {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
       <div class="account">{{ tc_acc.nav }}
         <div class="account__main">
-          {% if state == 'form' %}
+          {% if state == 'form' or state == 'rejected' %}
           <section class="vf-page">
             <h2 class="acc-title">Верифікація майстра</h2>
+            {% if state == 'rejected' %}<div class="acc-alert acc-alert--error" role="alert"><svg class="icon icon--cab-xcircle" aria-hidden="true"><use href="#i-cab-xcircle"></use></svg><div><b>Заявку відхилено.</b>{% if reason %} Причина: {{ reason }}{% endif %}<br>Виправте дані або додайте інший документ і надішліть заявку повторно.</div></div>{% endif %}
             <p class="acc-lead">Підтвердіть професійний статус, щоб отримати спеціальні ціни, реферальну програму та бонуси.</p>
             <ol class="vf-steps" aria-label="Етапи верифікації"><li class="vf-steps__item is-current" aria-current="step"><span class="vf-steps__num">01</span><span class="vf-steps__label">Заповнити форму</span></li><li class="vf-steps__item"><span class="vf-steps__num">02</span><span class="vf-steps__label">Перевірка адміном</span></li><li class="vf-steps__item"><span class="vf-steps__num">03</span><span class="vf-steps__label">Доступ до спеціальних цін</span></li></ol>
             <form class="vf-form" action="{{ action }}" method="post" enctype="multipart/form-data" novalidate data-verify>
@@ -25,8 +26,8 @@
               <div class="vf-form__grid">
                 <label class="field"><span class="field__label">Ім’я та прізвище <i aria-hidden="true">*</i></span><input type="text" name="name" value="{{ customer.name }}" autocomplete="name" required></label>
                 <label class="field"><span class="field__label">Телефон <i aria-hidden="true">*</i></span><input type="tel" name="phone" value="{{ customer.telephone }}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone pattern="[+0-9 \(\)\-]{10,19}" required></label>
-                <label class="field"><span class="field__label">Назва салону / студії</span><input type="text" name="salon" placeholder="Наприклад, Beauty Studio" autocomplete="organization" maxlength="64"></label>
-                <label class="field"><span class="field__label">Адреса місця роботи</span><input type="text" name="address" placeholder="Київ, вул. Шевченківська, 102" autocomplete="street-address" maxlength="128"></label>
+                <label class="field"><span class="field__label">Назва салону / студії</span><input type="text" name="salon" value="{{ customer.salon }}" placeholder="Наприклад, Beauty Studio" autocomplete="organization" maxlength="64"></label>
+                <label class="field"><span class="field__label">Адреса місця роботи</span><input type="text" name="address" value="{{ customer.address }}" placeholder="Київ, вул. Шевченківська, 102" autocomplete="street-address" maxlength="128"></label>
               </div>
               <div class="vf-upload" data-dropzone>
                 <span class="field__label" id="vf-doc-label">Документ (диплом / сертифікат / інше підтвердження) <i aria-hidden="true">*</i></span>

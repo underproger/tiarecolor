@@ -1,0 +1,504 @@
+{{ header }}{{ column_left }}
+<div id="content" class="tc-settings">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="pull-right">
+        <a href="{{ masters }}" class="btn btn-default"><i class="fa fa-id-card-o"></i> Заявки майстрів{% if requests_wait %} <span class="badge" style="background:#d9534f">{{ requests_wait }}</span>{% endif %}</a>
+        <a href="{{ catalog }}" target="_blank" class="btn btn-default" data-toggle="tooltip" title="Відкрити сайт"><i class="fa fa-external-link"></i></a>
+        <button type="submit" form="form-tiarecolor" data-toggle="tooltip" title="Зберегти" class="btn btn-primary"><i class="fa fa-save"></i></button>
+        <a href="{{ cancel }}" data-toggle="tooltip" title="Скасувати" class="btn btn-default"><i class="fa fa-reply"></i></a>
+      </div>
+      <h1>{{ heading_title }}</h1>
+      <ul class="breadcrumb">
+        {% for breadcrumb in breadcrumbs %}
+        <li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    {% if error_warning %}
+    <div class="alert alert-danger alert-dismissible"><i class="fa fa-exclamation-circle"></i> {{ error_warning }}
+      <button type="button" class="close" data-dismiss="alert">&times;</button>
+    </div>
+    {% endif %}
+    {% if success %}
+    <div class="alert alert-success alert-dismissible"><i class="fa fa-check-circle"></i> {{ success }}
+      <button type="button" class="close" data-dismiss="alert">&times;</button>
+    </div>
+    {% endif %}
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
+      </div>
+      <div class="panel-body">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-tiarecolor" class="form-horizontal">
+          <input type="hidden" name="tab" value="{{ tab }}" id="input-tab" />
+          <ul class="nav nav-tabs" id="tc-tabs">
+            <li class="active"><a href="#tab-contacts" data-toggle="tab">Контакти</a></li>
+            <li><a href="#tab-home" data-toggle="tab">Головна сторінка</a></li>
+            <li><a href="#tab-catalog" data-toggle="tab">Каталог і меню</a></li>
+            <li><a href="#tab-pages" data-toggle="tab">Сторінки</a></li>
+            <li><a href="#tab-masters" data-toggle="tab">Майстри{% if requests_wait %} <span class="badge" style="background:#d9534f">{{ requests_wait }}</span>{% endif %}</a></li>
+          </ul>
+          <div class="tab-content">
+
+            {# ============================================================ КОНТАКТИ #}
+            <div class="tab-pane active" id="tab-contacts">
+              <p class="tc-hint">Контакти в шапці, підвалі, бургер-меню й на сторінці «Контакти». Адреса магазину й e-mail для листів-сповіщень — у Система → Налаштування.</p>
+              <fieldset>
+                <legend>Телефони, пошта, графік</legend>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label">Телефони</label>
+                  <div class="col-sm-10">
+                    {% for phone in phones %}
+                    <input type="text" name="tc[phones][]" value="{{ phone }}" placeholder="+38 (0__) ___ __ __" class="form-control tc-mb" />
+                    {% endfor %}
+                    <p class="help-block">Перший — головний (у шапці). Порожні рядки не показуються.</p>
+                  </div>
+                </div>
+                <div class="form-group{% if errors.email %} has-error{% endif %}">
+                  <label class="col-sm-2 control-label" for="input-email">E-mail</label>
+                  <div class="col-sm-10">
+                    <input type="text" name="tc[email]" value="{{ email }}" placeholder="hello@tiarecolor.ua" id="input-email" class="form-control" />
+                    {% if errors.email %}<div class="text-danger">{{ errors.email }}</div>{% endif %}
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-schedule">Графік роботи</label>
+                  <div class="col-sm-10"><input type="text" name="tc[schedule]" value="{{ schedule }}" placeholder="Пн–Пт 9:00–18:00" id="input-schedule" class="form-control" /></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-topbar">Верхня смуга</label>
+                  <div class="col-sm-10">
+                    <input type="text" name="tc[topbar]" value="{{ topbar }}" placeholder="Безкоштовна доставка Новою Поштою від 2000 ₴" id="input-topbar" class="form-control" />
+                    <p class="help-block">Чорна смуга над шапкою. Порожньо — смуга не показується.</p>
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Месенджери</legend>
+                <p class="tc-hint">Вкажіть нік або номер — посилання на чат складеться автоматично. Показуються на сторінці «Контакти».</p>
+                {% for item in messengers %}
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-msg-{{ item.key }}">{{ item.label }}</label>
+                  <div class="col-sm-10"><input type="text" name="tc[messengers][{{ item.key }}]" value="{{ item.value }}" placeholder="{% if item.key == 'telegram' %}@tiarecolor_ua{% else %}+38 (067) 254 56 45{% endif %}" id="input-msg-{{ item.key }}" class="form-control" /></div>
+                </div>
+                {% endfor %}
+              </fieldset>
+              <fieldset>
+                <legend>Соцмережі</legend>
+                <p class="tc-hint">Повні посилання на сторінки. Іконки — у підвалі; Instagram — ще й у блоці «Ми в Instagram» на головній.</p>
+                {% for item in socials %}
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-soc-{{ item.key }}">{{ item.label }}</label>
+                  <div class="col-sm-10"><input type="text" name="tc[socials][{{ item.key }}]" value="{{ item.value }}" placeholder="https://" id="input-soc-{{ item.key }}" class="form-control" /></div>
+                </div>
+                {% endfor %}
+              </fieldset>
+            </div>
+
+            {# ============================================================ ГОЛОВНА #}
+            <div class="tab-pane" id="tab-home">
+              <fieldset>
+                <legend>Слайдер</legend>
+                <p class="tc-hint">Фото — 1440×560 (WebP або JPG). «Рукописне слово» — картинка-напис поверх заголовка (необов’язково, PNG/WebP з прозорістю). Посилання порожнє — кнопка веде на «Акції».</p>
+                {% if errors.hero %}<div class="alert alert-danger">{{ errors.hero }}</div>{% endif %}
+                <div id="hero-rows">
+                  {% for slide in hero %}{% set i = loop.index0 %}
+                  <div class="tc-card" data-row>
+                    <button type="button" class="btn btn-danger btn-sm tc-card__remove" data-remove title="Видалити слайд"><i class="fa fa-trash"></i></button>
+                    <div class="row">
+                      <div class="col-sm-3">
+                        <div class="tc-pick"><label class="control-label">Фото</label><br>
+                        <a href="" id="thumb-hero-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ slide.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a>
+                        <input type="hidden" name="tc[hero][{{ i }}][image]" value="{{ slide.image }}" id="input-hero-{{ i }}" /></div>
+                        <div class="tc-pick tc-mt"><label class="control-label">Рукописне слово</label><br>
+                        <a href="" id="thumb-hero-script-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ slide.script_thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a>
+                        <input type="hidden" name="tc[hero][{{ i }}][script]" value="{{ slide.script }}" id="input-hero-script-{{ i }}" /></div>
+                      </div>
+                      <div class="col-sm-9">
+                        <div class="row">
+                          <div class="col-sm-6 tc-mb"><label class="control-label">Заголовок</label><input type="text" name="tc[hero][{{ i }}][title]" value="{{ slide.title }}" class="form-control" /></div>
+                          <div class="col-sm-6 tc-mb"><label class="control-label">Текст рукописного слова (для пошуковиків)</label><input type="text" name="tc[hero][{{ i }}][script_alt]" value="{{ slide.script_alt }}" class="form-control" /></div>
+                        </div>
+                        <div class="tc-mb"><label class="control-label">Текст</label><textarea name="tc[hero][{{ i }}][text]" rows="2" class="form-control">{{ slide.text }}</textarea><span class="help-block">Новий рядок — тег &lt;br&gt;.</span></div>
+                        <div class="row">
+                          <div class="col-sm-6"><label class="control-label">Текст кнопки</label><input type="text" name="tc[hero][{{ i }}][button]" value="{{ slide.button }}" class="form-control" /></div>
+                          <div class="col-sm-6"><label class="control-label">Посилання кнопки</label><input type="text" name="tc[hero][{{ i }}][href]" value="{{ slide.href }}" placeholder="порожньо — сторінка «Акції»" class="form-control" /></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+                <button type="button" class="btn btn-primary" data-add="hero"><i class="fa fa-plus-circle"></i> Додати слайд</button>
+              </fieldset>
+
+              <fieldset>
+                <legend>Бігучий рядок</legend>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-marquee">Слова</label>
+                  <div class="col-sm-10"><textarea name="tc[marquee]" rows="5" id="input-marquee" class="form-control">{{ marquee }}</textarea><p class="help-block">Кожне слово чи фраза — з нового рядка. Смуга під слайдером.</p></div>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Плитки категорій</legend>
+                <p class="tc-hint">Перша плитка — велика. Категорія «Увесь каталог» — посилання на новинки з кількістю всіх товарів. Назва порожня — береться назва категорії. «Світлий текст» — для темних фото.</p>
+                <div class="table-responsive">
+                  <table class="table table-bordered table-hover">
+                    <thead><tr><td style="width:120px">Фото</td><td>Категорія</td><td>Назва на плитці</td><td class="text-center" style="width:110px">Світлий текст</td><td style="width:56px"></td></tr></thead>
+                    <tbody id="tiles-rows">
+                      {% for tile in tiles %}{% set i = loop.index0 %}
+                      <tr data-row>
+                        <td><a href="" id="thumb-tile-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ tile.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[tiles][{{ i }}][image]" value="{{ tile.image }}" id="input-tile-{{ i }}" /></td>
+                        <td><select name="tc[tiles][{{ i }}][category_id]" class="form-control"><option value="0">Увесь каталог</option>{% for category in categories %}<option value="{{ category.category_id }}"{% if category.category_id == tile.category_id %} selected{% endif %}>{{ category.name }}</option>{% endfor %}</select></td>
+                        <td><input type="text" name="tc[tiles][{{ i }}][title]" value="{{ tile.title }}" class="form-control" /></td>
+                        <td class="text-center"><input type="checkbox" name="tc[tiles][{{ i }}][light]" value="1"{% if tile.light %} checked{% endif %} /></td>
+                        <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                    <tfoot><tr><td colspan="4"></td><td><button type="button" class="btn btn-primary" data-add="tile" title="Додати плитку"><i class="fa fa-plus-circle"></i></button></td></tr></tfoot>
+                  </table>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Банери</legend>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label">Банер акцій</label>
+                  <div class="col-sm-10">
+                    <div class="row">
+                      <div class="col-sm-2"><a href="" id="thumb-promo" data-toggle="image" class="img-thumbnail"><img src="{{ promo.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[promo][image]" value="{{ promo.image }}" id="input-promo" /></div>
+                      <div class="col-sm-5"><label class="control-label">Посилання</label><input type="text" name="tc[promo][href]" value="{{ promo.href }}" placeholder="порожньо — сторінка «Акції»" class="form-control" /></div>
+                      <div class="col-sm-5"><label class="control-label">Опис зображення (alt)</label><input type="text" name="tc[promo][alt]" value="{{ promo.alt }}" class="form-control" /></div>
+                    </div>
+                    <p class="help-block">Широкий банер між блоками товарів, 1360×300.</p>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label">Банер «Верифікація майстра»</label>
+                  <div class="col-sm-10">
+                    <a href="" id="thumb-verify" data-toggle="image" class="img-thumbnail"><img src="{{ verify_thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[verify_image]" value="{{ verify_image }}" id="input-verify" />
+                    <p class="help-block">Фото в блоці для майстрів на головній; веде на сторінку «Для майстрів».</p>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Instagram</legend>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-instagram-tag">Нік</label>
+                  <div class="col-sm-10"><input type="text" name="tc[instagram_tag]" value="{{ instagram_tag }}" placeholder="@tiarecolor.ua" id="input-instagram-tag" class="form-control" /><p class="help-block">Посилання — з поля Instagram на вкладці «Контакти».</p></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label">Фото</label>
+                  <div class="col-sm-10">
+                    <div id="instagram-rows" class="tc-thumbs">
+                      {% for item in instagram %}{% set i = loop.index0 %}
+                      <div class="tc-thumb" data-row><a href="" id="thumb-insta-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[instagram][{{ i }}]" value="{{ item.image }}" id="input-insta-{{ i }}" /><button type="button" class="btn btn-danger btn-xs" data-remove title="Видалити"><i class="fa fa-times"></i></button></div>
+                      {% endfor %}
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" data-add="insta"><i class="fa fa-plus-circle"></i> Додати фото</button>
+                    <p class="help-block">Квадратні, 300×300 і більше. На сайті — 6–8 фото.</p>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>SEO-текст унизу головної</legend>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-seo-title">Заголовок</label>
+                  <div class="col-sm-10"><input type="text" name="tc[home_seo_title]" value="{{ home_seo_title }}" id="input-seo-title" class="form-control" /></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-seo-text">Текст</label>
+                  <div class="col-sm-10"><textarea name="tc[home_seo_text]" id="input-seo-text" data-toggle="summernote" data-lang="{{ summernote }}" class="form-control">{{ home_seo_text }}</textarea>
+                  <p class="help-block">Мета-теги головної (title, description) — у Система → Налаштування → вкладка «Загальне».</p></div>
+                </div>
+              </fieldset>
+            </div>
+
+            {# ============================================================ КАТАЛОГ І МЕНЮ #}
+            <div class="tab-pane" id="tab-catalog">
+              <fieldset>
+                <legend>Доставка й позначки</legend>
+                <div class="form-group{% if errors.free_shipping %} has-error{% endif %}">
+                  <label class="col-sm-2 control-label" for="input-free">Безкоштовна доставка від, ₴</label>
+                  <div class="col-sm-10">
+                    <input type="number" min="0" step="1" name="tc[free_shipping]" value="{{ free_shipping }}" id="input-free" class="form-control" />
+                    {% if errors.free_shipping %}<div class="text-danger">{{ errors.free_shipping }}</div>{% endif %}
+                    <p class="help-block">Шкала в кошику й мінікошику, текст на картці товару, вартість «Нової Пошти». 0 — безкоштовної доставки немає.</p>
+                  </div>
+                </div>
+                <div class="form-group{% if errors.new_days %} has-error{% endif %}">
+                  <label class="col-sm-2 control-label" for="input-new-days">Позначка «Новинка», днів</label>
+                  <div class="col-sm-10">
+                    <input type="number" min="0" max="3650" step="1" name="tc[new_days]" value="{{ new_days }}" id="input-new-days" class="form-control" />
+                    {% if errors.new_days %}<div class="text-danger">{{ errors.new_days }}</div>{% endif %}
+                    <p class="help-block">Скільки днів після додавання товар позначений «Новинка». 0 — позначки немає.</p>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Хіти продажу</legend>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-hit">Товари</label>
+                  <div class="col-sm-10">
+                    <input type="text" name="hit_search" value="" placeholder="Почніть вводити назву товару" id="input-hit" class="form-control" autocomplete="off" />
+                    <div id="hits" class="well well-sm" style="height:220px; overflow:auto; margin-top:8px">
+                      {% for hit in hits %}
+                      <div id="hit-{{ hit.product_id }}" class="tc-hit"><i class="fa fa-minus-circle" title="Прибрати"></i> <i class="fa fa-arrow-up" title="Вище"></i> {{ hit.name }}<input type="hidden" name="tc[hits][]" value="{{ hit.product_id }}" /></div>
+                      {% endfor %}
+                    </div>
+                    <p class="help-block">Блок «Хіти» на головній, сторінка «Хіти продажу» і позначка «Хіт» на картках. Порядок — як у списку.</p>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Готові рішення (меню)</legend>
+                <p class="tc-hint">Пункти випадного меню «Готові рішення». Тег — показує товари з цим тегом (поле «Теги» в товарі). Без тегу — веде за посиланням або на «Хіти».</p>
+                <div class="table-responsive">
+                  <table class="table table-bordered table-hover">
+                    <thead><tr><td>Назва пункту</td><td>Тег товарів</td><td>Посилання (якщо без тегу)</td><td style="width:56px"></td></tr></thead>
+                    <tbody id="ready-rows">
+                      {% for item in ready %}{% set i = loop.index0 %}
+                      <tr data-row>
+                        <td><input type="text" name="tc[ready][{{ i }}][name]" value="{{ item.name }}" class="form-control" /></td>
+                        <td><input type="text" name="tc[ready][{{ i }}][tag]" value="{{ item.tag }}" class="form-control" /></td>
+                        <td><input type="text" name="tc[ready][{{ i }}][href]" value="{{ item.href }}" class="form-control" /></td>
+                        <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                    <tfoot><tr><td colspan="3"></td><td><button type="button" class="btn btn-primary" data-add="ready" title="Додати пункт"><i class="fa fa-plus-circle"></i></button></td></tr></tfoot>
+                  </table>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Банери в меню «Каталог товарів»</legend>
+                <p class="tc-hint">Дві картинки праворуч у великому меню каталогу, 300×400. Посилання порожнє — перший банер веде на перше «Готове рішення», другий — на «Акції».</p>
+                {% for item in menu_promos %}{% set i = loop.index0 %}
+                <div class="form-group">
+                  <label class="col-sm-2 control-label">Банер {{ i + 1 }}</label>
+                  <div class="col-sm-10">
+                    <div class="row">
+                      <div class="col-sm-2"><a href="" id="thumb-menu-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[menu_promos][{{ i }}][image]" value="{{ item.image }}" id="input-menu-{{ i }}" /></div>
+                      <div class="col-sm-5"><label class="control-label">Посилання</label><input type="text" name="tc[menu_promos][{{ i }}][href]" value="{{ item.href }}" class="form-control" /></div>
+                      <div class="col-sm-5"><label class="control-label">Опис зображення (alt)</label><input type="text" name="tc[menu_promos][{{ i }}][alt]" value="{{ item.alt }}" class="form-control" /></div>
+                    </div>
+                  </div>
+                </div>
+                {% endfor %}
+              </fieldset>
+
+              <fieldset>
+                <legend>Логотипи брендів на головній</legend>
+                <p class="tc-hint">Логотипи беруться з Каталог → Виробники. Розмір (ширина × висота, px) — щоб логотипи різної форми виглядали однаково; порожньо — висота 40 px, ширина за пропорцією.</p>
+                <div class="table-responsive">
+                  <table class="table table-bordered">
+                    <thead><tr><td style="width:120px">Логотип</td><td>Бренд</td><td style="width:140px">Ширина</td><td style="width:140px">Висота</td></tr></thead>
+                    <tbody>
+                      {% for brand in brands %}
+                      <tr>
+                        <td><img src="{{ brand.thumb }}" alt="" class="img-thumbnail" style="max-width:100px" /></td>
+                        <td>{{ brand.name }}</td>
+                        <td><input type="number" min="0" name="tc[brand_sizes][{{ brand.manufacturer_id }}][w]" value="{{ brand.w }}" class="form-control" /></td>
+                        <td><input type="number" min="0" name="tc[brand_sizes][{{ brand.manufacturer_id }}][h]" value="{{ brand.h }}" class="form-control" /></td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </fieldset>
+            </div>
+
+            {# ============================================================ СТОРІНКИ #}
+            <div class="tab-pane" id="tab-pages">
+              <p class="tc-hint">Які статті (Каталог → Статті) показувати в меню «Покупцям», «Про нас», у підвалі, на картці товару й у кошику. «Не показувати» — пункт зникне з усіх меню.</p>
+              {% for item in info %}
+              <div class="form-group">
+                <label class="col-sm-2 control-label" for="input-info-{{ item.key }}">{{ item.label }}</label>
+                <div class="col-sm-10">
+                  <select name="tc[info][{{ item.key }}]" id="input-info-{{ item.key }}" class="form-control">
+                    <option value="0">— не показувати —</option>
+                    {% for information in informations %}
+                    <option value="{{ information.information_id }}"{% if information.information_id == item.value %} selected{% endif %}>{{ information.title }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+
+            {# ============================================================ МАЙСТРИ #}
+            <div class="tab-pane" id="tab-masters">
+              <div class="alert alert-info"><i class="fa fa-info-circle"></i> Заявки на статус майстра з документами — на сторінці <a href="{{ masters }}"><b>Заявки майстрів</b></a>{% if requests_wait %} (на перевірці: {{ requests_wait }}){% endif %}. Вона ж є в меню «Покупці».</div>
+              <div class="form-group">
+                <label class="col-sm-2 control-label" for="input-master-group">Група майстрів</label>
+                <div class="col-sm-10">
+                  <select name="tc[master_group_id]" id="input-master-group" class="form-control">
+                    {% for group in customer_groups %}
+                    <option value="{{ group.customer_group_id }}"{% if group.customer_group_id == master_group_id %} selected{% endif %}>{{ group.name }}</option>
+                    {% endfor %}
+                  </select>
+                  <p class="help-block">Покупці цієї групи бачать ціни майстра (спецціни товару для групи), кабінет майстра й реферальну програму. Підтвердження заявки переводить покупця в цю групу.</p>
+                </div>
+              </div>
+              <div class="form-group{% if errors.referral_commission %} has-error{% endif %}">
+                <label class="col-sm-2 control-label" for="input-commission">Реферальний кешбек, %</label>
+                <div class="col-sm-10">
+                  <input type="text" name="tc[referral_commission]" value="{{ referral_commission }}" id="input-commission" class="form-control" />
+                  {% if errors.referral_commission %}<div class="text-danger">{{ errors.referral_commission }}</div>{% endif %}
+                  <p class="help-block">Відсоток від покупок рефералів, який нараховується майстру на баланс. Зміна застосовується до всіх майстрів.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {# ---------- шаблони нових рядків (__i__ → номер) ---------- #}
+  <script type="text/template" id="tpl-hero">
+    <div class="tc-card" data-row>
+      <button type="button" class="btn btn-danger btn-sm tc-card__remove" data-remove title="Видалити слайд"><i class="fa fa-trash"></i></button>
+      <div class="row">
+        <div class="col-sm-3">
+          <div class="tc-pick"><label class="control-label">Фото</label><br>
+          <a href="" id="thumb-hero-__i__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a>
+          <input type="hidden" name="tc[hero][__i__][image]" value="" id="input-hero-__i__" /></div>
+          <div class="tc-pick tc-mt"><label class="control-label">Рукописне слово</label><br>
+          <a href="" id="thumb-hero-script-__i__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a>
+          <input type="hidden" name="tc[hero][__i__][script]" value="" id="input-hero-script-__i__" /></div>
+        </div>
+        <div class="col-sm-9">
+          <div class="row">
+            <div class="col-sm-6 tc-mb"><label class="control-label">Заголовок</label><input type="text" name="tc[hero][__i__][title]" value="" class="form-control" /></div>
+            <div class="col-sm-6 tc-mb"><label class="control-label">Текст рукописного слова (для пошуковиків)</label><input type="text" name="tc[hero][__i__][script_alt]" value="" class="form-control" /></div>
+          </div>
+          <div class="tc-mb"><label class="control-label">Текст</label><textarea name="tc[hero][__i__][text]" rows="2" class="form-control"></textarea><span class="help-block">Новий рядок — тег &lt;br&gt;.</span></div>
+          <div class="row">
+            <div class="col-sm-6"><label class="control-label">Текст кнопки</label><input type="text" name="tc[hero][__i__][button]" value="" class="form-control" /></div>
+            <div class="col-sm-6"><label class="control-label">Посилання кнопки</label><input type="text" name="tc[hero][__i__][href]" value="" placeholder="порожньо — сторінка «Акції»" class="form-control" /></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </script>
+  <script type="text/template" id="tpl-tile">
+    <tr data-row>
+      <td><a href="" id="thumb-tile-__i__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[tiles][__i__][image]" value="" id="input-tile-__i__" /></td>
+      <td><select name="tc[tiles][__i__][category_id]" class="form-control"><option value="0">Увесь каталог</option>{% for category in categories %}<option value="{{ category.category_id }}">{{ category.name }}</option>{% endfor %}</select></td>
+      <td><input type="text" name="tc[tiles][__i__][title]" value="" class="form-control" /></td>
+      <td class="text-center"><input type="checkbox" name="tc[tiles][__i__][light]" value="1" /></td>
+      <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+    </tr>
+  </script>
+  <script type="text/template" id="tpl-ready">
+    <tr data-row>
+      <td><input type="text" name="tc[ready][__i__][name]" value="" class="form-control" /></td>
+      <td><input type="text" name="tc[ready][__i__][tag]" value="" class="form-control" /></td>
+      <td><input type="text" name="tc[ready][__i__][href]" value="" class="form-control" /></td>
+      <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+    </tr>
+  </script>
+  <script type="text/template" id="tpl-insta">
+    <div class="tc-thumb" data-row><a href="" id="thumb-insta-__i__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[instagram][__i__]" value="" id="input-insta-__i__" /><button type="button" class="btn btn-danger btn-xs" data-remove title="Видалити"><i class="fa fa-times"></i></button></div>
+  </script>
+
+  <style>
+    .tc-settings .tc-hint { color: #666; margin: 0 0 15px; }
+    .tc-settings fieldset { margin-bottom: 25px; }
+    .tc-settings .tc-mb { margin-bottom: 10px; }
+    .tc-settings .tc-mt { margin-top: 10px; }
+    .tc-settings .tc-card { position: relative; padding: 15px 50px 15px 15px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 3px; background: #fafafa; }
+    .tc-settings .tc-card__remove { position: absolute; top: 10px; right: 10px; }
+    .tc-settings .tc-thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .tc-settings .tc-thumb { position: relative; }
+    .tc-settings .tc-thumb .btn { position: absolute; top: -6px; right: -6px; border-radius: 50%; padding: 0 5px; }
+    .tc-settings .tc-hit { padding: 3px 0; }
+    .tc-settings .tc-hit .fa { cursor: pointer; margin-right: 3px; }
+    .tc-settings .tc-hit .fa-minus-circle { color: #d9534f; }
+    .tc-settings .tc-hit:first-child .fa-arrow-up { visibility: hidden; }
+    .tc-settings .nav-tabs .badge { margin-left: 4px; }
+  </style>
+
+  <link href="view/javascript/summernote/summernote.min.css" rel="stylesheet" />
+  <script type="text/javascript" src="view/javascript/summernote/summernote.min.js"></script>
+  <script type="text/javascript" src="view/javascript/summernote/summernote-image-attributes.js"></script>
+  <script type="text/javascript" src="view/javascript/summernote/opencart.js"></script>
+  <script type="text/javascript"><!--
+  (function () {
+    // вкладка, на якій зберегли, відкривається знову
+    var tab = $('#input-tab').val();
+
+    if (tab && $('#tc-tabs a[href="#' + tab + '"]').length) {
+      $('#tc-tabs a[href="#' + tab + '"]').tab('show');
+    }
+
+    $('#tc-tabs a').on('shown.bs.tab', function (e) {
+      $('#input-tab').val($(e.target).attr('href').substring(1));
+    });
+
+    // нові рядки
+    var counters = { hero: {{ hero|length }}, tile: {{ tiles|length }}, ready: {{ ready|length }}, insta: {{ instagram|length }} };
+    var targets = { hero: '#hero-rows', tile: '#tiles-rows', ready: '#ready-rows', insta: '#instagram-rows' };
+
+    $(document).on('click', '#form-tiarecolor [data-add]', function () {
+      var kind = $(this).data('add');
+      var html = $('#tpl-' + kind).html().replace(/__i__/g, 'n' + (counters[kind]++));
+
+      $(targets[kind]).append(html);
+    });
+
+    $(document).on('click', '#form-tiarecolor [data-remove]', function () {
+      $(this).closest('[data-row]').remove();
+    });
+
+    // хіти: пошук товару
+    $('#input-hit').autocomplete({
+      'source': function (request, response) {
+        $.ajax({
+          url: 'index.php?route=catalog/product/autocomplete&user_token={{ user_token }}&filter_name=' + encodeURIComponent(request),
+          dataType: 'json',
+          success: function (json) {
+            response($.map(json, function (item) {
+              return { label: item['name'], value: item['product_id'] };
+            }));
+          }
+        });
+      },
+      'select': function (item) {
+        $('#input-hit').val('');
+        $('#hit-' + item['value']).remove();
+        $('#hits').append('<div id="hit-' + item['value'] + '" class="tc-hit"><i class="fa fa-minus-circle" title="Прибрати"></i> <i class="fa fa-arrow-up" title="Вище"></i> ' + item['label'] + '<input type="hidden" name="tc[hits][]" value="' + item['value'] + '" /></div>');
+      }
+    });
+
+    $('#hits').on('click', '.fa-minus-circle', function () {
+      $(this).parent().remove();
+    });
+
+    $('#hits').on('click', '.fa-arrow-up', function () {
+      var $row = $(this).parent();
+      $row.prev().before($row);
+    });
+
+    $('#form-tiarecolor').on('submit', function () {
+      $(this).find('[data-toggle="summernote"]').each(function () {
+        if ($(this).next('.note-editor').length) {
+          $(this).val($(this).summernote('code'));
+        }
+      });
+    });
+  })();
+  //--></script>
+</div>
+{{ footer }}

@@ -25,6 +25,11 @@ class ModelExtensionTiarecolorTheme extends Model {
 				'messengers'    => array(),
 				'info'          => array('about' => 1, 'delivery' => 2, 'returns' => 3, 'faq' => 4, 'loyalty' => 5, 'masters' => 6, 'offer' => 7, 'privacy' => 8),
 				'ready'         => array(),
+				'menu_promos'   => array(
+					array('image' => 'catalog/tiarecolor/menu/banner-hair-type.webp', 'href' => '', 'alt' => 'Готові рішення: підбір за типом волосся'),
+					array('image' => 'catalog/tiarecolor/menu/banner-sale.webp', 'href' => '', 'alt' => 'Акції тижня')
+				),
+				'referral_commission' => 10,
 				'hero'          => array(),
 				'home_seo_title' => '',
 				'home_seo_text'  => '',

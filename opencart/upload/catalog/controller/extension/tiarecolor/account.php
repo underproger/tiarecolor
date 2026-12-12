@@ -69,15 +69,19 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 
 		$data['state'] = $state;
 		$data['request'] = $request;
+		$data['reason'] = $state == 'rejected' && !empty($request['reason']) ? $request['reason'] : '';
+		// після відмови форма заповнена даними попередньої заявки
 		$data['customer'] = array(
-			'name' => trim($info['firstname'] . ' ' . $info['lastname']),
-			'telephone' => $info['telephone'],
-			'email' => $info['email']
+			'name' => $state == 'rejected' && !empty($request['name']) ? $request['name'] : trim($info['firstname'] . ' ' . $info['lastname']),
+			'telephone' => $state == 'rejected' && !empty($request['phone']) ? $request['phone'] : $info['telephone'],
+			'email' => $info['email'],
+			'salon' => $state == 'rejected' && !empty($request['salon']) ? $request['salon'] : '',
+			'address' => $state == 'rejected' && !empty($request['address']) ? $request['address'] : ''
 		);
 		$data['action'] = $this->url->link('extension/tiarecolor/account/send', '', true);
 		$data['privacy'] = isset($theme_info['privacy']) ? $this->url->link('information/information', 'information_id=' . (int)$theme_info['privacy']) : '';
 
-		$this->render('extension/tiarecolor/verify', $state == 'form' ? 'Верифікація майстра' : 'Статус і верифікація', $data);
+		$this->render('extension/tiarecolor/verify', $state == 'form' || $state == 'rejected' ? 'Верифікація майстра' : 'Статус і верифікація', $data);
 	}
 
 	/* POST: заявка з документами → лист адміністратору (файли вкладенням) + позначка «на перевірці» в профілі */
@@ -180,7 +184,7 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 			$text .= 'Телефон: ' . html_entity_decode($request['phone'], ENT_QUOTES, 'UTF-8') . "\n";
 			$text .= 'Салон / студія: ' . html_entity_decode($request['salon'], ENT_QUOTES, 'UTF-8') . "\n";
 			$text .= 'Адреса: ' . html_entity_decode($request['address'], ENT_QUOTES, 'UTF-8') . "\n\n";
-			$text .= "Щоб відкрити ціни майстра: Покупці → Покупці → редагувати покупця → «Група покупців» = «Майстер / салон».\n";
+			$text .= "Підтвердити або відхилити: адмінка → Покупці → «Заявки майстрів».\n";
 
 			try {
 				$mail = new Mail($this->config->get('config_mail_engine'));

@@ -3289,6 +3289,9 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .not-found__actions .btn, .success .btn { text-decoration: none; }
 /* кабінет */
 .acc-alert { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: #eef7ee; color: #2f6b34; font-size: 14px; line-height: 18px; }
+.acc-alert--error { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; padding: 14px 16px; background: #fdeeee; color: #8a2d2d; }
+.acc-alert--error svg { flex: 0 0 20px; width: 20px; height: 20px; margin-top: -1px; color: #d64545; }
+.acc-alert--error b { font-weight: 700; }
 .acc-empty-text { margin: 0 0 24px; color: var(--c-gray-dark); font-size: 14px; line-height: 20px; }
 .acc-lead { margin: -8px 0 24px; color: var(--c-gray-dark); font-size: 15px; line-height: 21px; }
 .acc-empty { text-align: center; padding: 32px 16px; }

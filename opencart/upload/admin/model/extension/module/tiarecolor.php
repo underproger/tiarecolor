@@ -1,0 +1,121 @@
+<?php
+/**
+ * Tiarecolor — налаштування теми й заявки майстрів (адмінка).
+ * Налаштування — один рядок oc_setting: key = module_tiarecolor_settings, code = tiarecolor_theme, JSON.
+ * Код tiarecolor_theme (а не module_tiarecolor) — щоб «Видалити» модуль у списку розширень не стерло налаштування теми.
+ * Заявки майстрів — таблиця oc_tiarecolor_verify (одна заявка на покупця).
+ */
+class ModelExtensionModuleTiarecolor extends Model {
+	const KEY = 'module_tiarecolor_settings';
+	const CODE = 'tiarecolor_theme';
+
+	/* ---------- Налаштування ---------- */
+	public function getSettings() {
+		$query = $this->db->query("SELECT value FROM " . DB_PREFIX . "setting WHERE store_id = '0' AND `key` = '" . self::KEY . "' LIMIT 1");
+
+		$settings = $query->num_rows ? json_decode($query->row['value'], true) : array();
+
+		return is_array($settings) ? $settings : array();
+	}
+
+	public function saveSettings($settings) {
+		$this->db->query("DELETE FROM " . DB_PREFIX . "setting WHERE store_id = '0' AND `key` = '" . self::KEY . "'");
+		$this->db->query("INSERT INTO " . DB_PREFIX . "setting SET store_id = '0', code = '" . self::CODE . "', `key` = '" . self::KEY . "', value = '" . $this->db->escape(json_encode($settings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', serialized = '1'");
+	}
+
+	// новий відсоток реферального кешбеку — і для вже зареєстрованих майстрів
+	public function updateMasterCommission($customer_group_id, $commission) {
+		$this->db->query("UPDATE " . DB_PREFIX . "customer_affiliate ca INNER JOIN " . DB_PREFIX . "customer c ON (c.customer_id = ca.customer_id) SET ca.commission = '" . (float)$commission . "' WHERE c.customer_group_id = '" . (int)$customer_group_id . "'");
+	}
+
+	/* ---------- Заявки майстрів ---------- */
+	public function createTable() {
+		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_verify` (
+			`customer_id` int(11) NOT NULL,
+			`status` varchar(16) NOT NULL DEFAULT 'wait',
+			`data` mediumtext NOT NULL,
+			`reason` text NOT NULL,
+			`date_added` datetime NOT NULL,
+			`date_modified` datetime NOT NULL,
+			PRIMARY KEY (`customer_id`),
+			KEY `status` (`status`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+	}
+
+	// заявки, подані до появи таблиці (лежали в custom_field покупця) — переносимо один раз
+	public function migrateLegacy() {
+		$query = $this->db->query("SELECT c.customer_id, c.custom_field FROM " . DB_PREFIX . "customer c LEFT JOIN " . DB_PREFIX . "tiarecolor_verify v ON (v.customer_id = c.customer_id) WHERE v.customer_id IS NULL AND c.custom_field LIKE '%tc\\_verify%'");
+
+		foreach ($query->rows as $row) {
+			$fields = json_decode($row['custom_field'], true);
+
+			if (is_array($fields) && !empty($fields['tc_verify']) && is_array($fields['tc_verify'])) {
+				$request = $fields['tc_verify'];
+				$status = !empty($request['status']) ? $request['status'] : 'wait';
+				$date = !empty($request['date']) ? date('Y-m-d H:i:s', strtotime($request['date'])) : date('Y-m-d H:i:s');
+
+				unset($request['status']);
+
+				$this->db->query("INSERT IGNORE INTO " . DB_PREFIX . "tiarecolor_verify SET customer_id = '" . (int)$row['customer_id'] . "', status = '" . $this->db->escape($status) . "', data = '" . $this->db->escape(json_encode($request, JSON_UNESCAPED_UNICODE)) . "', reason = '', date_added = '" . $this->db->escape($date) . "', date_modified = '" . $this->db->escape($date) . "'");
+			}
+		}
+	}
+
+	private function statusSql($status, $master_group_id) {
+		$master = (int)$master_group_id;
+
+		if ($status == 'ok') {
+			return " AND (v.status = 'ok' OR c.customer_group_id = '" . $master . "')";
+		} elseif ($status == 'wait') {
+			return " AND v.status = 'wait' AND c.customer_group_id <> '" . $master . "'";
+		} elseif ($status == 'rejected') {
+			return " AND v.status = 'rejected' AND c.customer_group_id <> '" . $master . "'";
+		}
+
+		return '';
+	}
+
+	public function getRequests($status, $master_group_id, $start = 0, $limit = 20) {
+		$sql = "SELECT v.*, c.firstname, c.lastname, c.email, c.telephone, c.customer_group_id, cgd.name AS customer_group FROM " . DB_PREFIX . "tiarecolor_verify v INNER JOIN " . DB_PREFIX . "customer c ON (c.customer_id = v.customer_id) LEFT JOIN " . DB_PREFIX . "customer_group_description cgd ON (cgd.customer_group_id = c.customer_group_id AND cgd.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE 1" . $this->statusSql($status, $master_group_id);
+		$sql .= " ORDER BY (v.status = 'wait' AND c.customer_group_id <> '" . (int)$master_group_id . "') DESC, v.date_modified DESC LIMIT " . (int)$start . "," . (int)$limit;
+
+		return $this->db->query($sql)->rows;
+	}
+
+	public function getTotalRequests($status, $master_group_id) {
+		$query = $this->db->query("SELECT COUNT(*) AS total FROM " . DB_PREFIX . "tiarecolor_verify v INNER JOIN " . DB_PREFIX . "customer c ON (c.customer_id = v.customer_id) WHERE 1" . $this->statusSql($status, $master_group_id));
+
+		return (int)$query->row['total'];
+	}
+
+	public function getRequest($customer_id) {
+		$query = $this->db->query("SELECT v.*, c.firstname, c.lastname, c.email, c.customer_group_id FROM " . DB_PREFIX . "tiarecolor_verify v INNER JOIN " . DB_PREFIX . "customer c ON (c.customer_id = v.customer_id) WHERE v.customer_id = '" . (int)$customer_id . "'");
+
+		return $query->row;
+	}
+
+	public function approve($customer_id, $master_group_id) {
+		$this->db->query("UPDATE " . DB_PREFIX . "customer SET customer_group_id = '" . (int)$master_group_id . "' WHERE customer_id = '" . (int)$customer_id . "'");
+		$this->db->query("UPDATE " . DB_PREFIX . "tiarecolor_verify SET status = 'ok', reason = '', date_modified = NOW() WHERE customer_id = '" . (int)$customer_id . "'");
+	}
+
+	public function reject($customer_id, $reason, $retail_group_id) {
+		// якщо майстра вже було підтверджено — повертаємо в роздрібну групу
+		$this->db->query("UPDATE " . DB_PREFIX . "customer SET customer_group_id = '" . (int)$retail_group_id . "' WHERE customer_id = '" . (int)$customer_id . "' AND customer_group_id <> '" . (int)$retail_group_id . "'");
+		$this->db->query("UPDATE " . DB_PREFIX . "tiarecolor_verify SET status = 'rejected', reason = '" . $this->db->escape($reason) . "', date_modified = NOW() WHERE customer_id = '" . (int)$customer_id . "'");
+	}
+
+	public function deleteRequest($customer_id) {
+		$this->db->query("DELETE FROM " . DB_PREFIX . "tiarecolor_verify WHERE customer_id = '" . (int)$customer_id . "'");
+	}
+
+	/* ---------- Подія меню адмінки ---------- */
+	public function addEvents() {
+		$this->db->query("DELETE FROM " . DB_PREFIX . "event WHERE code = 'tiarecolor_admin'");
+		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/common/column_left/before', action = 'extension/module/tiarecolor/menu', status = '1', sort_order = '0'");
+	}
+
+	public function deleteEvents() {
+		$this->db->query("DELETE FROM " . DB_PREFIX . "event WHERE code = 'tiarecolor_admin'");
+	}
+}

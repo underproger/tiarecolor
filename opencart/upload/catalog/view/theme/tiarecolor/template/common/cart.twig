@@ -4,10 +4,10 @@
     <button class="minicart__close" type="button" aria-label="Закрити кошик" data-minicart-close><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
   </div>
   {% if products or vouchers %}
-  <div class="minicart__ship" data-minicart-ship>
+  {% if tc.free %}<div class="minicart__ship" data-minicart-ship>
     <p class="minicart__ship-text">{% if tc.ship_left %}До безкоштовної доставки залишилось <b>{{ tc.ship_left }}</b>{% else %}Вам доступна <b>безкоштовна доставка</b> Новою Поштою{% endif %}</p>
     <div class="minicart__ship-bar"><span style="width: {{ tc.ship_pct }}%"></span></div>
-  </div>
+  </div>{% endif %}
   <ul class="minicart__list" data-minicart-list>{% for product in products %}
     <li class="minicart__item" data-product-id="{{ product.product_id }}">
       <a class="minicart__img" href="{{ product.href }}" tabindex="-1" aria-hidden="true">{% if product.thumb %}<img src="{{ product.thumb }}" alt="" width="64" height="64" loading="lazy">{% endif %}</a>

@@ -138,10 +138,19 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			);
 		}
 
-		$tc['menu_promos'] = array(
-			array('image' => $tc['assets'] . 'img/menu/banner-hair-type.webp', 'href' => $tc['ready'] ? $tc['ready'][0]['href'] : $links['hits'], 'alt' => 'Готові рішення: підбір за типом волосся'),
-			array('image' => $tc['assets'] . 'img/menu/banner-sale.webp', 'href' => $links['special'], 'alt' => 'Акції тижня')
-		);
+		// банери у великому меню каталогу (налаштування теми → «Каталог і меню»); без фото — банер не показується
+		$tc['menu_promos'] = array();
+		$fallback = array($tc['ready'] ? $tc['ready'][0]['href'] : $links['hits'], $links['special']);
+
+		foreach (array_slice(array_values((array)$m->get('menu_promos')), 0, 2) as $i => $promo) {
+			if (!empty($promo['image']) && is_file(DIR_IMAGE . $promo['image'])) {
+				$tc['menu_promos'][] = array(
+					'image' => $this->imageUrl($promo['image']),
+					'href'  => !empty($promo['href']) ? $promo['href'] : $fallback[$i],
+					'alt'   => isset($promo['alt']) ? $promo['alt'] : ''
+				);
+			}
+		}
 
 		$this->registry->set('tiarecolor_common', $tc);
 
@@ -230,6 +239,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'total'      => $m->money($subtotal),
 			'ship_left'  => $free > $subtotal ? $m->money($free - $subtotal) : '',
 			'ship_pct'   => $free ? min(100, round($subtotal / $free * 100)) : 100,
+			'free'       => $free > 0,
 			'catalog'    => $m->links()['latest']
 		);
 	}
@@ -505,7 +515,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$p['logged'] = $this->customer->isLogged();
 		$p['discount'] = ((float)$info['special'] > 0 && (float)$info['special'] < (float)$info['price']) ? (int)round((1 - $info['special'] / $info['price']) * 100) : 0;
 		$p['wholesale'] = !empty($data['discounts']) ? $data['discounts'][0] : null;
-		$p['free_shipping'] = $m->money((int)$m->get('free_shipping'));
+		$p['free_shipping'] = (int)$m->get('free_shipping') > 0 ? $m->money((int)$m->get('free_shipping')) : '';
 
 		// характеристики → дві колонки; група «Вкладки товару» → окремі блоки (короткий опис під назвою, спосіб застосування, склад, інструкція)
 		$specs = array(array('name' => 'Бренд', 'text' => $info['manufacturer']));

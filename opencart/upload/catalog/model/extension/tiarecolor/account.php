@@ -28,26 +28,69 @@ class ModelExtensionTiarecolorAccount extends Model {
 		return $this->theme()->isMaster();
 	}
 
-	/* ---------- Заявка на верифікацію (у custom_field покупця, ключ tc_verify) ---------- */
-	public function verification() {
-		$info = $this->info();
-		$fields = $info && $info['custom_field'] ? json_decode($info['custom_field'], true) : array();
+	/* ---------- Заявка на верифікацію (таблиця oc_tiarecolor_verify; рішення приймає адмін у Покупці → «Заявки майстрів») ---------- */
+	private $verification = null;
 
-		return is_array($fields) && !empty($fields['tc_verify']) ? $fields['tc_verify'] : array();
+	public function verification() {
+		if ($this->verification === null) {
+			$this->verification = array();
+			$customer_id = (int)$this->customer->getId();
+
+			if ($customer_id) {
+				try {
+					$query = $this->db->query("SELECT status, data, reason, date_added, date_modified FROM " . DB_PREFIX . "tiarecolor_verify WHERE customer_id = '" . $customer_id . "'");
+
+					if ($query->num_rows) {
+						$data = json_decode($query->row['data'], true);
+						$this->verification = array_merge(is_array($data) ? $data : array(), array(
+							'status' => $query->row['status'],
+							'reason' => $query->row['reason'],
+							'date'   => date('d.m.Y', strtotime($query->row['date_added']))
+						));
+					}
+				} catch (Exception $e) {
+					// таблиці ще немає (не виконано SQL-оновлення) — читаємо стару заявку з профілю
+				}
+
+				if (!$this->verification) {
+					$info = $this->info();
+					$fields = $info && $info['custom_field'] ? json_decode($info['custom_field'], true) : array();
+
+					if (is_array($fields) && !empty($fields['tc_verify']) && is_array($fields['tc_verify'])) {
+						$this->verification = $fields['tc_verify'];
+					}
+				}
+			}
+		}
+
+		return $this->verification;
 	}
 
 	public function saveVerification($data) {
+		$customer_id = (int)$this->customer->getId();
+		$status = isset($data['status']) ? $data['status'] : 'wait';
+
+		unset($data['status'], $data['reason']);
+
+		$sql = "INSERT INTO " . DB_PREFIX . "tiarecolor_verify SET customer_id = '" . $customer_id . "', status = '" . $this->db->escape($status) . "', data = '" . $this->db->escape(json_encode($data, JSON_UNESCAPED_UNICODE)) . "', reason = '', date_added = NOW(), date_modified = NOW() ON DUPLICATE KEY UPDATE status = VALUES(status), data = VALUES(data), reason = '', date_added = NOW(), date_modified = NOW()";
+
+		try {
+			$this->db->query($sql);
+		} catch (Exception $e) {
+			$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_verify` (`customer_id` int(11) NOT NULL, `status` varchar(16) NOT NULL DEFAULT 'wait', `data` mediumtext NOT NULL, `reason` text NOT NULL, `date_added` datetime NOT NULL, `date_modified` datetime NOT NULL, PRIMARY KEY (`customer_id`), KEY `status` (`status`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+			$this->db->query($sql);
+		}
+
+		// стара копія заявки в профілі більше не потрібна
 		$info = $this->info();
 		$fields = $info && $info['custom_field'] ? json_decode($info['custom_field'], true) : array();
 
-		if (!is_array($fields)) {
-			$fields = array();
+		if (is_array($fields) && isset($fields['tc_verify'])) {
+			unset($fields['tc_verify']);
+			$this->db->query("UPDATE " . DB_PREFIX . "customer SET custom_field = '" . $this->db->escape(json_encode($fields ? $fields : array(), JSON_UNESCAPED_UNICODE)) . "' WHERE customer_id = '" . $customer_id . "'");
 		}
 
-		$fields['tc_verify'] = $data;
-
-		$this->db->query("UPDATE " . DB_PREFIX . "customer SET custom_field = '" . $this->db->escape(json_encode($fields, JSON_UNESCAPED_UNICODE)) . "' WHERE customer_id = '" . (int)$this->customer->getId() . "'");
-
+		$this->verification = null;
 		$this->customer_info = null;
 	}
 

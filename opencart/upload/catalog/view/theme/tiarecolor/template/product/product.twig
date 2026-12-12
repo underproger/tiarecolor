@@ -122,7 +122,7 @@
           </form>
 
           <ul class="perks">
-            <li class="perks__item"><a class="perks__link" href="{{ p.delivery_href }}"><svg class="icon icon--truck-o" aria-hidden="true"><use href="#i-truck-o"></use></svg><span><b>Нова Пошта</b> 1–2 дні ·<br>безкоштовно від {{ p.free_shipping }}</span></a></li>
+            <li class="perks__item"><a class="perks__link" href="{{ p.delivery_href }}"><svg class="icon icon--truck-o" aria-hidden="true"><use href="#i-truck-o"></use></svg><span><b>Нова Пошта</b> 1–2 дні ·<br>{% if p.free_shipping %}безкоштовно від {{ p.free_shipping }}{% else %}по всій Україні{% endif %}</span></a></li>
             <li class="perks__item"><a class="perks__link" href="{{ p.delivery_href }}"><svg class="icon icon--card" aria-hidden="true"><use href="#i-card"></use></svg><span><b>Оплата</b> карткою онлайн,<br>Apple / Google Pay</span></a></li>
             <li class="perks__item"><svg class="icon icon--shield" aria-hidden="true"><use href="#i-shield"></use></svg><span><b>Оригінальна продукція,</b><br>гарантія якості</span></li>
             <li class="perks__item"><a class="perks__link" href="{{ p.returns_href }}"><svg class="icon icon--return" aria-hidden="true"><use href="#i-return"></use></svg><span><b>Обмін і повернення</b><br>протягом 14 днів</span></a></li>
