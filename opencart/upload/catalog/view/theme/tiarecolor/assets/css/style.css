@@ -3404,13 +3404,15 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 
 /* кошик: попередження про залишки */
 .cart__warning {
-  position: relative; margin: 0 0 24px; padding: 14px 18px 14px 48px; border-radius: 14px;
+  position: relative; margin: 28px 0 0; padding: 14px 18px 14px 48px; border-radius: 14px;
   background: #fdeeee; color: #8a2d2d; font-size: 14px; line-height: 19px; text-align: left;
 }
 .cart__warning::before {
   content: "!"; position: absolute; left: 16px; top: 13px; display: grid; place-items: center; width: 20px; height: 20px;
   border-radius: 50%; background: #d64545; color: #fff; font-size: 13px; line-height: 1; font-weight: 700;
 }
+.cart__warning + .cart__warning { margin-top: 12px; }
+@media (max-width: 767px) { .cart__warning { margin-top: 20px; padding: 12px 14px 12px 44px; font-size: 13px; line-height: 18px; } .cart__warning::before { left: 14px; top: 11px; } }
 .cart__warning--info { background: var(--c-beige, #f7f2ee); color: var(--c-text); }
 .cart__warning--info::before { content: "i"; background: var(--c-text); }
 .cart-item__stock {
@@ -3510,4 +3512,16 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .promo__badge-icon .icon { width: 59.6%; height: 59.6%; }
 @media (max-width: 1023px) {
   .promo__badge { left: 66.41cqw; top: calc(40cqh - 1.15cqw); width: 26.74cqw; height: 26.74cqw; }
+}
+
+/* Телефон / планшет: фільтри у висувній панелі — кнопка OCFilter «Показати N товарів» не збоку від фільтра (виходила за екран),
+   а внизу панелі на всю ширину, як кнопка «Застосувати» в макеті; лишається видимою під час прокрутки фільтрів */
+@media (max-width: 1023px) {
+  .catalog__sidebar .ocf-container .ocf-popover {
+    position: sticky !important; top: auto !important; bottom: -24px; left: auto !important; z-index: 3;  /* -24px = нижній відступ панелі */
+    display: block; width: auto; max-width: none; margin: 16px 0 0 !important; padding: 12px 0 24px;
+    border-radius: 0; background: #fff; box-shadow: 0 -10px 20px #fff; transform: none !important;
+  }
+  .catalog__sidebar .ocf-container .ocf-search-btn-popover,
+  .catalog__sidebar .ocf-container .ocf-search-btn-popover:focus { display: block; width: 100%; height: 48px; line-height: 48px; text-align: center; }
 }
