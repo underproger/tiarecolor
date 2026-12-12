@@ -1,0 +1,18 @@
+<div class="info">
+  <header class="info-head info-head--center">
+    <h1 class="info-head__title">{{ p.title }}</h1>
+    {% if p.subtitle %}<p class="info-head__sub">{{ p.subtitle }}</p>{% endif %}
+  </header>
+  <div class="info__body">
+    {% for sec in p.sections %}
+    <section class="info-section{% if sec.steps %} info-section--steps{% endif %}">
+      {% if sec.title %}<h2 class="info-section__title">{% if sec.icon %}<svg class="icon icon--{{ sec.icon }}" aria-hidden="true"><use href="#i-{{ sec.icon }}"></use></svg>{% endif %}{{ sec.title }}</h2>{% endif %}
+      {% if sec.image %}<div class="info-split">
+        <div class="info-section__text">{{ sec.text }}</div>
+        <img class="info-split__logo" src="{{ sec.image }}" alt="" width="345" height="136" loading="lazy">
+      </div>{% elseif sec.text %}<div class="info-section__text">{{ sec.text }}</div>{% endif %}
+      {% if sec.steps %}<ol class="info-steps{% if sec.steps|length != 3 %} info-steps--auto{% endif %}">{% for step in sec.steps %}{% if not loop.first %}<li class="info-steps__arrow" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></li>{% endif %}<li class="info-step"><span class="info-step__num">{{ '%02d'|format(loop.index) }}</span><div><h3 class="info-step__title">{{ step.title }}</h3>{% if step.text %}<p>{{ step.text }}</p>{% endif %}</div></li>{% endfor %}</ol>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</div>

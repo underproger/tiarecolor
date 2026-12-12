@@ -40,6 +40,40 @@ class ModelExtensionModuleTiarecolor extends Model {
 			PRIMARY KEY (`customer_id`),
 			KEY `status` (`status`)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_page` (
+			`page_key` varchar(32) NOT NULL,
+			`data` mediumtext NOT NULL,
+			`date_modified` datetime NOT NULL,
+			PRIMARY KEY (`page_key`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+	}
+
+	/* ---------- Інформаційні сторінки з полів (oc_tiarecolor_page) ---------- */
+	public function getPage($key) {
+		$this->createTable();
+
+		$query = $this->db->query("SELECT data, date_modified FROM `" . DB_PREFIX . "tiarecolor_page` WHERE page_key = '" . $this->db->escape($key) . "'");
+
+		if (!$query->num_rows) {
+			return null;
+		}
+
+		$data = json_decode($query->row['data'], true);
+
+		return is_array($data) ? array('data' => $data, 'date_modified' => $query->row['date_modified']) : null;
+	}
+
+	public function savePage($key, $data) {
+		$this->createTable();
+
+		$this->db->query("REPLACE INTO `" . DB_PREFIX . "tiarecolor_page` SET page_key = '" . $this->db->escape($key) . "', data = '" . $this->db->escape(json_encode($data, JSON_UNESCAPED_UNICODE)) . "', date_modified = NOW()");
+	}
+
+	public function deletePage($key) {
+		$this->createTable();
+
+		$this->db->query("DELETE FROM `" . DB_PREFIX . "tiarecolor_page` WHERE page_key = '" . $this->db->escape($key) . "'");
 	}
 
 	// заявки, подані до появи таблиці (лежали в custom_field покупця) — переносимо один раз
@@ -113,6 +147,7 @@ class ModelExtensionModuleTiarecolor extends Model {
 	public function addEvents() {
 		$this->db->query("DELETE FROM " . DB_PREFIX . "event WHERE code = 'tiarecolor_admin'");
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/common/column_left/before', action = 'extension/module/tiarecolor/menu', status = '1', sort_order = '0'");
+		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/catalog/information_form/after', action = 'extension/module/tiarecolor/infonotice', status = '1', sort_order = '0'");
 	}
 
 	public function deleteEvents() {

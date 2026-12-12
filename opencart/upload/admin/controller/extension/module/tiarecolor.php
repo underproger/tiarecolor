@@ -8,42 +8,18 @@
  *   extension/module/tiarecolor/approve  — POST: підтвердити (група «Майстер / салон») + лист покупцю
  *   extension/module/tiarecolor/reject   — POST: відхилити з причиною + лист покупцю
  *   extension/module/tiarecolor/delete   — POST: видалити заявку
+ *   extension/module/tiarecolor/page     — вміст інформаційної сторінки з вёрстки (поля замість HTML), &key=about|delivery|…
  *   extension/module/tiarecolor/menu     — подія admin/view/common/column_left/before: пункти меню
+ *   extension/module/tiarecolor/infonotice — подія admin/view/catalog/information_form/after: підказка, де редагувати вміст
  */
 class ControllerExtensionModuleTiarecolor extends Controller {
 	private $error = array();
 
-	// значення за замовчуванням — ті самі, що й у catalog/model/extension/tiarecolor/theme.php
-	private function defaults() {
-		return array(
-			'phones'        => array(),
-			'email'         => '',
-			'schedule'      => '',
-			'topbar'        => '',
-			'messengers'    => array(),
-			'socials'       => array(),
-			'hero'          => array(),
-			'marquee'       => array(),
-			'tiles'         => array(),
-			'promo'         => array('image' => '', 'href' => '', 'alt' => ''),
-			'verify_image'  => '',
-			'instagram_tag' => '',
-			'instagram'     => array(),
-			'home_seo_title' => '',
-			'home_seo_text'  => '',
-			'free_shipping' => 2000,
-			'new_days'      => 60,
-			'hits'          => array(),
-			'ready'         => array(),
-			'menu_promos'   => array(
-				array('image' => 'catalog/tiarecolor/menu/banner-hair-type.webp', 'href' => '', 'alt' => 'Готові рішення: підбір за типом волосся'),
-				array('image' => 'catalog/tiarecolor/menu/banner-sale.webp', 'href' => '', 'alt' => 'Акції тижня')
-			),
-			'brand_sizes'   => array(),
-			'info'          => array('about' => 1, 'delivery' => 2, 'returns' => 3, 'faq' => 4, 'loyalty' => 5, 'masters' => 6, 'offer' => 7, 'privacy' => 8),
-			'master_group_id' => 2,
-			'referral_commission' => 10
-		);
+	// значення за замовчуванням і приведення старих форматів — system/library/tiarecolor/settings.php (спільне з вітриною)
+	private function upgrade($saved) {
+		require_once(DIR_SYSTEM . 'library/tiarecolor/settings.php');
+
+		return TiarecolorSettings::upgrade($saved);
 	}
 
 	private function token() {
@@ -65,7 +41,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$saved = $m->getSettings();
 
 		if ($this->request->server['REQUEST_METHOD'] == 'POST' && $this->validate()) {
-			$settings = array_replace($saved, $this->collect());
+			$settings = $this->upgrade(array_replace($saved, $this->collect()));
 
 			$m->saveSettings($settings);
 
@@ -82,11 +58,11 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			$this->response->redirect($this->link('extension/module/tiarecolor', $tab ? 'tab=' . $tab : ''));
 		}
 
-		$s = array_replace($this->defaults(), $saved);
+		$s = $this->upgrade($saved);
 
 		if ($this->request->server['REQUEST_METHOD'] == 'POST') {
 			// помилка перевірки — показуємо те, що ввели
-			$s = array_replace($s, $this->collect());
+			$s = $this->upgrade(array_replace($saved, $this->collect()));
 		}
 
 		$data = $this->formData($s);
@@ -179,9 +155,9 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$data['hero'] = array();
 
 		foreach ((array)$s['hero'] as $slide) {
-			$slide = array_replace(array('image' => '', 'title' => '', 'script' => '', 'script_alt' => '', 'text' => '', 'button' => '', 'href' => ''), (array)$slide);
+			$slide = array_replace(array('image' => '', 'title' => '', 'script' => '', 'text' => '', 'button' => '', 'href' => ''), (array)$slide);
 			$slide['thumb'] = $this->thumb($slide['image']);
-			$slide['script_thumb'] = $this->thumb($slide['script']);
+			$slide['text'] = TiarecolorSettings::unlines($slide['text']);
 			$data['hero'][] = $slide;
 		}
 
@@ -195,12 +171,15 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			$data['tiles'][] = $tile;
 		}
 
-		$promo = array_replace(array('image' => '', 'href' => '', 'alt' => ''), (array)$s['promo']);
+		$promo = $s['promo'];
 		$promo['thumb'] = $this->thumb($promo['image']);
 		$data['promo'] = $promo;
 
-		$data['verify_image'] = $s['verify_image'];
-		$data['verify_thumb'] = $this->thumb($s['verify_image']);
+		$verify = $s['verify'];
+		$verify['thumb'] = $this->thumb($verify['image']);
+		$verify['title'] = TiarecolorSettings::unlines($verify['title']);
+		$verify['text'] = TiarecolorSettings::unlines($verify['text']);
+		$data['verify'] = $verify;
 
 		$data['instagram_tag'] = $s['instagram_tag'];
 		$data['instagram'] = array();
@@ -235,13 +214,13 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$data['menu_promos'] = array();
 
 		foreach (array_slice(array_values((array)$s['menu_promos']), 0, 2) as $item) {
-			$item = array_replace(array('image' => '', 'href' => '', 'alt' => ''), (array)$item);
 			$item['thumb'] = $this->thumb($item['image']);
+			$item['title'] = TiarecolorSettings::unlines($item['title']);
 			$data['menu_promos'][] = $item;
 		}
 
 		while (count($data['menu_promos']) < 2) {
-			$data['menu_promos'][] = array('image' => '', 'href' => '', 'alt' => '', 'thumb' => $data['placeholder']);
+			$data['menu_promos'][] = array('image' => '', 'label' => '', 'title' => '', 'accent' => '', 'button' => '', 'href' => '', 'thumb' => $data['placeholder']);
 		}
 
 		$data['brands'] = array();
@@ -267,12 +246,19 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$data['info'] = array();
 
 		foreach ($labels as $key => $label) {
-			$data['info'][] = array('key' => $key, 'label' => $label, 'value' => isset($s['info'][$key]) ? (int)$s['info'][$key] : 0);
+			$data['info'][] = array('key' => $key, 'label' => $label, 'value' => isset($s['info'][$key]) ? (int)$s['info'][$key] : 0, 'edit' => $this->link('extension/module/tiarecolor/page', 'key=' . $key));
 		}
 
 		$data['informations'] = $this->model_catalog_information->getInformations(array('sort' => 'id.title'));
 
 		// майстри
+		$data['coins_status'] = (int)$s['coins_status'];
+		$data['coins_levels'] = array();
+
+		foreach (array_pad(array_values((array)$s['coins_levels']), 6, array('', '')) as $level) {
+			$data['coins_levels'][] = array('from' => isset($level[0]) ? $level[0] : '', 'percent' => isset($level[1]) ? $level[1] : '');
+		}
+
 		$data['master_group_id'] = (int)$s['master_group_id'];
 		$data['referral_commission'] = $s['referral_commission'];
 		$data['customer_groups'] = $this->model_customer_customer_group->getCustomerGroups();
@@ -348,7 +334,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			$slide = (array)$slide;
 			$row = array();
 
-			foreach (array('image', 'title', 'script', 'script_alt', 'text', 'button', 'href') as $field) {
+			foreach (array('image', 'title', 'script', 'text', 'button', 'href') as $field) {
 				$row[$field] = isset($slide[$field]) ? $str($slide[$field]) : '';
 			}
 
@@ -380,10 +366,16 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$out['promo'] = array(
 			'image' => isset($promo['image']) ? $str($promo['image']) : '',
 			'href'  => isset($promo['href']) ? $str($promo['href']) : '',
-			'alt'   => isset($promo['alt']) ? $str($promo['alt']) : ''
+			'alt'   => isset($promo['alt']) ? $str($promo['alt']) : '',
+			'badge' => isset($promo['badge']) ? $str($promo['badge']) : ''
 		);
 
-		$out['verify_image'] = isset($p['verify_image']) ? $str($p['verify_image']) : '';
+		$verify = isset($p['verify']) && is_array($p['verify']) ? $p['verify'] : array();
+		$out['verify'] = array();
+
+		foreach (array('image', 'title', 'text', 'button', 'href') as $field) {
+			$out['verify'][$field] = isset($verify[$field]) ? $str($verify[$field]) : '';
+		}
 		$out['instagram_tag'] = isset($p['instagram_tag']) ? $str($p['instagram_tag']) : '';
 		$out['instagram'] = array_values(array_filter(array_map($str, $rows('instagram')), 'strlen'));
 		$out['home_seo_title'] = isset($p['home_seo_title']) ? $str($p['home_seo_title']) : '';
@@ -414,11 +406,13 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 		foreach (array_slice($rows('menu_promos'), 0, 2) as $item) {
 			$item = (array)$item;
-			$out['menu_promos'][] = array(
-				'image' => isset($item['image']) ? $str($item['image']) : '',
-				'href'  => isset($item['href']) ? $str($item['href']) : '',
-				'alt'   => isset($item['alt']) ? $str($item['alt']) : ''
-			);
+			$row = array();
+
+			foreach (array('image', 'label', 'title', 'accent', 'button', 'href') as $field) {
+				$row[$field] = isset($item[$field]) ? $str($item[$field]) : '';
+			}
+
+			$out['menu_promos'][] = $row;
 		}
 
 		$out['brand_sizes'] = array();
@@ -444,6 +438,23 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 				}
 			}
 		}
+
+		// beauty coins
+		$out['coins_status'] = !empty($p['coins_status']) ? 1 : 0;
+		$out['coins_levels'] = array();
+
+		foreach ($rows('coins_levels') as $level) {
+			$from = isset($level['from']) ? (float)str_replace(array(' ', ','), array('', '.'), $level['from']) : 0;
+			$percent = isset($level['percent']) ? (float)str_replace(',', '.', $level['percent']) : 0;
+
+			if ($percent > 0 && $level['from'] !== '') {
+				$out['coins_levels'][] = array($from, $percent);
+			}
+		}
+
+		usort($out['coins_levels'], function ($a, $b) {
+			return $a[0] < $b[0] ? -1 : ($a[0] > $b[0] ? 1 : 0);
+		});
 
 		// майстри
 		$out['master_group_id'] = isset($p['master_group_id']) ? (int)$p['master_group_id'] : 2;
@@ -496,6 +507,253 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		return !$this->error;
 	}
 
+	/* ====================================================================== Інформаційні сторінки з вёрстки: вміст полями */
+	private function pages() {
+		require_once(DIR_SYSTEM . 'library/tiarecolor/pages.php');
+
+		return TiarecolorPages::labels();
+	}
+
+	public function page() {
+		$this->load->language('extension/module/tiarecolor');
+		$this->load->model('extension/module/tiarecolor');
+
+		$labels = $this->pages();
+		$key = isset($this->request->get['key']) ? (string)$this->request->get['key'] : '';
+
+		if (!isset($labels[$key])) {
+			$this->response->redirect($this->link('extension/module/tiarecolor', 'tab=pages'));
+		}
+
+		$m = $this->model_extension_module_tiarecolor;
+		$fields = TiarecolorPages::schema($key);
+		$error = '';
+
+		if ($this->request->server['REQUEST_METHOD'] == 'POST') {
+			if (!$this->user->hasPermission('modify', 'extension/module/tiarecolor')) {
+				$error = $this->language->get('error_permission');
+			} elseif (!empty($this->request->post['reset'])) {
+				$m->deletePage($key);
+				$this->session->data['success'] = 'Вміст сторінки повернуто до варіанта з макета.';
+				$this->response->redirect($this->link('extension/module/tiarecolor/page', 'key=' . $key));
+			} else {
+				$m->savePage($key, TiarecolorPages::normalize($fields, isset($this->request->post['p']) ? $this->request->post['p'] : array()));
+				$this->session->data['success'] = 'Сторінку збережено.';
+				$this->response->redirect($this->link('extension/module/tiarecolor/page', 'key=' . $key));
+			}
+		}
+
+		$saved = $m->getPage($key);
+		$values = $saved ? $saved['data'] : TiarecolorPages::defaults($key);
+
+		if ($error && isset($this->request->post['p'])) {
+			$values = TiarecolorPages::normalize($fields, $this->request->post['p']);
+		}
+
+		$this->document->setTitle($labels[$key] . ' — вміст сторінки');
+
+		$settings = $this->upgrade($m->getSettings());
+		$information_id = isset($settings['info'][$key]) ? (int)$settings['info'][$key] : 0;
+
+		$this->load->model('catalog/information');
+		$information = $information_id ? $this->model_catalog_information->getInformation($information_id) : array();
+
+		$data['heading_title'] = $labels[$key];
+		$data['error_warning'] = $error;
+		$data['success'] = '';
+
+		if (isset($this->session->data['success'])) {
+			$data['success'] = $this->session->data['success'];
+			unset($this->session->data['success']);
+		}
+
+		$data['saved'] = $saved ? date('d.m.Y H:i', strtotime($saved['date_modified'])) : '';
+		$data['information'] = '';
+
+		if ($information) {
+			$descriptions = $this->model_catalog_information->getInformationDescriptions($information_id);
+			$language_id = (int)$this->config->get('config_language_id');
+			$first = reset($descriptions);
+			$data['information'] = isset($descriptions[$language_id]['title']) ? $descriptions[$language_id]['title'] : ($first ? $first['title'] : '#' . $information_id);
+		}
+
+		$data['information_edit'] = $information ? $this->link('catalog/information/edit', 'information_id=' . $information_id) : '';
+		$data['view'] = $information ? ($this->request->server['HTTPS'] ? HTTPS_CATALOG : HTTP_CATALOG) . 'index.php?route=information/information&information_id=' . $information_id : '';
+		$data['pages'] = array();
+
+		foreach ($labels as $k => $label) {
+			$data['pages'][] = array('key' => $k, 'label' => $label, 'href' => $this->link('extension/module/tiarecolor/page', 'key=' . $k), 'active' => $k == $key);
+		}
+
+		$this->load->model('tool/image');
+		$this->pageTopics = array();
+
+		if ($key == 'faq' && !empty($values['topics'])) {
+			foreach ($values['topics'] as $topic) {
+				if (isset($topic['name']) && $topic['name'] !== '') {
+					$this->pageTopics[] = $topic['name'];
+				}
+			}
+		}
+
+		$data['form'] = $this->pageFields($fields, $values, 'p', 0);
+		$data['sprite'] = $this->pageSprite();
+		$data['placeholder'] = $this->model_tool_image->resize('no_image.png', 100, 100);
+		$data['summernote'] = $this->language->get('summernote');
+		$data['coins'] = $key == 'loyalty' ? $this->link('extension/module/tiarecolor', 'tab=masters') : '';
+
+		$data['breadcrumbs'] = array(
+			array('text' => $this->language->get('text_home'), 'href' => $this->link('common/dashboard')),
+			array('text' => $this->language->get('heading_title'), 'href' => $this->link('extension/module/tiarecolor', 'tab=pages')),
+			array('text' => $labels[$key], 'href' => $this->link('extension/module/tiarecolor/page', 'key=' . $key))
+		);
+
+		$data['action'] = $this->link('extension/module/tiarecolor/page', 'key=' . $key);
+		$data['back'] = $this->link('extension/module/tiarecolor', 'tab=pages');
+		$data['user_token'] = $this->session->data['user_token'];
+
+		$data['header'] = $this->load->controller('common/header');
+		$data['column_left'] = $this->load->controller('common/column_left');
+		$data['footer'] = $this->load->controller('common/footer');
+
+		$this->response->setOutput($this->load->view('extension/module/tiarecolor_page', $data));
+	}
+
+	private $pageTopics = array();
+
+	/* Поля сторінки → HTML форми. $name — префікс імені (p, p[sections][0]…); $depth — рівень вкладеності списків. */
+	private function pageFields($fields, $values, $name, $depth) {
+		$html = '';
+
+		foreach ($fields as $field) {
+			$html .= $this->pageField($field, isset($values[$field['key']]) ? $values[$field['key']] : null, $name . '[' . $field['key'] . ']', $depth);
+		}
+
+		return $html;
+	}
+
+	private function pageField($field, $value, $name, $depth) {
+		$e = function ($text) {
+			return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+		};
+		// значення вже закодовані OpenCart (як після відправки форми) — у value / textarea виводимо як є
+		$raw = is_string($value) ? str_replace(array('<', '>'), array('&lt;', '&gt;'), $value) : '';
+		$id = 'tcp-' . trim(preg_replace('/[^a-zA-Z0-9_]+/', '-', $name), '-');
+		$help = !empty($field['help']) ? '<p class="help-block">' . $e($field['help']) . '</p>' : '';
+		$placeholder = !empty($field['placeholder']) ? ' placeholder="' . $e($field['placeholder']) . '"' : '';
+
+		if ($field['type'] == 'list') {
+			$rows = is_array($value) ? $value : array();
+			$level = $depth + 1;
+			$items = '';
+
+			foreach (array_values($rows) as $i => $row) {
+				$items .= $this->pageItem($field, (array)$row, $name . '[' . $i . ']', $level, $i + 1);
+			}
+
+			$template = $this->pageItem($field, array(), $name . '[__I' . $level . '__]', $level, '');
+
+			return '<fieldset class="tcp-list tcp-list--' . $level . '" data-list="' . $level . '">'
+				. '<legend>' . $e($field['label']) . '</legend>' . $help
+				. '<div class="tcp-items" data-items>' . $items . '</div>'
+				. '<template data-tpl>' . $template . '</template>'
+				. '<button type="button" class="btn btn-default btn-sm" data-add><i class="fa fa-plus"></i> ' . $e(!empty($field['item']) ? $field['item'] : 'Додати') . '</button>'
+				. '</fieldset>';
+		}
+
+		switch ($field['type']) {
+			case 'textarea':
+				$control = '<textarea name="' . $name . '" id="' . $id . '" rows="3" class="form-control"' . $placeholder . '>' . $raw . '</textarea>';
+				$help = '<p class="help-block">Enter — новий рядок.' . (!empty($field['help']) ? ' ' . $e($field['help']) : '') . '</p>';
+				break;
+			case 'rich':
+				$control = '<textarea name="' . $name . '" id="' . $id . '" class="form-control" data-rich>' . $raw . '</textarea>';
+				break;
+			case 'image':
+				$path = html_entity_decode((string)$value, ENT_QUOTES, 'UTF-8');
+				$control = '<a href="" id="thumb-' . $id . '" data-toggle="image" class="img-thumbnail"><img src="' . $e($this->thumb($path)) . '" alt="" title="" data-placeholder="' . $e($this->model_tool_image->resize('no_image.png', 100, 100)) . '"></a>'
+					. '<input type="hidden" name="' . $name . '" value="' . $e($path) . '" id="' . $id . '">';
+				break;
+			case 'icon':
+				require_once(DIR_SYSTEM . 'library/tiarecolor/pages.php');
+				$control = '<div class="tcp-icon"><span class="tcp-icon__preview"><svg aria-hidden="true"><use href="#i-' . $e((string)$value) . '"></use></svg></span>'
+					. '<select name="' . $name . '" id="' . $id . '" class="form-control" data-icon><option value="">— без іконки —</option>';
+
+				foreach (TiarecolorPages::icons() as $icon => $label) {
+					$control .= '<option value="' . $e($icon) . '"' . ($icon === $value ? ' selected' : '') . '>' . $e($label) . '</option>';
+				}
+
+				$control .= '</select></div>';
+				break;
+			case 'topic':
+				$control = '<select name="' . $name . '" id="' . $id . '" class="form-control" data-topic data-value="' . $raw . '"><option value="">—</option>';
+
+				foreach ($this->pageTopics as $topic) {
+					$control .= '<option value="' . $topic . '"' . ($topic === $value ? ' selected' : '') . '>' . $topic . '</option>';
+				}
+
+				$control .= '</select>';
+				break;
+			case 'link':
+				$control = '<input type="text" name="' . $name . '" value="' . $raw . '" id="' . $id . '" class="form-control" placeholder="katalog або https://…">';
+				$help = '<p class="help-block">Адреса сторінки сайту без домену (як у «SEO URL»: katalog, verifikatsiia) або повне посилання.' . (!empty($field['help']) ? ' ' . $e($field['help']) : '') . '</p>';
+				break;
+			default:
+				$control = '<input type="text" name="' . $name . '" value="' . $raw . '" id="' . $id . '" class="form-control"' . $placeholder . ($field['key'] == 'name' && strpos($name, '[topics]') !== false ? ' data-topic-name' : '') . '>';
+		}
+
+		return '<div class="form-group"><label class="col-sm-2 control-label" for="' . $id . '">' . $e($field['label']) . '</label><div class="col-sm-10">' . $control . $help . '</div></div>';
+	}
+
+	private function pageItem($field, $row, $name, $level, $number) {
+		return '<div class="panel panel-default tcp-item" data-item>'
+			. '<div class="panel-heading"><span class="tcp-item__title">' . htmlspecialchars($field['item'], ENT_QUOTES, 'UTF-8') . ' <b data-num>' . $number . '</b></span>'
+			. '<span class="tcp-item__tools">'
+			. '<button type="button" class="btn btn-default btn-xs" data-up title="Вище"><i class="fa fa-arrow-up"></i></button> '
+			. '<button type="button" class="btn btn-default btn-xs" data-down title="Нижче"><i class="fa fa-arrow-down"></i></button> '
+			. '<button type="button" class="btn btn-danger btn-xs" data-remove title="Видалити"><i class="fa fa-trash-o"></i></button>'
+			. '</span></div>'
+			. '<div class="panel-body">' . $this->pageFields($field['fields'], $row, $name, $level) . '</div></div>';
+	}
+
+	/* Іконки для перегляду поруч зі списком: символи зі спрайтів теми на вітрині */
+	private function pageSprite() {
+		$theme = DIR_CATALOG . 'view/theme/tiarecolor/';
+		$svg = (is_file($theme . 'assets/sprite-extra.svg') ? file_get_contents($theme . 'assets/sprite-extra.svg') : '')
+			. (is_file($theme . 'template/common/header.twig') ? file_get_contents($theme . 'template/common/header.twig') : '');
+		$out = '';
+
+		foreach (array_keys(TiarecolorPages::icons()) as $icon) {
+			if (preg_match('#<symbol[^>]*\bid="i-' . preg_quote($icon, '#') . '".*?</symbol>#s', $svg, $symbol)) {
+				$out .= $symbol[0];
+			}
+		}
+
+		return '<svg xmlns="http://www.w3.org/2000/svg" style="display:none">' . $out . '</svg>';
+	}
+
+	/* view/catalog/information_form/after — у статтях, вміст яких береться з полів теми, підказка над формою */
+	public function infonotice(&$route, &$args, &$output) {
+		if (!isset($this->request->get['information_id'])) {
+			return;
+		}
+
+		$this->load->model('extension/module/tiarecolor');
+
+		$settings = $this->upgrade($this->model_extension_module_tiarecolor->getSettings());
+		$key = array_search((int)$this->request->get['information_id'], array_map('intval', (array)$settings['info']), true);
+		$labels = $this->pages();
+
+		if ($key === false || !isset($labels[$key])) {
+			return;
+		}
+
+		$notice = '<div class="alert alert-info"><i class="fa fa-info-circle"></i> Вміст сторінки «' . htmlspecialchars($labels[$key], ENT_QUOTES, 'UTF-8') . '» на сайті береться з полів теми, а не з «Опису» нижче: '
+			. '<a href="' . $this->link('extension/module/tiarecolor/page', 'key=' . $key) . '"><b>редагувати вміст</b></a>. Тут лишаються назва, SEO URL, мета-теги й статус.</div>';
+
+		$output = preg_replace('#(<div class="panel-body">)#', '$1' . $notice, $output, 1);
+	}
+
 	/* ====================================================================== Заявки майстрів */
 	public function masters() {
 		$this->load->language('extension/module/tiarecolor');
@@ -507,7 +765,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$m->createTable();
 		$m->migrateLegacy();
 
-		$settings = array_replace($this->defaults(), $m->getSettings());
+		$settings = $this->upgrade($m->getSettings());
 		$master_group_id = (int)$settings['master_group_id'];
 
 		$filter = isset($this->request->get['filter_status']) && in_array($this->request->get['filter_status'], array('wait', 'rejected', 'ok', 'all')) ? $this->request->get['filter_status'] : 'wait';
@@ -620,7 +878,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		}
 
 		if (!$json) {
-			$settings = array_replace($this->defaults(), $m->getSettings());
+			$settings = $this->upgrade($m->getSettings());
 			$notify = !empty($this->request->post['notify']);
 
 			if ($action == 'approve') {
@@ -708,7 +966,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		try {
 			$this->load->model('extension/module/tiarecolor');
 			$m = $this->model_extension_module_tiarecolor;
-			$settings = array_replace($this->defaults(), $m->getSettings());
+			$settings = $this->upgrade($m->getSettings());
 			$wait = $m->getTotalRequests('wait', $settings['master_group_id']);
 		} catch (Exception $e) {
 			$wait = 0;

@@ -108,7 +108,9 @@
             </div>{% endfor %}</div>{% endfor %}
           </div>
           <div class="mega__promos">{% for promo in tc.menu_promos %}
-            <a class="mega__promo" href="{{ promo.href }}"><img src="{{ promo.image }}" alt="{{ promo.alt }}" width="332" height="168" loading="lazy"></a>{% endfor %}
+            <a class="mega__promo mega__promo--card" href="{{ promo.href }}">{% if promo.image %}<img class="mega__promo-bg" src="{{ promo.image }}" alt="" width="332" height="168" loading="lazy">{% endif %}
+              <span class="mega__promo-body">{% if promo.label %}<span class="mega__promo-label">{{ promo.label }}</span>{% endif %}{% if promo.title %}<span class="mega__promo-title">{{ promo.title }}</span>{% endif %}{% if promo.accent %}<span class="mega__promo-accent">{{ promo.accent }}</span>{% endif %}{% if promo.button %}<span class="mega__promo-btn">{{ promo.button }}<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></span>{% endif %}</span>
+            </a>{% endfor %}
           </div>
         </div>
       </div>

@@ -1,0 +1,28 @@
+<div class="loyalty masters">
+  {% set hero_class = 'mp-hero' %}{% set content_class = 'mp-hero__content' %}{% set text_class = 'mp-hero__text' %}{% set btn_class = 'btn--dark loy-hero__btn mp-hero__btn' %}
+  <section class="loy-hero{% if hero_class %} {{ hero_class }}{% endif %}">
+    {% if p.image %}<picture class="loy-hero__bg">
+      {% if p.image_m %}<source media="(max-width: 767px)" srcset="{{ p.image_m }}">{% endif %}
+      <img src="{{ p.image }}" alt="" width="1070" height="350" fetchpriority="high">
+    </picture>{% endif %}
+    <div class="loy-hero__content{% if content_class %} {{ content_class }}{% endif %}">
+      <h1 class="loy-hero__title">{{ p.title }}</h1>
+      {% if p.text %}<p class="loy-hero__text{% if text_class %} {{ text_class }}{% endif %}">{{ p.text }}</p>{% endif %}
+      {% if p.button %}<a class="btn {{ btn_class }}" href="{{ p.href }}">{{ p.button }}</a>{% endif %}
+    </div>
+  </section>
+  {% if p.perks %}<ul class="mp-perks">{% for perk in p.perks %}<li class="mp-perk">{% if perk.icon %}<svg class="icon icon--{{ perk.icon }}" aria-hidden="true"><use href="#i-{{ perk.icon }}"></use></svg>{% endif %}<h2 class="mp-perk__title">{{ perk.title }}</h2>{% if perk.text %}<p>{{ perk.text }}</p>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if p.steps %}<section class="loy-section mp-how">
+    {% if p.steps_title %}<h2 class="loy-title">{{ p.steps_title }}</h2>{% endif %}
+    <ol class="info-steps mp-steps{% if p.steps|length != 4 %} info-steps--auto{% endif %}">{% for step in p.steps %}{% if not loop.first %}<li class="info-steps__arrow" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></li>{% endif %}<li class="mp-step"><span class="info-step__num mp-step__num">{{ '%02d'|format(loop.index) }}</span><h3 class="mp-step__title">{{ step.title }}</h3>{% if step.text %}<p>{{ step.text }}</p>{% endif %}</li>{% endfor %}</ol>
+  </section>{% endif %}
+  {% if p.cta_title or p.cta_button %}<section class="mp-cta">
+    {% if p.cta_image %}<picture class="mp-cta__bg">
+      {% if p.cta_image_m %}<source media="(max-width: 767px)" srcset="{{ p.cta_image_m }}">{% endif %}
+      <img src="{{ p.cta_image }}" alt="" width="1070" height="245" loading="lazy">
+    </picture>{% endif %}
+    {% if p.cta_title %}<h2 class="mp-cta__title">{{ p.cta_title }}</h2>{% endif %}
+    {% if p.cta_text %}<p class="mp-cta__text">{{ p.cta_text }}</p>{% endif %}
+    {% if p.cta_button %}<a class="btn btn--dark loy-hero__btn mp-hero__btn" href="{{ p.cta_href }}">{{ p.cta_button }}</a>{% endif %}
+  </section>{% endif %}
+</div>

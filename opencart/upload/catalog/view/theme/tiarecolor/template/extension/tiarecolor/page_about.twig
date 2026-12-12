@@ -1,0 +1,32 @@
+<div class="about">
+  <header class="about-head">
+    {% if p.eyebrow %}<p class="about-head__eyebrow">{{ p.eyebrow }}</p>{% endif %}
+    <h1 class="about-head__title">{{ p.title }}</h1>
+  </header>
+  {% if p.hero %}<img class="about-hero" src="{{ p.hero }}" alt="{{ p.hero_alt }}" width="1070" height="350" fetchpriority="high">{% endif %}
+  {% if p.intro_title or p.intro_text %}<section class="about-intro">
+    {% if p.intro_title %}<h2 class="about-intro__title">{{ p.intro_title }}</h2>{% endif %}
+    {{ p.intro_text }}
+  </section>{% endif %}
+  {% if p.stats %}<section class="about-stats" aria-label="Tiarecolor у цифрах">
+    {% for stat in p.stats %}
+    <div class="about-stat{% if loop.last and p.stats|length > 2 %} about-stat--lg{% endif %}">
+      <div class="about-stat__value">{{ stat.value }}</div>
+      <div class="about-stat__label">{{ stat.label }}</div>
+    </div>
+    {% if stat.image %}<img class="about-stats__img" src="{{ stat.image }}" alt="" width="290" height="166" loading="lazy">{% endif %}
+    {% endfor %}
+  </section>{% endif %}
+  {% if p.story_image or p.story_text or p.story_image2 %}<section class="about-story">
+    {% if p.story_image %}<img class="about-story__img about-story__img--tall" src="{{ p.story_image }}" alt="" width="330" height="427" loading="lazy">{% endif %}
+    <div class="about-story__text">
+      {{ p.story_text }}
+      {% if p.story_button %}<a class="btn btn--soft about-story__btn" href="{{ p.story_href }}">{{ p.story_button }}</a>{% endif %}
+    </div>
+    {% if p.story_image2 %}<img class="about-story__img about-story__img--wide" src="{{ p.story_image2 }}" alt="" width="330" height="218" loading="lazy">{% endif %}
+  </section>{% endif %}
+  {% if p.mission %}<p class="about-mission">{{ p.mission }}</p>{% endif %}
+</div>
+{% if p.advantages %}<section class="advantages about-advantages" aria-label="Переваги">
+  <ul class="container advantages__list">{% for item in p.advantages %}<li class="advantages__item">{% if item.href %}<a class="advantages__link" href="{{ item.href }}">{% if item.icon %}<svg class="icon icon--{{ item.icon }}" aria-hidden="true"><use href="#i-{{ item.icon }}"></use></svg>{% endif %}<span>{{ item.text }}</span></a>{% else %}{% if item.icon %}<svg class="icon icon--{{ item.icon }}" aria-hidden="true"><use href="#i-{{ item.icon }}"></use></svg>{% endif %}<span>{{ item.text }}</span>{% endif %}</li>{% endfor %}</ul>
+</section>{% endif %}

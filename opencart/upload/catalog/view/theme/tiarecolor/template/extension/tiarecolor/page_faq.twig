@@ -1,0 +1,16 @@
+<div class="faq" data-faq>
+  <header class="info-head info-head--center">
+    <h1 class="info-head__title">{{ p.title }}</h1>
+    {% if p.subtitle %}<p class="info-head__sub">{{ p.subtitle }}</p>{% endif %}
+  </header>
+  {% if x.topics %}<div class="filter-pills faq__filters" role="group" aria-label="Тема питань"><button class="filter-pill is-active" type="button" data-filter="all" aria-pressed="true">Усі</button>{% for topic in x.topics %}<button class="filter-pill" type="button" data-filter="{{ topic.slug }}" aria-pressed="false">{{ topic.name }}</button>{% endfor %}</div>{% endif %}
+  <div class="faq-list">
+    {% for item in x.items %}
+    <details class="faq-item" name="faq" data-cat="{{ item.cats }}"{% if loop.first %} open{% endif %}>
+      <summary class="faq-item__q"><span>{{ item.question }}</span><span class="faq-item__btn" aria-hidden="true"><svg class="icon icon--plus" aria-hidden="true"><use href="#i-plus"></use></svg><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></span></summary>
+      <div class="faq-item__a">{{ item.answer }}</div>
+    </details>
+    {% endfor %}
+  </div>
+  <p class="faq__empty" hidden data-faq-empty>Питань на цю тему поки немає.</p>
+</div>

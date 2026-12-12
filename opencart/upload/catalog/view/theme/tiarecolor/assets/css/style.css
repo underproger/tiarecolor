@@ -3271,8 +3271,6 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .not-found__cats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .not-found__cats .filter-pill { text-decoration: none; }
 /* кошик / оформлення */
-.cart__warning { margin: 0 0 16px; }
-.cart-item__stock { color: #a8323a; font-weight: 500; }
 .cart.is-loading, .catalog__grid.is-loading, [data-reviews-list].is-loading { opacity: .55; pointer-events: none; transition: opacity .2s; }
 .field.is-invalid input, .field.is-invalid textarea, .field.is-invalid select { border-color: #d9534f; }
 .field__error { margin: 6px 0 0; color: #a8323a; font-size: 12px; line-height: 15px; }
@@ -3382,7 +3380,7 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 /* обрані значення й кнопки модуля */
 .catalog__sidebar .ocf-container .ocf-btn { font-family: var(--font); border-radius: 21px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
 .catalog__sidebar .ocf-container .ocf-btn-link { padding: 0; color: var(--c-gray-dark); text-transform: none; font-weight: 400; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
-.catalog__sidebar .ocf-container .ocf-selected-card { margin: 12px 0 4px; padding: 0; border: 0; background: none; }
+.catalog__sidebar .ocf-container .ocf-selected-card { display: none !important; }  /* обрані фільтри — «чіпси» над товарами (шаблон категорії) */
 .catalog__sidebar .ocf-container .ocf-selected-header { display: none; }
 .catalog__sidebar .ocf-container .ocf-selected-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .catalog__sidebar .ocf-container .ocf-selected-filter .ocf-btn { padding: 6px 12px; border: 0; border-radius: 16px; background: var(--c-pink-50); color: var(--c-text); font-size: 12px; font-weight: 400; text-transform: none; }
@@ -3402,3 +3400,47 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .ocf-pages .filter-pill { text-decoration: none; }
 .ocf-pages .filter-pill.is-active { background: var(--c-pink-50); box-shadow: inset 0 0 0 1px var(--c-pink-300); }
 .ocf-description { margin: 0 0 24px; font-size: 15px; line-height: 22px; color: var(--c-gray-dark); }
+
+/* кошик: попередження про залишки */
+.cart__warning {
+  position: relative; margin: 0 0 24px; padding: 14px 18px 14px 48px; border-radius: 14px;
+  background: #fdeeee; color: #8a2d2d; font-size: 14px; line-height: 19px; text-align: left;
+}
+.cart__warning::before {
+  content: "!"; position: absolute; left: 16px; top: 13px; display: grid; place-items: center; width: 20px; height: 20px;
+  border-radius: 50%; background: #d64545; color: #fff; font-size: 13px; line-height: 1; font-weight: 700;
+}
+.cart__warning--info { background: var(--c-beige, #f7f2ee); color: var(--c-text); }
+.cart__warning--info::before { content: "i"; background: var(--c-text); }
+.cart-item__stock {
+  display: inline-flex; align-self: flex-start; width: fit-content; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 10px; border-radius: 10px;
+  background: #fdeeee; color: #a8323a; font-size: 12px; line-height: 16px; font-weight: 500;
+}
+
+/* кнопки всередині текстових сторінок не перефарбовуються правилом «.info__body a:hover» */
+.info__body a.btn { text-decoration: none; }
+.info__body a.btn--dark:hover, .info__body a.btn--dark:focus-visible { color: var(--c-text); }
+.info__body a.btn--outline:hover, .info__body a.btn--outline:focus-visible { color: #fff; }
+.info__body a.btn--white:hover, .info__body a.btn--pink:hover, .info__body a.btn--soft:hover { color: var(--c-text); }
+
+/* сторінка «Замовлення прийнято» */
+.info-head--center .success__icon { margin: 0 auto 18px; }
+.success { max-width: 620px; margin: 0 auto; }
+.success__text { text-align: center; font-size: 16px; line-height: 24px; }
+.success__text p { margin: 0; }
+.success__text p + p { margin-top: 10px; }
+.success__order { font-size: 18px; font-weight: 700; }
+.success .not-found__actions { justify-content: center; margin-top: 32px; }
+.info__body.success { margin-top: 20px; }
+@media (max-width: 767px) { .info__body.success { margin-top: 16px; } .success__text { font-size: 15px; line-height: 22px; } }
+
+/* інформаційні сторінки з полів: інша кількість кроків / рівнів, ніж у макеті */
+.info-section__text > * + * { margin-top: 12px; }
+.info-section__text > * + .info-subtitle { margin-top: 30px; }
+.info-section__text img { max-width: 100%; height: auto; border-radius: var(--radius); }
+.about-intro img, .about-story__text img, .faq-item__a img, .legal-page__body img { max-width: 100%; height: auto; }
+@media (min-width: 1024px) {
+  .info-steps--auto { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) 85px; }
+  .mp-steps.info-steps--auto { grid-auto-columns: minmax(0, 1fr) 62px; }
+  .loy-levels { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); }
+}

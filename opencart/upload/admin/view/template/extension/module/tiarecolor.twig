@@ -39,7 +39,7 @@
             <li><a href="#tab-home" data-toggle="tab">Головна сторінка</a></li>
             <li><a href="#tab-catalog" data-toggle="tab">Каталог і меню</a></li>
             <li><a href="#tab-pages" data-toggle="tab">Сторінки</a></li>
-            <li><a href="#tab-masters" data-toggle="tab">Майстри{% if requests_wait %} <span class="badge" style="background:#d9534f">{{ requests_wait }}</span>{% endif %}</a></li>
+            <li><a href="#tab-masters" data-toggle="tab">Бонуси й майстри{% if requests_wait %} <span class="badge" style="background:#d9534f">{{ requests_wait }}</span>{% endif %}</a></li>
           </ul>
           <div class="tab-content">
 
@@ -102,7 +102,7 @@
             <div class="tab-pane" id="tab-home">
               <fieldset>
                 <legend>Слайдер</legend>
-                <p class="tc-hint">Фото — 1440×560 (WebP або JPG). «Рукописне слово» — картинка-напис поверх заголовка (необов’язково, PNG/WebP з прозорістю). Посилання порожнє — кнопка веде на «Акції».</p>
+                <p class="tc-hint">Фото — 1440×491 (WebP або JPG), текст ліворуч — лишайте там світле тло. «Рукописне слово» — рожевий рукописний напис під заголовком (необов’язково). Посилання порожнє — кнопка веде на «Акції».</p>
                 {% if errors.hero %}<div class="alert alert-danger">{{ errors.hero }}</div>{% endif %}
                 <div id="hero-rows">
                   {% for slide in hero %}{% set i = loop.index0 %}
@@ -113,16 +113,13 @@
                         <div class="tc-pick"><label class="control-label">Фото</label><br>
                         <a href="" id="thumb-hero-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ slide.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a>
                         <input type="hidden" name="tc[hero][{{ i }}][image]" value="{{ slide.image }}" id="input-hero-{{ i }}" /></div>
-                        <div class="tc-pick tc-mt"><label class="control-label">Рукописне слово</label><br>
-                        <a href="" id="thumb-hero-script-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ slide.script_thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a>
-                        <input type="hidden" name="tc[hero][{{ i }}][script]" value="{{ slide.script }}" id="input-hero-script-{{ i }}" /></div>
                       </div>
                       <div class="col-sm-9">
                         <div class="row">
                           <div class="col-sm-6 tc-mb"><label class="control-label">Заголовок</label><input type="text" name="tc[hero][{{ i }}][title]" value="{{ slide.title }}" class="form-control" /></div>
-                          <div class="col-sm-6 tc-mb"><label class="control-label">Текст рукописного слова (для пошуковиків)</label><input type="text" name="tc[hero][{{ i }}][script_alt]" value="{{ slide.script_alt }}" class="form-control" /></div>
+                          <div class="col-sm-6 tc-mb"><label class="control-label">Рукописне слово (шрифт Atziluth)</label><input type="text" name="tc[hero][{{ i }}][script]" value="{{ slide.script }}" placeholder="догляду" class="form-control" /></div>
                         </div>
-                        <div class="tc-mb"><label class="control-label">Текст</label><textarea name="tc[hero][{{ i }}][text]" rows="2" class="form-control">{{ slide.text }}</textarea><span class="help-block">Новий рядок — тег &lt;br&gt;.</span></div>
+                        <div class="tc-mb"><label class="control-label">Текст</label><textarea name="tc[hero][{{ i }}][text]" rows="3" class="form-control">{{ slide.text }}</textarea><span class="help-block">Enter — новий рядок.</span></div>
                         <div class="row">
                           <div class="col-sm-6"><label class="control-label">Текст кнопки</label><input type="text" name="tc[hero][{{ i }}][button]" value="{{ slide.button }}" class="form-control" /></div>
                           <div class="col-sm-6"><label class="control-label">Посилання кнопки</label><input type="text" name="tc[hero][{{ i }}][href]" value="{{ slide.href }}" placeholder="порожньо — сторінка «Акції»" class="form-control" /></div>
@@ -166,23 +163,46 @@
               </fieldset>
 
               <fieldset>
-                <legend>Банери</legend>
+                <legend>Банер акцій</legend>
                 <div class="form-group">
                   <label class="col-sm-2 control-label">Банер акцій</label>
                   <div class="col-sm-10">
                     <div class="row">
                       <div class="col-sm-2"><a href="" id="thumb-promo" data-toggle="image" class="img-thumbnail"><img src="{{ promo.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[promo][image]" value="{{ promo.image }}" id="input-promo" /></div>
-                      <div class="col-sm-5"><label class="control-label">Посилання</label><input type="text" name="tc[promo][href]" value="{{ promo.href }}" placeholder="порожньо — сторінка «Акції»" class="form-control" /></div>
-                      <div class="col-sm-5"><label class="control-label">Опис зображення (alt)</label><input type="text" name="tc[promo][alt]" value="{{ promo.alt }}" class="form-control" /></div>
+                      <div class="col-sm-10">
+                        <div class="tc-mb"><label class="control-label">Напис по колу («печатка» на фото)</label><input type="text" name="tc[promo][badge]" value="{{ promo.badge }}" maxlength="60" class="form-control" /><span class="help-block">До ~45 символів. Порожньо — печатки немає.</span></div>
+                        <div class="row">
+                          <div class="col-sm-6"><label class="control-label">Посилання</label><input type="text" name="tc[promo][href]" value="{{ promo.href }}" placeholder="порожньо — сторінка «Акції»" class="form-control" /></div>
+                          <div class="col-sm-6"><label class="control-label">Опис зображення (alt)</label><input type="text" name="tc[promo][alt]" value="{{ promo.alt }}" placeholder="порожньо — напис з печатки" class="form-control" /></div>
+                        </div>
+                      </div>
                     </div>
-                    <p class="help-block">Широкий банер між блоками товарів, 1360×300.</p>
+                    <p class="help-block">Банер ліворуч від слайдера «Акції», фото 920×940. Печатка стоїть праворуч на фото — тримайте там спокійне тло.</p>
                   </div>
                 </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Блок «Верифікація майстра»</legend>
                 <div class="form-group">
-                  <label class="col-sm-2 control-label">Банер «Верифікація майстра»</label>
+                  <label class="col-sm-2 control-label">Фото</label>
+                  <div class="col-sm-10"><a href="" id="thumb-verify" data-toggle="image" class="img-thumbnail"><img src="{{ verify.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[verify][image]" value="{{ verify.image }}" id="input-verify" /><p class="help-block">Фото праворуч, 970×600.</p></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-verify-title">Заголовок</label>
+                  <div class="col-sm-10"><textarea name="tc[verify][title]" rows="2" id="input-verify-title" class="form-control">{{ verify.title }}</textarea></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-verify-text">Текст</label>
+                  <div class="col-sm-10"><textarea name="tc[verify][text]" rows="3" id="input-verify-text" class="form-control">{{ verify.text }}</textarea><p class="help-block">Enter — новий рядок.</p></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label">Кнопка</label>
                   <div class="col-sm-10">
-                    <a href="" id="thumb-verify" data-toggle="image" class="img-thumbnail"><img src="{{ verify_thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[verify_image]" value="{{ verify_image }}" id="input-verify" />
-                    <p class="help-block">Фото в блоці для майстрів на головній; веде на сторінку «Для майстрів».</p>
+                    <div class="row">
+                      <div class="col-sm-6"><input type="text" name="tc[verify][button]" value="{{ verify.button }}" placeholder="Текст кнопки (порожньо — без кнопки)" class="form-control" /></div>
+                      <div class="col-sm-6"><input type="text" name="tc[verify][href]" value="{{ verify.href }}" placeholder="Посилання (порожньо — сторінка «Для майстрів»)" class="form-control" /></div>
+                    </div>
                   </div>
                 </div>
               </fieldset>
@@ -282,15 +302,21 @@
 
               <fieldset>
                 <legend>Банери в меню «Каталог товарів»</legend>
-                <p class="tc-hint">Дві картинки праворуч у великому меню каталогу, 300×400. Посилання порожнє — перший банер веде на перше «Готове рішення», другий — на «Акції».</p>
+                <p class="tc-hint">Дві картки праворуч у великому меню каталогу: фон 332×168 (текст ліворуч — лишайте там світле тло) і текст поверх. Будь-яке поле можна лишити порожнім. Посилання порожнє — перша картка веде на перше «Готове рішення», друга — на «Акції».</p>
                 {% for item in menu_promos %}{% set i = loop.index0 %}
-                <div class="form-group">
-                  <label class="col-sm-2 control-label">Банер {{ i + 1 }}</label>
-                  <div class="col-sm-10">
-                    <div class="row">
-                      <div class="col-sm-2"><a href="" id="thumb-menu-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[menu_promos][{{ i }}][image]" value="{{ item.image }}" id="input-menu-{{ i }}" /></div>
-                      <div class="col-sm-5"><label class="control-label">Посилання</label><input type="text" name="tc[menu_promos][{{ i }}][href]" value="{{ item.href }}" class="form-control" /></div>
-                      <div class="col-sm-5"><label class="control-label">Опис зображення (alt)</label><input type="text" name="tc[menu_promos][{{ i }}][alt]" value="{{ item.alt }}" class="form-control" /></div>
+                <div class="tc-card">
+                  <div class="row">
+                    <div class="col-sm-2"><label class="control-label">Фон {{ i + 1 }}</label><br><a href="" id="thumb-menu-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[menu_promos][{{ i }}][image]" value="{{ item.image }}" id="input-menu-{{ i }}" /></div>
+                    <div class="col-sm-10">
+                      <div class="row">
+                        <div class="col-sm-4 tc-mb"><label class="control-label">Надзаголовок</label><input type="text" name="tc[menu_promos][{{ i }}][label]" value="{{ item.label }}" placeholder="Готові рішення" class="form-control" /></div>
+                        <div class="col-sm-5 tc-mb"><label class="control-label">Заголовок</label><input type="text" name="tc[menu_promos][{{ i }}][title]" value="{{ item.title }}" placeholder="Підбір за типом волосся" class="form-control" /></div>
+                        <div class="col-sm-3 tc-mb"><label class="control-label">Велике число</label><input type="text" name="tc[menu_promos][{{ i }}][accent]" value="{{ item.accent }}" placeholder="40%" class="form-control" /></div>
+                      </div>
+                      <div class="row">
+                        <div class="col-sm-4"><label class="control-label">Текст кнопки</label><input type="text" name="tc[menu_promos][{{ i }}][button]" value="{{ item.button }}" placeholder="Обрати" class="form-control" /></div>
+                        <div class="col-sm-8"><label class="control-label">Посилання</label><input type="text" name="tc[menu_promos][{{ i }}][href]" value="{{ item.href }}" class="form-control" /></div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -320,11 +346,11 @@
 
             {# ============================================================ СТОРІНКИ #}
             <div class="tab-pane" id="tab-pages">
-              <p class="tc-hint">Які статті (Каталог → Статті) показувати в меню «Покупцям», «Про нас», у підвалі, на картці товару й у кошику. «Не показувати» — пункт зникне з усіх меню.</p>
+              <p class="tc-hint">Які статті (Каталог → Статті) показувати в меню «Покупцям», «Про нас», у підвалі, на картці товару й у кошику. «Не показувати» — пункт зникне з усіх меню.<br>Текст, фото й блоки цих сторінок змінюються кнопкою <b>«Редагувати вміст»</b> — полями, без HTML. У самій статті лишаються назва, SEO URL і мета-теги.</p>
               {% for item in info %}
               <div class="form-group">
                 <label class="col-sm-2 control-label" for="input-info-{{ item.key }}">{{ item.label }}</label>
-                <div class="col-sm-10">
+                <div class="col-sm-7">
                   <select name="tc[info][{{ item.key }}]" id="input-info-{{ item.key }}" class="form-control">
                     <option value="0">— не показувати —</option>
                     {% for information in informations %}
@@ -332,12 +358,39 @@
                     {% endfor %}
                   </select>
                 </div>
+                <div class="col-sm-3"><a href="{{ item.edit }}" class="btn btn-primary btn-block"><i class="fa fa-pencil"></i> Редагувати вміст</a></div>
               </div>
               {% endfor %}
             </div>
 
             {# ============================================================ МАЙСТРИ #}
             <div class="tab-pane" id="tab-masters">
+              <fieldset>
+                <legend>Beauty coins (клієнти)</legend>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-coins-status">Нараховувати</label>
+                  <div class="col-sm-10">
+                    <div class="checkbox"><label><input type="checkbox" name="tc[coins_status]" value="1" id="input-coins-status"{% if coins_status %} checked{% endif %}> так, автоматично</label></div>
+                    <p class="help-block">Нараховуються покупцю (не майстру), коли замовлення отримує статус «виконано» (Система → Налаштування → «Опції» → «Статус завершеного замовлення»). На товари з акційною ціною не нараховуються. Скасування замовлення знімає нараховані бали. 1 coin = 1 грн. Історія — Покупці → редагувати покупця → «Бонусні бали».</p>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label">Рівні</label>
+                  <div class="col-sm-10">
+                    <table class="table table-bordered" style="max-width:520px">
+                      <thead><tr><td>Сума всіх виконаних замовлень від, грн</td><td style="width:160px">Нараховується, %</td></tr></thead>
+                      <tbody>
+                        {% for level in coins_levels %}{% set i = loop.index0 %}
+                        <tr><td><input type="text" name="tc[coins_levels][{{ i }}][from]" value="{{ level.from }}" class="form-control" /></td><td><input type="text" name="tc[coins_levels][{{ i }}][percent]" value="{{ level.percent }}" class="form-control" /></td></tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                    <p class="help-block">Як на сторінці «Програма лояльності»: до першого рівня бали не нараховуються. Щоб нараховувати з першої покупки — додайте рівень «від 0». Порожній рядок не враховується.</p>
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Майстри</legend>
               <div class="alert alert-info"><i class="fa fa-info-circle"></i> Заявки на статус майстра з документами — на сторінці <a href="{{ masters }}"><b>Заявки майстрів</b></a>{% if requests_wait %} (на перевірці: {{ requests_wait }}){% endif %}. Вона ж є в меню «Покупці».</div>
               <div class="form-group">
                 <label class="col-sm-2 control-label" for="input-master-group">Група майстрів</label>
@@ -358,6 +411,7 @@
                   <p class="help-block">Відсоток від покупок рефералів, який нараховується майстру на баланс. Зміна застосовується до всіх майстрів.</p>
                 </div>
               </div>
+              </fieldset>
             </div>
           </div>
         </form>
@@ -374,16 +428,13 @@
           <div class="tc-pick"><label class="control-label">Фото</label><br>
           <a href="" id="thumb-hero-__i__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a>
           <input type="hidden" name="tc[hero][__i__][image]" value="" id="input-hero-__i__" /></div>
-          <div class="tc-pick tc-mt"><label class="control-label">Рукописне слово</label><br>
-          <a href="" id="thumb-hero-script-__i__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a>
-          <input type="hidden" name="tc[hero][__i__][script]" value="" id="input-hero-script-__i__" /></div>
         </div>
         <div class="col-sm-9">
           <div class="row">
             <div class="col-sm-6 tc-mb"><label class="control-label">Заголовок</label><input type="text" name="tc[hero][__i__][title]" value="" class="form-control" /></div>
-            <div class="col-sm-6 tc-mb"><label class="control-label">Текст рукописного слова (для пошуковиків)</label><input type="text" name="tc[hero][__i__][script_alt]" value="" class="form-control" /></div>
+            <div class="col-sm-6 tc-mb"><label class="control-label">Рукописне слово (шрифт Atziluth)</label><input type="text" name="tc[hero][__i__][script]" value="" placeholder="догляду" class="form-control" /></div>
           </div>
-          <div class="tc-mb"><label class="control-label">Текст</label><textarea name="tc[hero][__i__][text]" rows="2" class="form-control"></textarea><span class="help-block">Новий рядок — тег &lt;br&gt;.</span></div>
+          <div class="tc-mb"><label class="control-label">Текст</label><textarea name="tc[hero][__i__][text]" rows="3" class="form-control"></textarea><span class="help-block">Enter — новий рядок.</span></div>
           <div class="row">
             <div class="col-sm-6"><label class="control-label">Текст кнопки</label><input type="text" name="tc[hero][__i__][button]" value="" class="form-control" /></div>
             <div class="col-sm-6"><label class="control-label">Посилання кнопки</label><input type="text" name="tc[hero][__i__][href]" value="" placeholder="порожньо — сторінка «Акції»" class="form-control" /></div>

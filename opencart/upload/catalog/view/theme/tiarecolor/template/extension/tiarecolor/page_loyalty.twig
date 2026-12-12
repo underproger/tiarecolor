@@ -1,0 +1,35 @@
+<div class="loyalty">
+  {% set hero_class = '' %}{% set content_class = '' %}{% set text_class = '' %}{% set btn_class = 'btn--white loy-hero__btn' %}
+  <section class="loy-hero{% if hero_class %} {{ hero_class }}{% endif %}">
+    {% if p.image %}<picture class="loy-hero__bg">
+      {% if p.image_m %}<source media="(max-width: 767px)" srcset="{{ p.image_m }}">{% endif %}
+      <img src="{{ p.image }}" alt="" width="1070" height="350" fetchpriority="high">
+    </picture>{% endif %}
+    <div class="loy-hero__content{% if content_class %} {{ content_class }}{% endif %}">
+      <h1 class="loy-hero__title">{{ p.title }}</h1>
+      {% if p.text %}<p class="loy-hero__text{% if text_class %} {{ text_class }}{% endif %}">{{ p.text }}</p>{% endif %}
+      {% if p.button %}<a class="btn {{ btn_class }}" href="{{ p.href }}">{{ p.button }}</a>{% endif %}
+    </div>
+  </section>
+  {% if p.steps %}<section class="loy-section">
+    {% if p.steps_title %}<h2 class="loy-title">{{ p.steps_title }}</h2>{% endif %}
+    <ol class="info-steps loy-steps{% if p.steps|length != 3 %} info-steps--auto{% endif %}">{% for step in p.steps %}{% if not loop.first %}<li class="info-steps__arrow" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></li>{% endif %}<li class="loy-step"><span class="info-step__num loy-step__num">{{ '%02d'|format(loop.index) }}</span>{% if step.icon %}<svg class="icon icon--{{ step.icon }}" aria-hidden="true"><use href="#i-{{ step.icon }}"></use></svg>{% endif %}<h3 class="loy-step__title">{{ step.title }}</h3>{% if step.text %}<p>{{ step.text }}</p>{% endif %}</li>{% endfor %}</ol>
+  </section>{% endif %}
+  {% if x.levels %}<section class="loy-section">
+    {% if p.levels_title %}<h2 class="loy-title">{{ p.levels_title }}</h2>{% endif %}
+    <ol class="loy-levels" style="--n: {{ x.levels|length }}">
+      {% for level in x.levels %}
+      <li class="loy-level loy-level--{{ loop.index > 5 ? 5 : loop.index }}">
+        <h3 class="loy-level__name">Рівень {{ loop.index }}</h3>
+        <p class="loy-level__range">{{ level.range }}</p>
+        <p class="loy-level__pct">{{ level.percent }}&nbsp;%{% if p.levels_word %}<span>{{ p.levels_word }}</span>{% endif %}</p>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>{% endif %}
+  {% if p.terms or p.terms_title %}<section class="loy-section">
+    {% if p.terms_title %}<h2 class="loy-title">{{ p.terms_title }}</h2>{% endif %}
+    {% if p.terms_lead %}<p class="loy-lead">{{ p.terms_lead }}</p>{% endif %}
+    {% if p.terms %}<ul class="loy-terms">{% for term in p.terms %}<li class="loy-term">{% if term.icon %}<svg class="icon icon--{{ term.icon }}" aria-hidden="true"><use href="#i-{{ term.icon }}"></use></svg>{% endif %}<h3 class="loy-term__title">{{ term.title }}</h3>{% if term.text %}<p>{{ term.text }}</p>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  </section>{% endif %}
+</div>

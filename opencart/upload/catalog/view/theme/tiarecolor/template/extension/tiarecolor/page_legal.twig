@@ -1,0 +1,22 @@
+<div class="container">
+  <header class="info-head info-head--center">
+    <h1 class="info-head__title">{{ p.title }}</h1>
+    {% if p.subtitle %}<p class="info-head__sub">{{ p.subtitle }}</p>{% endif %}
+    {% if p.date %}<p class="legal-page__meta">Редакція від {{ p.date }}</p>{% endif %}
+  </header>
+  {% if p.notice %}<p class="legal-page__draft"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span>{{ p.notice }}</span></p>{% endif %}
+</div>
+<div class="post__layout legal-page__layout">
+  {% if p.sections|length > 1 %}<nav class="post__toc" aria-labelledby="toc-title" data-toc>
+    <details class="post__toc-box" open data-toc-box>
+      <summary class="post__toc-title" id="toc-title">Зміст</summary>
+      <ol>{% for sec in p.sections %}{% if sec.title %}<li><a href="#s{{ loop.index }}">{{ sec.title }}</a></li>{% endif %}{% endfor %}</ol>
+    </details>
+  </nav>{% endif %}
+  <div class="post__body prose legal-page__body">
+    {% for sec in p.sections %}
+    {% if sec.title %}<h2 id="s{{ loop.index }}">{{ sec.title }}</h2>{% endif %}
+    {{ sec.text }}
+    {% endfor %}
+  </div>
+</div>

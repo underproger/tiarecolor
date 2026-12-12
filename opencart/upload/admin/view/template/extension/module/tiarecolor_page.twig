@@ -1,0 +1,251 @@
+{{ header }}{{ column_left }}
+<div id="content" class="tc-page-editor">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="pull-right">
+        {% if view %}<a href="{{ view }}" target="_blank" rel="noopener" class="btn btn-default"><i class="fa fa-eye"></i> На сайті</a>{% endif %}
+        <button type="submit" form="form-tc-page" data-toggle="tooltip" title="Зберегти" class="btn btn-primary"><i class="fa fa-save"></i></button>
+        <a href="{{ back }}" data-toggle="tooltip" title="Назад до налаштувань теми" class="btn btn-default"><i class="fa fa-reply"></i></a>
+      </div>
+      <h1>{{ heading_title }}</h1>
+      <ul class="breadcrumb">
+        {% for breadcrumb in breadcrumbs %}
+        <li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    {% if error_warning %}
+    <div class="alert alert-danger alert-dismissible"><i class="fa fa-exclamation-circle"></i> {{ error_warning }}
+      <button type="button" class="close" data-dismiss="alert">&times;</button>
+    </div>
+    {% endif %}
+    {% if success %}
+    <div class="alert alert-success alert-dismissible"><i class="fa fa-check-circle"></i> {{ success }}
+      <button type="button" class="close" data-dismiss="alert">&times;</button>
+    </div>
+    {% endif %}
+
+    <ul class="nav nav-pills tc-page-nav">
+      {% for page in pages %}
+      <li{% if page.active %} class="active"{% endif %}><a href="{{ page.href }}">{{ page.label }}</a></li>
+      {% endfor %}
+    </ul>
+
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <h3 class="panel-title"><i class="fa fa-pencil"></i> Вміст сторінки</h3>
+      </div>
+      <div class="panel-body">
+        <p class="tc-hint">
+          {% if information %}Стаття «<a href="{{ information_edit }}">{{ information }}</a>»: там — назва, SEO URL, мета-теги й статус; тут — усе, що видно на сторінці.{% else %}<b>Сторінку не прив’язано до статті</b> — оберіть її в налаштуваннях теми → «Сторінки», інакше вміст ніде не показується.{% endif %}
+          {% if saved %}Збережено {{ saved }}.{% else %}Зараз показується текст із макета — після збереження сторінка братиме вміст звідси.{% endif %}
+          {% if coins %}Рівні й відсотки beauty coins — у <a href="{{ coins }}">налаштуваннях теми → «Бонуси й майстри»</a>.{% endif %}
+        </p>
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-tc-page" class="form-horizontal">
+          {{ form }}
+        </form>
+        <hr>
+        <form action="{{ action }}" method="post" id="form-tc-reset" class="text-right">
+          <input type="hidden" name="reset" value="1">
+          <button type="submit" class="btn btn-link text-danger" {% if not saved %}disabled{% endif %}><i class="fa fa-undo"></i> Повернути текст із макета</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {{ sprite }}
+  <style>
+    .tc-page-editor .tc-hint { margin-bottom: 20px; color: #666; }
+    .tc-page-editor .tc-page-nav { margin-bottom: 15px; }
+    .tc-page-editor .tc-page-nav > li > a { padding: 6px 12px; }
+    .tc-page-editor .tcp-list { margin: 10px 0 25px; padding: 0 0 0 15px; border-left: 3px solid #e8e8e8; }
+    .tc-page-editor .tcp-list legend { padding-top: 0; font-size: 16px; }
+    .tc-page-editor .tcp-list--2 { margin-left: 0; }
+    .tc-page-editor .tcp-list--2 legend { font-size: 14px; }
+    .tc-page-editor .tcp-item > .panel-heading { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; }
+    .tc-page-editor .tcp-item:first-child > .panel-heading [data-up], .tc-page-editor .tcp-item:last-child > .panel-heading [data-down] { visibility: hidden; }
+    .tc-page-editor .tcp-icon { display: flex; gap: 10px; align-items: center; max-width: 420px; }
+    .tc-page-editor .tcp-icon__preview { display: grid; place-items: center; flex: 0 0 38px; height: 34px; border: 1px solid #ddd; border-radius: 3px; color: #e88c95; }
+    .tc-page-editor .tcp-icon__preview svg { width: 26px; height: 26px; }
+    .tc-page-editor .note-editor { margin-bottom: 0; }
+  </style>
+  <link href="view/javascript/summernote/summernote.min.css" rel="stylesheet" />
+  <script type="text/javascript" src="view/javascript/summernote/summernote.min.js"></script>
+  <script type="text/javascript" src="view/javascript/summernote/summernote-image-attributes.js"></script>
+  {% if summernote and summernote != 'en-gb' %}<script type="text/javascript" src="view/javascript/summernote/lang/summernote-{{ summernote }}.min.js"></script>{% endif %}
+  <script type="text/javascript"><!--
+  (function ($) {
+    var form = $('#form-tc-page');
+    var counter = 0;
+    var lang = '{{ summernote }}';
+
+    // візуальний редактор (як в описі статті OpenCart, з менеджером зображень)
+    function rich(el) {
+      var element = el;
+
+      $(element).summernote({
+        lang: lang && lang != 'en-gb' ? lang : 'en-US',
+        disableDragAndDrop: true,
+        height: 180,
+        emptyPara: '',
+        toolbar: [
+          ['style', ['style']],
+          ['font', ['bold', 'italic', 'underline', 'clear']],
+          ['para', ['ul', 'ol']],
+          ['insert', ['link', 'image', 'table']],
+          ['view', ['codeview']]
+        ],
+        styleTags: ['p', 'h3'],
+        popover: {
+          image: [['custom', ['imageAttributes']], ['resize', ['resizeFull', 'resizeHalf', 'resizeNone']], ['remove', ['removeMedia']]],
+          link: [['link', ['linkDialogShow', 'unlink']]],
+          table: [['add', ['addRowDown', 'addColRight']], ['delete', ['deleteRow', 'deleteCol', 'deleteTable']]]
+        },
+        buttons: {
+          image: function () {
+            var ui = $.summernote.ui;
+
+            return ui.button({
+              contents: '<i class="note-icon-picture" />',
+              tooltip: 'Зображення',
+              click: function () {
+                $('#modal-image').remove();
+
+                $.ajax({
+                  url: 'index.php?route=common/filemanager&user_token={{ user_token }}',
+                  dataType: 'html',
+                  success: function (html) {
+                    $('body').append('<div id="modal-image" class="modal">' + html + '</div>');
+                    $('#modal-image').modal('show');
+                    $('#modal-image').delegate('a.thumbnail', 'click', function (e) {
+                      e.preventDefault();
+                      $(element).summernote('insertImage', $(this).attr('href'));
+                      $('#modal-image').modal('hide');
+                    });
+                  }
+                });
+              }
+            }).render();
+          }
+        }
+      });
+    }
+
+    function init(scope) {
+      $(scope).find('textarea[data-rich]').each(function () {
+        if (!$(this).next('.note-editor').length) {
+          rich(this);
+        }
+      });
+    }
+
+    function renumber(items) {
+      items.children('[data-item]').each(function (i) {
+        $(this).find('> .panel-heading [data-num]').text(i + 1);
+      });
+    }
+
+    // теми FAQ: список у питаннях оновлюється, щойно змінили назви тем
+    function topics() {
+      var names = [];
+
+      form.find('[data-topic-name]').each(function () {
+        var v = $.trim($(this).val());
+
+        if (v && names.indexOf(v) < 0) {
+          names.push(v);
+        }
+      });
+
+      form.find('select[data-topic]').each(function () {
+        var select = $(this);
+        var current = select.val() || select.attr('data-value') || '';
+
+        select.empty().append($('<option value="">—</option>'));
+
+        $.each(names, function (i, name) {
+          select.append($('<option>').val(name).text(name));
+        });
+
+        if (current && names.indexOf(current) < 0) {
+          select.append($('<option>').val(current).text(current + ' (тему видалено)'));
+        }
+
+        select.val(current);
+      });
+    }
+
+    init(form);
+    topics();
+
+    form.on('input change', '[data-topic-name]', topics);
+
+    form.on('change', 'select[data-icon]', function () {
+      $(this).prev('.tcp-icon__preview').find('use').attr('href', '#i-' + $(this).val());
+    });
+
+    form.on('click', '[data-add]', function () {
+      var list = $(this).closest('[data-list]');
+      var level = list.data('list');
+      var tpl = list.children('template[data-tpl]')[0];
+      var html = tpl.innerHTML.split('__I' + level + '__').join('n' + (Date.now() % 100000) + (counter++));
+      var item = $(html);
+      var items = list.children('[data-items]');
+
+      items.append(item);
+      renumber(items);
+      init(item);
+      topics();
+      item.find('input[type="text"], textarea').first().focus();
+    });
+
+    form.on('click', '[data-remove]', function () {
+      var item = $(this).closest('[data-item]');
+      var items = item.parent();
+
+      if (confirm('Видалити цей блок?')) {
+        item.remove();
+        renumber(items);
+        topics();
+      }
+    });
+
+    form.on('click', '[data-up], [data-down]', function () {
+      var item = $(this).closest('[data-item]');
+
+      // редактор тексту при переміщенні зберігає вміст
+      item.find('textarea[data-rich]').each(function () {
+        if ($(this).next('.note-editor').length) {
+          $(this).val($(this).summernote('code'));
+        }
+      });
+
+      if ($(this).is('[data-up]')) {
+        item.prev('[data-item]').before(item);
+      } else {
+        item.next('[data-item]').after(item);
+      }
+
+      renumber(item.parent());
+    });
+
+    form.on('submit', function () {
+      $(this).find('textarea[data-rich]').each(function () {
+        if ($(this).next('.note-editor').length) {
+          if ($(this).summernote('codeview.isActivated')) {
+            $(this).summernote('codeview.deactivate');
+          }
+
+          $(this).val($(this).summernote('code'));
+        }
+      });
+    });
+
+    $('#form-tc-reset').on('submit', function () {
+      return confirm('Повернути текст і фото сторінки з макета? Ваші зміни на цій сторінці буде втрачено.');
+    });
+  })(jQuery);
+  //--></script>
+</div>
+{{ footer }}

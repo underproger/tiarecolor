@@ -4,6 +4,7 @@
 
   var $ = function (sel, ctx) { return (ctx || document).querySelector(sel); };
   var $$ = function (sel, ctx) { return Array.prototype.slice.call((ctx || document).querySelectorAll(sel)); };
+  var escHtml = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- OpenCart: запити ---------- */
@@ -2228,12 +2229,38 @@
       var r = reviewDlg.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) reviewDlg.close();
     });
+    function reviewErrors() {
+      $$('.field__error', rForm).forEach(function (n) { n.remove(); });
+      var n = 0;
+      $$('input[name="name"], textarea[name="text"]', rForm).forEach(function (f) {
+        if (f.validity.valid) return;
+        var len = f.value.trim().length, min = f.minLength, msg;
+        if (f.name === 'name') msg = !len ? 'Вкажіть ім’я' : 'Ім’я — від ' + min + ' символів';
+        else msg = !len ? 'Напишіть текст відгуку' : 'Відгук — від ' + min + ' символів, зараз ' + len;
+        var s = document.createElement('span');
+        s.className = 'field__error'; s.textContent = msg;
+        f.closest('.field').appendChild(s); n++;
+      });
+      var box = $('[data-review-error]', rForm);
+      if (box) {
+        var miss = [];
+        if (!rValue()) miss.push('оцінку');
+        if (n) miss.push(n > 1 ? 'поля нижче' : 'поле нижче');
+        box.textContent = miss.length ? 'Перевірте ' + miss.join(' і ') + '.' : '';
+        box.hidden = !miss.length;
+      }
+    }
+    rForm.addEventListener('input', function (e) {
+      var f = e.target, err = f.closest('.field') && $('.field__error', f.closest('.field'));
+      if (err && f.validity.valid) err.remove();
+    });
     rForm.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!rForm.checkValidity()) {
         rForm.classList.add('was-validated');
         rBox.classList.toggle('is-invalid', !rValue());
         if (!rValue()) rHint.textContent = 'Оберіть оцінку від 1 до 5';
+        reviewErrors();
         var bad = $('input:invalid, textarea:invalid', rForm);
         if (bad) bad.focus();
         return;

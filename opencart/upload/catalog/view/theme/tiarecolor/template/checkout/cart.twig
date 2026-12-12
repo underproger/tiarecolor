@@ -15,8 +15,8 @@
         </div>
         <a class="link-more link-more--back" href="{{ tc_cart.catalog }}"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg>Продовжити покупки</a>
       </div>
-      {% if error_warning %}<p class="product__error cart__warning" role="alert">{{ error_warning }}</p>{% endif %}
-      {% if attention %}<p class="product__error cart__warning" role="alert">{{ attention }}</p>{% endif %}
+      {% if error_warning %}<p class="cart__warning" role="alert">{{ error_warning }}</p>{% endif %}
+      {% if attention %}<p class="cart__warning cart__warning--info" role="alert">{{ attention }}</p>{% endif %}
 
       <div class="cart" data-cart>
         <div class="cart__list">{% for item in tc_cart.items %}
@@ -24,7 +24,8 @@
             <a class="cart-item__img" href="{{ item.href }}" tabindex="-1" aria-hidden="true">{% if item.thumb_lg %}<img src="{{ item.thumb_lg }}" alt="" width="110" height="110" loading="lazy">{% endif %}</a>
             <div class="cart-item__info">
               <div class="cart-item__brand">{{ item.brand }}</div>
-              <a class="cart-item__name" href="{{ item.href }}">{{ item.name }}{% if not item.stock %} <b class="cart-item__stock">— немає потрібної кількості</b>{% endif %}</a>
+              <a class="cart-item__name" href="{{ item.href }}">{{ item.name }}</a>
+              {% if not item.stock %}<span class="cart-item__stock">{% if item.available > 0 %}В наявності лише {{ item.available }} шт.{% else %}Немає в наявності{% endif %}</span>{% endif %}
               {% for option in item.option %}<div class="minicart__option">{{ option.name }}: {{ option.value }}</div>{% endfor %}
               <div class="cart-item__price"><b>{{ item.price }}</b>{% if item.old %}<s class="cart-item__old">{{ item.old }}</s>{% endif %}</div>
             </div>

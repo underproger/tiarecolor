@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<modification>
+  <name>Tiarecolor — оптова ціна разом з акцією</name>
+  <code>tiarecolor_cart</code>
+  <version>1.0</version>
+  <author>Tiarecolor</author>
+  <link></link>
+  <!--
+    OpenCart: якщо в товару є акційна ціна, вона завжди перекриває оптову («від 10 шт.»), навіть коли оптова нижча.
+    Тут акція застосовується, лише якщо вона дешевша за оптову для цієї кількості — покупець отримує меншу з двох цін.
+    Після завантаження файлу: Розширення → Модифікатори → «Оновити».
+  -->
+  <file path="system/library/cart/cart.php">
+    <operation>
+      <search><![CDATA[if ($product_special_query->num_rows) {]]></search>
+      <add position="replace"><![CDATA[if ($product_special_query->num_rows && (!$product_discount_query->num_rows || (float)$product_special_query->row['price'] < (float)$price)) {]]></add>
+    </operation>
+  </file>
+</modification>

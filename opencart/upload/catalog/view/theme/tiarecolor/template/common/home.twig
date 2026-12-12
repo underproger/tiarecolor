@@ -7,7 +7,7 @@
         <div class="hero__slide" role="group" aria-roledescription="слайд" aria-label="{{ loop.index }} з {{ home.hero|length }}">
           {% if slide.image %}<img class="hero__media" src="{{ slide.image }}" alt="" width="1440" height="491"{% if loop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>{% endif %}
           <div class="container hero__content">
-            {% if loop.first %}<h1 class="hero__title">{% else %}<h2 class="hero__title">{% endif %}{{ slide.title }}{% if slide.script %} <img class="hero__script" src="{{ slide.script }}" alt="{{ slide.script_alt }}" width="258" height="72">{% endif %}{% if loop.first %}</h1>{% else %}</h2>{% endif %}
+            {% if loop.first %}<h1 class="hero__title">{% else %}<h2 class="hero__title">{% endif %}{{ slide.title }}{% if slide.script %} <span class="hero__script">{{ slide.script }}</span>{% endif %}{% if loop.first %}</h1>{% else %}</h2>{% endif %}
             {% if slide.text %}<p class="hero__text">{{ slide.text }}</p>{% endif %}
             {% if slide.button %}<div class="hero__actions">
               <a class="btn btn--dark btn--lg" href="{{ slide.href }}">{{ slide.button }}</a>
@@ -75,6 +75,10 @@
       <div class="promo__inner">
         {% if home.promo.image %}<a class="promo__banner" href="{{ home.promo.href }}">
           <img src="{{ home.promo.image }}" alt="{{ home.promo.alt }}" width="460" height="469" loading="lazy">
+          {% if home.promo.badge %}<span class="promo__badge" aria-hidden="true">
+            <svg class="promo__badge-ring" viewBox="0 0 136 136"><path id="promo-ring" fill="none" d="M37.03 112.24 A54 54 0 1 1 98.97 112.24 A54 54 0 0 1 37.03 112.24"/><text><textPath href="#promo-ring" textLength="326" lengthAdjust="spacing">{{ home.promo.badge }}</textPath></text></svg>
+            <span class="promo__badge-icon"><svg class="icon icon--sale" aria-hidden="true"><use href="#i-sale"></use></svg></span>
+          </span>{% endif %}
         </a>{% endif %}
         <div class="promo__main">
           <div class="section-head"><h2 class="section-title">Акції</h2><a class="link-more" href="{{ tc.links.special }}">Усі акції<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a></div>
@@ -93,12 +97,12 @@
 
     <!-- ============ ВЕРИФІКАЦІЯ ============ -->
     <section class="verify">
-      {% if home.verify_image %}<img class="verify__media" src="{{ home.verify_image }}" alt="" width="485" height="300" loading="lazy">{% endif %}
+      {% if home.verify.image %}<img class="verify__media" src="{{ home.verify.image }}" alt="" width="485" height="300" loading="lazy">{% endif %}
       <div class="container verify__inner">
-        <h2 class="verify__title">Спеціальні умови після верифікації</h2>
+        <h2 class="verify__title">{{ home.verify.title }}</h2>
         <div class="verify__body">
-          <p class="verify__text">Зареєструйтесь як майстер або салон, підтвердіть статус — і отримайте доступ до спеціальних цін і бонусів за покупки.</p>
-          <a class="btn btn--white btn--lg verify__btn" href="{{ home.verify_href }}">Пройти верифікацію<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
+          {% if home.verify.text %}<p class="verify__text">{{ home.verify.text }}</p>{% endif %}
+          {% if home.verify.button %}<a class="btn btn--white btn--lg verify__btn" href="{{ home.verify.href }}">{{ home.verify.button }}<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>{% endif %}
         </div>
       </div>
     </section>

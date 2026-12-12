@@ -8,33 +8,10 @@ class ModelExtensionTiarecolorTheme extends Model {
 	private $wishlist = null;
 	private $categories = null;
 
-	/* ---------- Налаштування (module_tiarecolor_settings в oc_setting; тут — значення за замовчуванням) ---------- */
+	/* ---------- Налаштування (module_tiarecolor_settings в oc_setting; значення за замовчуванням — system/library/tiarecolor/settings.php) ---------- */
 	public function settings() {
 		if ($this->settings === null) {
-			$defaults = array(
-				'phones'        => array('+38 (067) 254 56 45', '+38 (050) 000 00 00', '+38 (093) 000 00 00'),
-				'email'         => 'hello@tiarecolor.ua',
-				'schedule'      => 'Пн–Пт 9:00–18:00',
-				'topbar'        => 'Безкоштовна доставка Новою Поштою від 2000 ₴',
-				'free_shipping' => 2000,
-				'new_days'      => 60,
-				'hits'          => array(),
-				'master_group_id' => 2,
-				'socials'       => array('instagram' => 'https://www.instagram.com/tiarecolor.ua/'),
-				'instagram_tag' => '@tiarecolor.ua',
-				'messengers'    => array(),
-				'info'          => array('about' => 1, 'delivery' => 2, 'returns' => 3, 'faq' => 4, 'loyalty' => 5, 'masters' => 6, 'offer' => 7, 'privacy' => 8),
-				'ready'         => array(),
-				'menu_promos'   => array(
-					array('image' => 'catalog/tiarecolor/menu/banner-hair-type.webp', 'href' => '', 'alt' => 'Готові рішення: підбір за типом волосся'),
-					array('image' => 'catalog/tiarecolor/menu/banner-sale.webp', 'href' => '', 'alt' => 'Акції тижня')
-				),
-				'referral_commission' => 10,
-				'hero'          => array(),
-				'home_seo_title' => '',
-				'home_seo_text'  => '',
-				'marquee'       => array('Фарбування', 'Pro hair', 'Професійна техніка', 'Волосся', 'Оригінальна косметика', 'Fanola', 'Стайлінг', 'Tiarecolor'),
-			);
+			require_once(DIR_SYSTEM . 'library/tiarecolor/settings.php');
 
 			$saved = $this->config->get('module_tiarecolor_settings');
 
@@ -42,10 +19,29 @@ class ModelExtensionTiarecolorTheme extends Model {
 				$saved = json_decode($saved, true);
 			}
 
-			$this->settings = is_array($saved) ? array_replace($defaults, $saved) : $defaults;
+			$this->settings = TiarecolorSettings::upgrade($saved);
 		}
 
 		return $this->settings;
+	}
+
+	/* Вміст інформаційної сторінки з редактора «Сторінки» (oc_tiarecolor_page); null — ще не зберігали (тоді вміст з вёрстки) */
+	public function page($key) {
+		$query = $this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "tiarecolor_page'");
+
+		if (!$query->num_rows) {
+			return null;
+		}
+
+		$query = $this->db->query("SELECT data FROM `" . DB_PREFIX . "tiarecolor_page` WHERE page_key = '" . $this->db->escape($key) . "'");
+
+		if (!$query->num_rows) {
+			return null;
+		}
+
+		$data = json_decode($query->row['data'], true);
+
+		return is_array($data) ? $data : null;
 	}
 
 	public function get($key, $default = null) {
@@ -399,6 +395,19 @@ class ModelExtensionTiarecolorTheme extends Model {
 	}
 
 	/* Підсумок: товари за звичайною ціною, знижка за акціями, доставка, інші рядки (купон, бонуси), до сплати */
+	// скільки штук можна купити: залишок товару й опцій, що списуються зі складу
+	private function available($product, $info) {
+		$available = $info ? max(0, (int)$info['quantity']) : 0;
+
+		foreach ((array)$product['option'] as $option) {
+			if (!empty($option['subtract']) && isset($option['quantity'])) {
+				$available = min($available, max(0, (int)$option['quantity']));
+			}
+		}
+
+		return $available;
+	}
+
 	public function cartSummary() {
 		$this->load->model('catalog/product');
 		$this->load->model('tool/image');
@@ -431,6 +440,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 				'cart_id'    => $product['cart_id'],
 				'product_id' => $product['product_id'],
 				'stock'      => $product['stock'],
+				'available'  => $this->available($product, $info),
 				'line_total' => $m->money($price * $product['quantity'], $product['tax_class_id']),
 				'thumb_lg'   => $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $this->model_tool_image->resize($product['image'], 220, 220) : '',
 				'name'     => $product['name'],

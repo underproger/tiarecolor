@@ -55,7 +55,6 @@
           {% if p.lead %}<p class="product__lead">{{ p.lead }}</p>{% endif %}
 
           <form class="product__form" action="{{ tc.links.cart }}" method="post" data-product-form>
-            <input type="hidden" name="product_id" value="{{ product_id }}">
             {% if p.volume %}<fieldset class="option">
               <legend class="option__label">Об'єм:</legend>
               <div class="option__pills">
@@ -119,6 +118,7 @@
             </div>
             <p class="product__error" role="alert" hidden data-product-error></p>
             {% if p.loyalty_href %}<a class="product__coins" href="{{ p.loyalty_href }}"><svg class="icon icon--adv-gift" aria-hidden="true"><use href="#i-adv-gift"></use></svg><span>{% if reward %}За покупку нарахуємо {{ reward }} beauty coins — {% else %}За покупку нарахуємо beauty coins — {% endif %}<u>як працює програма лояльності</u></span></a>{% endif %}
+            <input type="hidden" name="product_id" value="{{ product_id }}">
           </form>
 
           <ul class="perks">

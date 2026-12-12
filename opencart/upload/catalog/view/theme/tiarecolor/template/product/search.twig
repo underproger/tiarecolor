@@ -14,7 +14,7 @@
           <p class="catalog-head__sub">{% if list.total %}{{ list.count_text }}{% endif %}</p>
         </div>
         <div class="catalog-head__tools">
-          <button class="catalog-head__filters" type="button" aria-controls="catalog-sidebar" aria-expanded="false" data-filters-open><svg class="icon icon--filter" aria-hidden="true"><use href="#i-filter"></use></svg>Фільтри</button>
+          <button class="catalog-head__filters" type="button" aria-controls="catalog-sidebar" aria-expanded="false" data-filters-open><svg class="icon icon--filter" aria-hidden="true"><use href="#i-filter"></use></svg>Фільтри<span class="catalog-head__badge"{% if not list.chips %} hidden{% endif %}>{{ list.chips|length }}</span></button>
           {% if list.sorts %}<div class="dropdown sort" data-dropdown data-sort>
             <span class="sort__label" id="sort-label">Сортувати:</span>
             <button class="dropdown__btn sort__btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="sort-label sort-value" data-dropdown-toggle>
@@ -46,6 +46,11 @@
         <section class="catalog__main" aria-label="Товари">
           {{ content_top }}
           <div class="catalog__bar">
+            <div class="chips{% if not list.chips %} is-empty{% endif %}">
+              <span class="chips__label">Обрано:</span>
+              {% for chip in list.chips %}<a class="chip" href="{{ chip.href }}" rel="nofollow">{{ chip.name }}<svg class="icon icon--x-small" aria-hidden="true"><use href="#i-x-small"></use></svg><span class="visually-hidden">— прибрати фільтр</span></a>{% endfor %}
+              {% if list.chips_reset %}<a class="chips__clear" href="{{ list.chips_reset }}" rel="nofollow">Очистити все</a>{% endif %}
+            </div>
             <div class="catalog__count" data-catalog-count aria-live="polite">{{ list.shown_text }}</div>
           </div>
 
