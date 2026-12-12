@@ -3400,6 +3400,7 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .ocf-pages .filter-pill { text-decoration: none; }
 .ocf-pages .filter-pill.is-active { background: var(--c-pink-50); box-shadow: inset 0 0 0 1px var(--c-pink-300); }
 .ocf-description { margin: 0 0 24px; font-size: 15px; line-height: 22px; color: var(--c-gray-dark); }
+/* ============================== /OCFilter ============================== */
 
 /* кошик: попередження про залишки */
 .cart__warning {
@@ -3443,4 +3444,70 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
   .info-steps--auto { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) 85px; }
   .mp-steps.info-steps--auto { grid-auto-columns: minmax(0, 1fr) 62px; }
   .loy-levels { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); }
+}
+
+/* ==========================================================================
+   Рукописне слово в слайдах (замість SVG-картинки) — шрифт Atziluth Script.
+   У файлі шрифту з макета немає кирилиці: atziluth-script-tc — той самий шрифт, доповнений літерами,
+   які в рукописі збігаються з латинськими, і г / л / я з макета; решта кириличних літер — Great Vibes.
+   Порядок @font-face важливий: для спільних символів береться оголошений останнім.
+   ========================================================================== */
+@font-face { font-family: "Tiare Script"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("../fonts/great-vibes-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Tiare Script"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("../fonts/atziluth-script-tc.woff2") format("woff2"), url("../fonts/atziluth-script-tc.woff") format("woff");
+  ascent-override: 71.1%; descent-override: 28.9%; line-gap-override: 0%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+0401, U+0406-0407, U+0410, U+0412, U+0415, U+041A, U+041C-041E, U+0420-0423, U+0425,
+    U+0430, U+0433-0435, U+0437-0439, U+043B, U+043E-0443, U+0445, U+044F, U+0451, U+0456-0457; }
+/* розміри — як у SVG макета (258 / 220 / 190 / 160 px завширшки): базова лінія й відступ до тексту збігаються */
+.hero__title .hero__script {
+  display: block; width: auto; height: auto; margin: -9.2px 0 0 6px;
+  font-family: "Tiare Script", cursive; font-weight: 400; font-style: normal; font-synthesis: none;
+  font-variant-ligatures: common-ligatures no-contextual;
+  font-size: 120px; line-height: .8886; letter-spacing: 0; text-transform: none; color: #facacd; white-space: nowrap;
+}
+@media (max-width: 1360px) { .hero__title .hero__script { margin: -9.55px 0 0 5px; font-size: 102.35px; } }
+@media (max-width: 1023px) { .hero__title .hero__script { margin: -11px 0 0 2.6px; font-size: 88.39px; } }
+@media (max-width: 767px) { .hero__title .hero__script { margin: -11px 0 0 1.7px; font-size: 74.44px; } }
+
+/* ==========================================================================
+   Великий меню каталогу: 2 картки (фон + текст і кнопка з налаштувань теми)
+   ========================================================================== */
+.mega__promo--card { position: relative; display: block; height: 168px; isolation: isolate; color: var(--c-black); }
+.mega__promo--card .mega__promo-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; }
+.mega__promo-body { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; height: 100%; padding: 12px 30px; }
+.mega__promo-body:not(:has(.mega__promo-btn)) { padding-bottom: 19px; }  /* картка без кнопки («Акції тижня») — як у макеті, трохи вище центру */
+.mega__promo-label { font-size: 12px; line-height: 14px; font-weight: 500; letter-spacing: -.01em; text-transform: uppercase; color: #241b19; }
+.mega__promo-title { max-width: 180px; margin-top: 6px; font-size: 24px; line-height: 24px; font-weight: 700; color: var(--c-black); }
+.mega__promo-accent { margin-top: 4px; font-size: 65px; line-height: 52px; font-weight: 700; color: var(--c-black); }
+.mega__promo-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-width: 170px; height: 41px; margin-top: 10px; padding: 0 22px; border-radius: 999px; background: #fff;
+  font-size: 12px; line-height: 1; font-weight: 700; letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--c-text);
+  transition: background-color .2s;
+}
+.mega__promo-btn .icon { width: 10px; height: 10px; }
+.mega__promo--card:hover .mega__promo-btn { background: var(--c-pink-100); }
+
+/* ==========================================================================
+   Банер акцій на головній: напис по колу поверх фото (текст з налаштувань теми)
+   Позиція — в одиницях контейнера, тож значок стоїть на тому самому місці фото за будь-якої ширини банера
+   ========================================================================== */
+.promo__banner { position: relative; container-type: size; }
+.promo__badge {
+  position: absolute; left: calc(50cqw + 16.08cqh); top: 38.87cqh; width: 26.2cqh; height: 26.2cqh;
+  border-radius: 50%; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.promo__badge-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.promo__badge-ring text { fill: #fff; font-family: var(--font); font-size: 21.5px; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+.promo__badge-icon {
+  position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 61%; height: 61%;
+  border-radius: 50%; background: #eaabaa; color: #fff; transform: translate(-50%, -50%);
+}
+.promo__badge-icon .icon { width: 59.6%; height: 59.6%; }
+@media (max-width: 1023px) {
+  .promo__badge { left: 66.41cqw; top: calc(40cqh - 1.15cqw); width: 26.74cqw; height: 26.74cqw; }
 }
