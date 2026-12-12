@@ -22,6 +22,7 @@
     <li class="minicart__item"><div></div><div><a class="minicart__name">{{ voucher.description }}</a></div><div class="minicart__row"><div class="minicart__price">{{ voucher.amount }}</div></div></li>{% endfor %}
   </ul>
   <div class="minicart__foot" data-minicart-foot>
+    {% if tc.lines %}<dl class="minicart__lines">{% for line in tc.lines %}<div{% if line.minus %} class="is-minus"{% endif %}><dt>{{ line.title }}</dt><dd>{{ line.text }}</dd></div>{% endfor %}</dl>{% endif %}
     <dl class="minicart__sum"><dt>Разом</dt><dd data-minicart-total>{{ tc.total }}</dd></dl>
     <a class="btn btn--dark btn--block" href="{{ checkout }}">Оформити замовлення</a>
     <a class="btn btn--white btn--block minicart__to-cart" href="{{ cart }}">Перейти в кошик</a>

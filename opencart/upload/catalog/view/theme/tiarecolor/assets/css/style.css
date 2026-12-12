@@ -3525,3 +3525,13 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
   .catalog__sidebar .ocf-container .ocf-search-btn-popover,
   .catalog__sidebar .ocf-container .ocf-search-btn-popover:focus { display: block; width: 100%; height: 48px; line-height: 48px; text-align: center; }
 }
+
+/* Мінікошик: знижки над «Разом» (за акціями, накопичувальна, промокод) — як у підсумку кошика */
+.minicart__lines { display: grid; gap: 8px; margin: 0 0 4px; font-size: 14px; line-height: 18px; color: var(--c-gray-dark); }
+.minicart__lines div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.minicart__lines dd { margin: 0; color: var(--c-text); font-weight: 600; white-space: nowrap; }
+.minicart__lines .is-minus dd { color: #c8566a; }
+
+/* Фільтри OCFilter: без виділення фону активного фільтра (модуль фарбує його в #fff0e2 на телефоні) */
+.catalog__sidebar .ocf-container .ocf-filter.ocf-active,
+.catalog__sidebar .ocf-container .ocf-active { background: none; }

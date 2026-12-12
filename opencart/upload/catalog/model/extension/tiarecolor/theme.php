@@ -510,6 +510,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$result = $this->cartTotals();
 		$rows = array();
 		$shipping = '';
+		$ship_value = 0;
 
 		foreach ($result['totals'] as $total) {
 			if ($total['code'] == 'sub_total' || $total['code'] == 'total') {
@@ -518,10 +519,12 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 			if ($total['code'] == 'shipping') {
 				$shipping = (float)$total['value'] > 0 ? $m->money($total['value']) : '';
+				$ship_value += (float)$total['value'];
 				continue;
 			}
 
-			$rows[] = array('title' => $total['title'], 'text' => $m->money($total['value']));
+			// знижки (накопичувальна, купон, бонуси) — зі знаком «−», як «Знижка за акціями»
+			$rows[] = array('title' => $total['title'], 'text' => (float)$total['value'] < 0 ? '−' . $m->money(-(float)$total['value']) : $m->money($total['value']), 'code' => $total['code']);
 		}
 
 		$free = (int)$m->get('free_shipping');
@@ -539,6 +542,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 			'rows'       => $rows,
 			'total'      => $m->money($result['total']),
 			'total_value'=> $result['total'],
+			'goods_total'=> $m->money($result['total'] - $ship_value),   // без доставки — для мінікошика
 			'count_text' => $count . ' ' . $this->plural($count, 'товар', 'товари', 'товарів'),
 			'ship_left'  => $free && $actual < $free ? $m->money($free - $actual) : '',
 			'ship_pct'   => $free ? min(100, (int)round($actual * 100 / $free)) : 100,

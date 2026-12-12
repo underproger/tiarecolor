@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026121202';
+		$tc['ver'] = '2026121203';
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
 		$tc['topbar'] = $m->get('topbar');
@@ -237,10 +237,33 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$subtotal = $this->cart->getSubTotal();
 		$free = (int)$m->get('free_shipping');
 
+		// знижки: за акціями, накопичувальна, купон — як у кошику; «Разом» — після знижок, без доставки
+		$lines = array();
+		$total = $m->money($subtotal);
+
+		if ($count) {
+			$summary = $m->cartSummary();
+
+			if ($summary['discount'] || $summary['rows']) {
+				$lines[] = array('title' => 'Товари (' . $summary['count'] . ')', 'text' => $summary['regular'], 'minus' => false);
+
+				if ($summary['discount']) {
+					$lines[] = array('title' => 'Знижка за акціями', 'text' => $summary['discount'], 'minus' => true);
+				}
+
+				foreach ($summary['rows'] as $row) {
+					$lines[] = array('title' => $row['title'], 'text' => $row['text'], 'minus' => strpos($row['text'], '−') === 0);
+				}
+			}
+
+			$total = $summary['goods_total'];
+		}
+
 		$data['tc'] = array(
 			'count'      => $count,
 			'count_text' => $count ? $count . ' ' . $m->plural($count, 'товар', 'товари', 'товарів') : '',
-			'total'      => $m->money($subtotal),
+			'lines'      => $lines,
+			'total'      => $total,
 			'ship_left'  => $free > $subtotal ? $m->money($free - $subtotal) : '',
 			'ship_pct'   => $free ? min(100, round($subtotal / $free * 100)) : 100,
 			'free'       => $free > 0,
