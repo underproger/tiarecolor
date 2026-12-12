@@ -366,26 +366,83 @@
             {# ============================================================ МАЙСТРИ #}
             <div class="tab-pane" id="tab-masters">
               <fieldset>
-                <legend>Beauty coins (клієнти)</legend>
+                <legend>Накопичувальна знижка</legend>
+                {% if not level_total_status %}<div class="alert alert-warning"><i class="fa fa-exclamation-triangle"></i> Розширення «Tiarecolor — накопичувальна знижка» вимкнене або не встановлене — знижка не з’явиться в кошику. Увімкніть його: <a href="{{ level_total_link }}"><b>Розширення → Підсумки замовлення</b></a>.</div>{% endif %}
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-discount-status">Знижка</label>
+                  <div class="col-sm-10">
+                    <div class="checkbox"><label><input type="checkbox" name="tc[discount_status]" value="1" id="input-discount-status"{% if discount_status %} checked{% endif %}> діє автоматично</label></div>
+                    <p class="help-block">Покупець з акаунтом отримує знижку свого рівня на все замовлення: рядок «Накопичувальна знижка N %» у кошику й оформленні. Рівень — за сумою його оплачених замовлень (поле «Разом» замовлення), окремі рівні для роздрібних покупців і майстрів. Новий рівень діє з наступного замовлення після того, як оплачене замовлення набрало потрібну суму. Гостям (без акаунта) знижка не діє.</p>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label">Роздрібні покупці</label>
+                  <div class="col-sm-10">
+                    <table class="table table-bordered" style="max-width:520px">
+                      <thead><tr><td>Сума оплачених замовлень від, грн</td><td style="width:160px">Знижка, %</td></tr></thead>
+                      <tbody>
+                        {% for level in discount_retail %}{% set i = loop.index0 %}
+                        <tr><td><input type="text" name="tc[discount_retail][{{ i }}][from]" value="{{ level.from }}" class="form-control" /></td><td><input type="text" name="tc[discount_retail][{{ i }}][percent]" value="{{ level.percent }}" class="form-control" /></td></tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label">Майстри</label>
+                  <div class="col-sm-10">
+                    <table class="table table-bordered" style="max-width:520px">
+                      <thead><tr><td>Сума оплачених замовлень від, грн</td><td style="width:160px">Знижка, %</td></tr></thead>
+                      <tbody>
+                        {% for level in discount_master %}{% set i = loop.index0 %}
+                        <tr><td><input type="text" name="tc[discount_master][{{ i }}][from]" value="{{ level.from }}" class="form-control" /></td><td><input type="text" name="tc[discount_master][{{ i }}][percent]" value="{{ level.percent }}" class="form-control" /></td></tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                    <p class="help-block">Для покупців групи майстрів (нижче, «Група майстрів»). Знижка рахується від ціни майстра. До першого рівня знижки немає; порожній рядок не враховується. Рівні роздрібних покупців показуються на сторінці «Програма лояльності».</p>
+                  </div>
+                </div>
+                <div class="form-group{% if errors.discount_statuses %} has-error{% endif %}">
+                  <label class="col-sm-2 control-label">Оплачені замовлення</label>
+                  <div class="col-sm-10">
+                    <div class="well well-sm" style="max-width:520px;height:170px;overflow:auto;margin-bottom:6px">
+                      {% for status in order_statuses %}
+                      <div class="checkbox"><label><input type="checkbox" name="tc[discount_statuses][]" value="{{ status.order_status_id }}"{% if status.order_status_id in discount_statuses %} checked{% endif %}> {{ status.name }}</label></div>
+                      {% endfor %}
+                    </div>
+                    {% if errors.discount_statuses %}<div class="text-danger">{{ errors.discount_statuses }}</div>{% endif %}
+                    <p class="help-block">Замовлення з цими статусами рахуються оплаченими: їхня сума накопичується (і показується в кабінеті як «Сума оплачених»). «Очікує оплати», скасовані й повернені не позначайте.</p>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-discount-skip">Акційні товари</label>
+                  <div class="col-sm-10">
+                    <div class="checkbox"><label><input type="checkbox" name="tc[discount_skip_special]" value="1" id="input-discount-skip"{% if discount_skip_special %} checked{% endif %}> не застосовувати знижку до товарів з розділу «Акції»</label></div>
+                    <p class="help-block">Товари з діючою акційною ціною для роздрібних покупців. Якщо не позначено — знижка діє на всі товари в кошику.</p>
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Beauty coins (бонусні бали)</legend>
                 <div class="form-group">
                   <label class="col-sm-2 control-label" for="input-coins-status">Нараховувати</label>
                   <div class="col-sm-10">
                     <div class="checkbox"><label><input type="checkbox" name="tc[coins_status]" value="1" id="input-coins-status"{% if coins_status %} checked{% endif %}> так, автоматично</label></div>
-                    <p class="help-block">Нараховуються покупцю (не майстру), коли замовлення отримує статус «виконано» (Система → Налаштування → «Опції» → «Статус завершеного замовлення»). На товари з акційною ціною не нараховуються. Скасування замовлення знімає нараховані бали. 1 coin = 1 грн. Історія — Покупці → редагувати покупця → «Бонусні бали».</p>
+                    <p class="help-block">Окремо від знижки: бали на рахунок покупця (не майстра), коли замовлення отримує статус «виконано» (Система → Налаштування → «Опції» → «Статус завершеного замовлення»). На товари з акційною ціною не нараховуються, скасування замовлення знімає бали. 1 coin = 1 грн. Історія — Покупці → редагувати покупця → «Бонусні бали».</p>
                   </div>
                 </div>
                 <div class="form-group">
-                  <label class="col-sm-2 control-label">Рівні</label>
+                  <label class="col-sm-2 control-label">Рівні балів</label>
                   <div class="col-sm-10">
                     <table class="table table-bordered" style="max-width:520px">
-                      <thead><tr><td>Сума всіх виконаних замовлень від, грн</td><td style="width:160px">Нараховується, %</td></tr></thead>
+                      <thead><tr><td>Сума виконаних замовлень від, грн</td><td style="width:160px">Нараховується, %</td></tr></thead>
                       <tbody>
                         {% for level in coins_levels %}{% set i = loop.index0 %}
                         <tr><td><input type="text" name="tc[coins_levels][{{ i }}][from]" value="{{ level.from }}" class="form-control" /></td><td><input type="text" name="tc[coins_levels][{{ i }}][percent]" value="{{ level.percent }}" class="form-control" /></td></tr>
                         {% endfor %}
                       </tbody>
                     </table>
-                    <p class="help-block">Як на сторінці «Програма лояльності»: до першого рівня бали не нараховуються. Щоб нараховувати з першої покупки — додайте рівень «від 0». Порожній рядок не враховується.</p>
+                    <p class="help-block">До першого рівня бали не нараховуються. Щоб нараховувати з першої покупки — додайте рівень «від 0». Порожній рядок не враховується.</p>
                   </div>
                 </div>
               </fieldset>

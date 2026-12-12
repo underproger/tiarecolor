@@ -60,7 +60,7 @@
           <div class="summary__total"><span>До сплати</span><span data-sum-total>{{ tc_cart.total }}</span></div>
           <a class="btn summary__btn" href="{{ tc_cart.checkout }}" data-bottom-bar-target>Оформити замовлення</a>
           <p class="summary__note"><svg class="icon icon--adv-card" aria-hidden="true"><use href="#i-adv-card"></use></svg><span>Тільки онлайн-оплата <span class="summary__sep">/</span> Без післясплати</span></p>
-          {% if tc_cart.loyalty %}<p class="summary__loyalty"><svg class="icon icon--adv-gift" aria-hidden="true"><use href="#i-adv-gift"></use></svg><span>За це замовлення нарахуємо beauty coins. <a href="{{ tc_cart.loyalty }}">Як працює програма лояльності</a></span></p>{% endif %}
+          {% if tc_cart.note %}<p class="summary__loyalty"><svg class="icon icon--adv-gift" aria-hidden="true"><use href="#i-adv-gift"></use></svg><span>{{ tc_cart.note }}{% if tc_cart.loyalty %} <a href="{{ tc_cart.loyalty }}">Як працює програма лояльності</a>{% endif %}</span></p>{% endif %}
         </aside>
       </div>
     </div>

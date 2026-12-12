@@ -16,6 +16,15 @@
       <div class="account">{{ tc_acc.nav }}
         <div class="account__main">
           {% if tc_acc.master %}
+          {% if tc_acc.level %}<section class="discount-banner">
+            <div>
+              <h2 class="discount-banner__title">Ваша знижка</h2>
+              <p class="discount-banner__text">{{ tc_acc.level.text }}</p>
+              {% if tc_acc.loyalty and not tc_acc.master %}<a class="discount-banner__link" href="{{ tc_acc.loyalty }}">Як працює програма лояльності</a>{% endif %}
+            </div>
+            <div class="discount-banner__value">{{ tc_acc.level.percent }}&nbsp;%</div>
+            <img class="discount-banner__coin" src="{{ tc.assets }}img/account/coin.webp" alt="" width="119" height="125">
+          </section>{% endif %}
           <div class="acc-info-grid">
             <section class="acc-info">
               <div class="acc-info__label">Ціноутворення</div>
@@ -65,7 +74,15 @@
             {% if tc_acc.phone %}<a class="btn btn--outline btn--block" href="tel:{{ tc_acc.phone.tel }}">Зв'язатися з менеджером</a>{% endif %}
           </div>
           {% else %}
-          <section class="discount-banner">
+          {% if tc_acc.level %}<section class="discount-banner">
+            <div>
+              <h2 class="discount-banner__title">Ваша знижка</h2>
+              <p class="discount-banner__text">{{ tc_acc.level.text }}</p>
+              {% if tc_acc.loyalty and not tc_acc.master %}<a class="discount-banner__link" href="{{ tc_acc.loyalty }}">Як працює програма лояльності</a>{% endif %}
+            </div>
+            <div class="discount-banner__value">{{ tc_acc.level.percent }}&nbsp;%</div>
+            <img class="discount-banner__coin" src="{{ tc.assets }}img/account/coin.webp" alt="" width="119" height="125">
+          </section>{% elseif tc_acc.coins_on %}<section class="discount-banner">
             <div>
               <h2 class="discount-banner__title">Ваші beauty coins</h2>
               <p class="discount-banner__text">Нараховуємо за кожну покупку. Слідкуйте за балансом і акціями з подвійними бонусами.</p>
@@ -73,7 +90,7 @@
             </div>
             <div class="discount-banner__value">{{ tc_acc.coins }}</div>
             <img class="discount-banner__coin" src="{{ tc.assets }}img/account/coin.webp" alt="" width="119" height="125">
-          </section>
+          </section>{% endif %}
           <div class="acc-stats">
             <div class="acc-stat">
               <span class="acc-stat__icon"><svg class="icon icon--cab-bag" aria-hidden="true"><use href="#i-cab-bag"></use></svg></span>
@@ -88,14 +105,21 @@
                 <div class="acc-stat__label">Замовлень</div>
                 <div class="acc-stat__value">{{ tc_acc.stats.count }}</div>
               </div>
-            </div>
+            </div>{% if tc_acc.level %}
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-pct" aria-hidden="true"><use href="#i-cab-pct"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Поточна знижка</div>
+                <div class="acc-stat__value">{{ tc_acc.level.percent }}<small>%</small></div>
+              </div>
+            </div>{% else %}
             <div class="acc-stat">
               <span class="acc-stat__icon"><svg class="icon icon--heart" aria-hidden="true"><use href="#i-heart"></use></svg></span>
               <div>
                 <div class="acc-stat__label">В обраному</div>
                 <div class="acc-stat__value">{{ tc_acc.stats.wishlist }}</div>
               </div>
-            </div>
+            </div>{% endif %}
           </div>
           <section class="acc-card acc-card--table">
             <h2 class="acc-card__title">Останні замовлення</h2>

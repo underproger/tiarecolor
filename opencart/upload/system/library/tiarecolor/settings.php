@@ -30,10 +30,56 @@ class TiarecolorSettings {
 			'info'          => array('about' => 1, 'delivery' => 2, 'returns' => 3, 'faq' => 4, 'loyalty' => 5, 'masters' => 6, 'offer' => 7, 'privacy' => 8),
 			'master_group_id' => 2,
 			'referral_commission' => 10,
-			// beauty coins клієнтам: % від покупок (без акційних товарів) за рівнем — сума виконаних замовлень від N грн
-			'coins_status'  => 1,
+			// накопичувальна знижка: рівень за сумою оплачених замовлень покупця (окремо роздріб і майстри), діє автоматично в кошику
+			'discount_status'   => 1,
+			'discount_retail'   => array(array(5000, 1), array(10000, 2), array(20000, 3), array(30000, 4), array(40000, 5)),
+			'discount_master'   => array(array(30000, 1), array(40000, 2), array(50000, 3), array(60000, 4), array(70000, 5)),
+			'discount_statuses' => self::paidStatusesDefault(),
+			'discount_skip_special' => 0,
+			// beauty coins: бали % від покупок (без акційних товарів) за рівнем — вимкнено, поки немає умов від клієнта
+			'coins_status'  => 0,
 			'coins_levels'  => array(array(5000, 1), array(10000, 2), array(20000, 3), array(30000, 4), array(40000, 5))
 		);
+	}
+
+	// «оплачені» замовлення: В обробці, Відправлено, Виконано, Оброблено (стандартні статуси OpenCart / ocStore)
+	public static function paidStatusesDefault() {
+		return array(2, 3, 5, 15);
+	}
+
+	/**
+	 * Рівень накопичувальної знижки за сумою оплачених замовлень.
+	 * $levels — [[від суми, %], …]; повертає level (0 — ще немає), percent, next_from, next_percent, left (скільки ще купити), count.
+	 */
+	public static function level($levels, $sum) {
+		$rows = array();
+
+		foreach ((array)$levels as $row) {
+			$row = array_values((array)$row);
+
+			if (isset($row[0], $row[1]) && (float)$row[0] >= 0 && (float)$row[1] > 0) {
+				$rows[] = array((float)$row[0], (float)$row[1]);
+			}
+		}
+
+		usort($rows, function ($a, $b) {
+			return $a[0] < $b[0] ? -1 : ($a[0] > $b[0] ? 1 : 0);
+		});
+
+		$out = array('level' => 0, 'percent' => 0, 'next_from' => 0, 'next_percent' => 0, 'left' => 0, 'count' => count($rows), 'sum' => (float)$sum);
+
+		foreach ($rows as $i => $row) {
+			if ((float)$sum + 0.005 >= $row[0]) {
+				$out['level'] = $i + 1;
+				$out['percent'] = $row[1];
+			} elseif (!$out['next_from']) {
+				$out['next_from'] = $row[0];
+				$out['next_percent'] = $row[1];
+				$out['left'] = $row[0] - (float)$sum;
+			}
+		}
+
+		return $out;
 	}
 
 	public static function menuPromosDefault() {
@@ -130,6 +176,31 @@ class TiarecolorSettings {
 		}
 
 		$s['verify'] = array_replace(self::verifyDefault(), (array)$s['verify']);
+
+		// 12.12: за ТЗ клієнта рівні — це знижка, а не beauty coins. Сайтам, де знижки ще не налаштовували, нарахування балів вимикається
+		if (is_array($saved) && $saved && !array_key_exists('discount_status', $saved)) {
+			$s['coins_status'] = 0;
+		}
+
+		foreach (array('discount_retail', 'discount_master', 'coins_levels') as $key) {
+			$rows = array();
+
+			foreach ((array)$s[$key] as $row) {
+				$row = array_values((array)$row);
+
+				if (isset($row[0], $row[1]) && $row[0] !== '' && $row[1] !== '' && (float)$row[1] > 0) {
+					$rows[] = array((float)$row[0], (float)$row[1]);
+				}
+			}
+
+			usort($rows, function ($a, $b) {
+				return $a[0] < $b[0] ? -1 : ($a[0] > $b[0] ? 1 : 0);
+			});
+
+			$s[$key] = $rows;
+		}
+
+		$s['discount_statuses'] = array_values(array_unique(array_map('intval', (array)$s['discount_statuses'])));
 
 		return $s;
 	}

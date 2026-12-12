@@ -182,13 +182,12 @@ class ModelExtensionTiarecolorAccount extends Model {
 
 	public function orderStats() {
 		$cid = (int)$this->customer->getId();
-		$complete = array_map('intval', array_merge((array)$this->config->get('config_complete_status'), (array)$this->config->get('config_processing_status')));
-		$complete = $complete ? implode(',', $complete) : '0';
 
-		$paid = $this->db->query("SELECT SUM(total) AS total FROM `" . DB_PREFIX . "order` WHERE customer_id = '" . $cid . "' AND order_status_id IN (" . $complete . ") AND order_status_id <> '" . (int)$this->config->get('config_order_status_id') . "'");
+		// «Сума оплачених» — ті самі статуси, за якими рахується накопичувальна знижка
+		$this->load->model('extension/tiarecolor/theme');
 		$count = $this->db->query("SELECT COUNT(*) AS total FROM `" . DB_PREFIX . "order` WHERE customer_id = '" . $cid . "' AND order_status_id > '0'");
 
-		return array('paid' => (float)$paid->row['total'], 'count' => (int)$count->row['total']);
+		return array('paid' => $this->model_extension_tiarecolor_theme->paidSum($cid), 'count' => (int)$count->row['total']);
 	}
 
 	public function orders($start, $limit) {

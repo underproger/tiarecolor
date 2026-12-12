@@ -25,6 +25,59 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return $this->settings;
 	}
 
+	/* ---------- Накопичувальна знижка ---------- */
+	// статуси оплачених замовлень (налаштування теми → «Бонуси й майстри»)
+	public function paidStatuses() {
+		$ids = array_filter(array_map('intval', (array)$this->get('discount_statuses', array())));
+
+		return $ids ? $ids : array(0);
+	}
+
+	// сума оплачених замовлень покупця
+	public function paidSum($customer_id) {
+		if (!(int)$customer_id) {
+			return 0.0;
+		}
+
+		$query = $this->db->query("SELECT SUM(total) AS total FROM `" . DB_PREFIX . "order` WHERE customer_id = '" . (int)$customer_id . "' AND order_status_id IN (" . implode(',', $this->paidStatuses()) . ")");
+
+		return (float)$query->row['total'];
+	}
+
+	/**
+	 * Рівень покупця: без аргументів — поточного (з акаунта). Гостю — null.
+	 * master — чи це майстер (окрема таблиця рівнів), active — чи увімкнена знижка, decimal-рядки для виводу.
+	 */
+	public function level($customer_id = null, $group_id = null) {
+		if ($customer_id === null) {
+			if (!$this->customer->isLogged()) {
+				return null;
+			}
+
+			$customer_id = (int)$this->customer->getId();
+			$group_id = (int)$this->customer->getGroupId();
+		} elseif ($group_id === null) {
+			$row = $this->db->query("SELECT customer_group_id FROM " . DB_PREFIX . "customer WHERE customer_id = '" . (int)$customer_id . "'")->row;
+			$group_id = $row ? (int)$row['customer_group_id'] : 0;
+		}
+
+		$master = (int)$group_id == (int)$this->get('master_group_id');
+		$info = TiarecolorSettings::level($this->get($master ? 'discount_master' : 'discount_retail', array()), $this->paidSum($customer_id));
+		$info['master'] = $master;
+		$info['active'] = (bool)$this->get('discount_status');
+
+		if (!$info['active']) {
+			$info['percent'] = 0;
+		}
+
+		return $info;
+	}
+
+	// 2.5 → «2,5»; 2 → «2»
+	public function pct($value) {
+		return rtrim(rtrim(number_format((float)$value, 2, ',', ''), '0'), ',');
+	}
+
 	/* Вміст інформаційної сторінки з редактора «Сторінки» (oc_tiarecolor_page); null — ще не зберігали (тоді вміст з вёрстки) */
 	public function page($key) {
 		$query = $this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "tiarecolor_page'");

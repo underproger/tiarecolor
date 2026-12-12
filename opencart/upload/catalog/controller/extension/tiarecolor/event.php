@@ -798,11 +798,11 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		if ($key == 'loyalty') {
-			// рівні — ті самі, за якими сайт нараховує beauty coins (налаштування теми → «Бонуси й майстри»)
+			// рівні накопичувальної знижки для роздрібних покупців — ті самі, що діють у кошику (налаштування теми → «Бонуси й майстри»)
 			$levels = array();
 
-			foreach ((array)$m->get('coins_levels', array()) as $level) {
-				if (isset($level[0], $level[1]) && (float)$level[0] > 0 && (float)$level[1] > 0) {
+			foreach ((array)$m->get('discount_retail', array()) as $level) {
+				if (isset($level[0], $level[1]) && (float)$level[0] >= 0 && (float)$level[1] > 0) {
 					$levels[] = array((float)$level[0], (float)$level[1]);
 				}
 			}
@@ -906,6 +906,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$summary['checkout'] = $this->url->link('extension/tiarecolor/checkout', '', true);
 		$summary['catalog'] = $tc['links']['latest'];
 		$summary['loyalty'] = isset($tc['info']['loyalty']) ? $tc['info']['loyalty']['href'] : '';
+		$summary['note'] = $this->levelNote();
 
 		$data['tc'] = $tc;
 		$data['tc_cart'] = $summary;
@@ -1007,6 +1008,76 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			// скасовано / повернено після нарахування
 			$this->db->query("DELETE FROM " . DB_PREFIX . "customer_reward WHERE customer_reward_id = '" . (int)$existing->row['customer_reward_id'] . "'");
 		}
+	}
+
+	/* ---------- Накопичувальна знижка: тексти для кабінету й кошика ---------- */
+	private function grn($value) {
+		return number_format(ceil((float)$value), 0, '', "\xc2\xa0") . "\xc2\xa0грн";
+	}
+
+	// банер «Ваша знижка» в кабінеті (як у макеті account.html); null — знижка вимкнена
+	private function levelBanner() {
+		$m = $this->model_extension_tiarecolor_theme;
+		$level = $m->level();
+
+		if (!$level || !$level['active'] || !$level['count']) {
+			return null;
+		}
+
+		$nb = "\xc2\xa0";
+		$scope = $m->get('discount_skip_special') ? 'діє на всі товари, крім акційних, автоматично' : 'діє на всі замовлення автоматично';
+
+		if ($level['level'] && $level['next_from']) {
+			$text = 'Рівень ' . $level['level'] . ' з ' . $level['count'] . ' — ' . $scope . '. До знижки ' . $m->pct($level['next_percent']) . $nb . '% залишилось покупок на ' . $this->grn($level['left']) . '.';
+		} elseif ($level['level']) {
+			$text = 'Рівень ' . $level['level'] . ' з ' . $level['count'] . ' — максимальна знижка, ' . $scope . '.';
+		} else {
+			$text = 'Знижка ' . $m->pct($level['next_percent']) . $nb . '% — після оплачених покупок на ' . $this->grn($level['next_from']) . '. Залишилось ' . $this->grn($level['left']) . '.';
+		}
+
+		return array(
+			'percent' => $m->pct($level['percent']),
+			'level'   => $level['level'],
+			'count'   => $level['count'],
+			'text'    => $text
+		);
+	}
+
+	// примітка під підсумком у кошику
+	private function levelNote() {
+		$m = $this->model_extension_tiarecolor_theme;
+		$level = $m->level();
+		$nb = "\xc2\xa0";
+
+		if ($level && $level['active'] && $level['count']) {
+			if ($level['percent'] > 0 && $level['next_from']) {
+				return 'Ваша накопичувальна знижка ' . $m->pct($level['percent']) . $nb . '% уже врахована. До знижки ' . $m->pct($level['next_percent']) . $nb . '% залишилось покупок на ' . $this->grn($level['left']) . '.';
+			}
+
+			if ($level['percent'] > 0) {
+				return 'Ваша накопичувальна знижка ' . $m->pct($level['percent']) . $nb . '% уже врахована.';
+			}
+
+			return 'До накопичувальної знижки ' . $m->pct($level['next_percent']) . $nb . '% залишилось покупок на ' . $this->grn($level['left']) . '.';
+		}
+
+		if (!$this->customer->isLogged() && $m->get('discount_status')) {
+			$max = 0;
+
+			foreach ((array)$m->get('discount_retail', array()) as $row) {
+				$max = max($max, (float)$row[1]);
+			}
+
+			if ($max > 0) {
+				return 'Накопичувальна знижка до ' . $m->pct($max) . $nb . '% — для покупців з акаунтом.';
+			}
+		}
+
+		if ($m->get('coins_status') && $this->customer->isLogged() && !($level && $level['master'])) {
+			return 'За це замовлення нарахуємо beauty coins.';
+		}
+
+		return '';
 	}
 
 	/* controller/checkout/success/before — номер замовлення, поки OpenCart не очистив сесію */
@@ -1142,6 +1213,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$stats = $acc->orderStats();
 				$tc_acc['stats'] = array('paid' => $amount($stats['paid']), 'count' => $stats['count'], 'wishlist' => $m->wishlistCount());
 				$tc_acc['coins'] = $this->customer->getRewardPoints();
+				$tc_acc['coins_on'] = (bool)$m->get('coins_status');
+				$tc_acc['level'] = $this->levelBanner();
 				$tc_acc['orders'] = $acc->orders(0, 3);
 
 				if ($master) {

@@ -251,6 +251,24 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 		$data['informations'] = $this->model_catalog_information->getInformations(array('sort' => 'id.title'));
 
+		// накопичувальна знижка
+		$data['discount_status'] = (int)$s['discount_status'];
+		$data['discount_skip_special'] = (int)$s['discount_skip_special'];
+		$data['discount_statuses'] = array_map('intval', (array)$s['discount_statuses']);
+
+		foreach (array('discount_retail', 'discount_master') as $key) {
+			$data[$key] = array();
+
+			foreach (array_pad(array_values((array)$s[$key]), 6, array('', '')) as $level) {
+				$data[$key][] = array('from' => isset($level[0]) ? $level[0] : '', 'percent' => isset($level[1]) ? $level[1] : '');
+			}
+		}
+
+		$this->load->model('localisation/order_status');
+		$data['order_statuses'] = $this->model_localisation_order_status->getOrderStatuses();
+		$data['level_total_status'] = (int)$this->config->get('total_tiarecolor_level_status');
+		$data['level_total_link'] = $this->link('marketplace/extension', 'type=total');
+
 		// майстри
 		$data['coins_status'] = (int)$s['coins_status'];
 		$data['coins_levels'] = array();
@@ -439,22 +457,42 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			}
 		}
 
-		// beauty coins
-		$out['coins_status'] = !empty($p['coins_status']) ? 1 : 0;
-		$out['coins_levels'] = array();
+		// рівні: [[від суми, %], …] за зростанням суми; порожні рядки й 0 % відкидаються
+		$levels = function ($key) use ($rows) {
+			$out = array();
 
-		foreach ($rows('coins_levels') as $level) {
-			$from = isset($level['from']) ? (float)str_replace(array(' ', ','), array('', '.'), $level['from']) : 0;
-			$percent = isset($level['percent']) ? (float)str_replace(',', '.', $level['percent']) : 0;
+			foreach ($rows($key) as $level) {
+				$from = isset($level['from']) ? (float)str_replace(array(' ', "\xc2\xa0", ','), array('', '', '.'), $level['from']) : 0;
+				$percent = isset($level['percent']) ? (float)str_replace(',', '.', $level['percent']) : 0;
 
-			if ($percent > 0 && $level['from'] !== '') {
-				$out['coins_levels'][] = array($from, $percent);
+				if ($percent > 0 && isset($level['from']) && trim($level['from']) !== '') {
+					$out[] = array($from, min(100, $percent));
+				}
+			}
+
+			usort($out, function ($a, $b) {
+				return $a[0] < $b[0] ? -1 : ($a[0] > $b[0] ? 1 : 0);
+			});
+
+			return $out;
+		};
+
+		// накопичувальна знижка
+		$out['discount_status'] = !empty($p['discount_status']) ? 1 : 0;
+		$out['discount_skip_special'] = !empty($p['discount_skip_special']) ? 1 : 0;
+		$out['discount_retail'] = $levels('discount_retail');
+		$out['discount_master'] = $levels('discount_master');
+		$out['discount_statuses'] = array();
+
+		foreach (isset($p['discount_statuses']) && is_array($p['discount_statuses']) ? $p['discount_statuses'] : array() as $status_id) {
+			if ((int)$status_id) {
+				$out['discount_statuses'][] = (int)$status_id;
 			}
 		}
 
-		usort($out['coins_levels'], function ($a, $b) {
-			return $a[0] < $b[0] ? -1 : ($a[0] > $b[0] ? 1 : 0);
-		});
+		// beauty coins
+		$out['coins_status'] = !empty($p['coins_status']) ? 1 : 0;
+		$out['coins_levels'] = $levels('coins_levels');
 
 		// майстри
 		$out['master_group_id'] = isset($p['master_group_id']) ? (int)$p['master_group_id'] : 2;
@@ -492,6 +530,10 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			$this->error['referral_commission'] = $this->language->get('error_commission');
 		}
 
+		if (!empty($p['discount_status']) && empty($p['discount_statuses'])) {
+			$this->error['discount_statuses'] = 'Оберіть хоча б один статус — інакше жодне замовлення не рахується оплаченим і знижка не діє.';
+		}
+
 		if (!empty($p['hero']) && is_array($p['hero'])) {
 			foreach ($p['hero'] as $slide) {
 				if (empty($slide['image']) && !empty($slide['title'])) {
@@ -522,7 +564,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$key = isset($this->request->get['key']) ? (string)$this->request->get['key'] : '';
 
 		if (!isset($labels[$key])) {
-			$this->response->redirect($this->link('extension/module/tiarecolor', 'tab=pages'));
+			$this->response->redirect($this->link('extension/module/tiarecolor', 'tab=tab-pages'));
 		}
 
 		$m = $this->model_extension_module_tiarecolor;
@@ -600,16 +642,16 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$data['sprite'] = $this->pageSprite();
 		$data['placeholder'] = $this->model_tool_image->resize('no_image.png', 100, 100);
 		$data['summernote'] = $this->language->get('summernote');
-		$data['coins'] = $key == 'loyalty' ? $this->link('extension/module/tiarecolor', 'tab=masters') : '';
+		$data['coins'] = $key == 'loyalty' ? $this->link('extension/module/tiarecolor', 'tab=tab-masters') : '';
 
 		$data['breadcrumbs'] = array(
 			array('text' => $this->language->get('text_home'), 'href' => $this->link('common/dashboard')),
-			array('text' => $this->language->get('heading_title'), 'href' => $this->link('extension/module/tiarecolor', 'tab=pages')),
+			array('text' => $this->language->get('heading_title'), 'href' => $this->link('extension/module/tiarecolor', 'tab=tab-pages')),
 			array('text' => $labels[$key], 'href' => $this->link('extension/module/tiarecolor/page', 'key=' . $key))
 		);
 
 		$data['action'] = $this->link('extension/module/tiarecolor/page', 'key=' . $key);
-		$data['back'] = $this->link('extension/module/tiarecolor', 'tab=pages');
+		$data['back'] = $this->link('extension/module/tiarecolor', 'tab=tab-pages');
 		$data['user_token'] = $this->session->data['user_token'];
 
 		$data['header'] = $this->load->controller('common/header');
