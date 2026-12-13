@@ -1,0 +1,6 @@
+<p style="{{ m.label }}">Повернення №{{ return_id }} · {{ date_added }}</p>
+<h1 class="tc-h1" style="{{ m.h1 }}">Статус повернення оновлено</h1>
+<p style="{{ m.p }}">Новий статус вашого запиту на повернення:</p>
+<p style="margin:0 0 24px;"><span style="{{ m.badge }}font-size:14px;padding:8px 16px;">{{ return_status }}</span></p>
+{% if comment %}<div style="{{ m.note }}">{{ comment|e|nl2br }}</div>{% endif %}
+<p style="{{ m.small }}margin-top:22px;text-align:center;">Питання щодо повернення? Телефонуйте {% if brand.phone %}<a href="{{ brand.phone_href }}" style="color:#222222;text-decoration:none;font-weight:700;white-space:nowrap;">{{ brand.phone }}</a>{% endif %} або просто дайте відповідь на цей лист.</p>

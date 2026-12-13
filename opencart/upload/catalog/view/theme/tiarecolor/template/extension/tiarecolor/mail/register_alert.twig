@@ -1,0 +1,7 @@
+<p style="{{ m.label }}">Реєстрація на сайті</p>
+<h1 class="tc-h1" style="{{ m.h1 }}">Новий покупець</h1>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;"><tr><td bgcolor="#f9f6f4" style="{{ m.card }}padding:18px 20px;">
+  <p style="{{ m.label }}">Дані</p>
+  <p style="{{ m.td }}margin:0;"><b>{{ firstname }} {{ lastname }}</b>{% if customer_group %}<br><span style="{{ m.muted }}">Група: {{ customer_group }}</span>{% endif %}<br><a href="mailto:{{ email }}" style="color:#222222;">{{ email }}</a>{% if telephone %} · <a href="tel:{{ telephone }}" style="color:#222222;">{{ telephone }}</a>{% endif %}</p>
+</td></tr></table>
+{% if tc_admin %}<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="{{ tc_admin }}" style="{{ m.btn }}">Відкрити в адмінці</a></p>{% endif %}

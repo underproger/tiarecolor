@@ -1,0 +1,14 @@
+<h1 class="tc-h1" style="{{ m.h1 }}">Вітаємо в {{ brand.name }}!</h1>
+<p style="{{ m.p }}">Ваш акаунт створено. Дякуємо, що обрали професійну косметику для волосся від {{ brand.name }}.</p>
+{% if approval %}<div style="{{ m.note }}">Акаунт запрацює після перевірки адміністратором — ми повідомимо листом.</div>{% endif %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px;"><tr><td bgcolor="#f9f6f4" style="{{ m.card }}padding:20px 22px;">
+  <p style="{{ m.label }}">Що тепер доступно в кабінеті</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0;">
+  {% for line in tc_perks %}
+  <tr><td width="18" valign="top" style="padding:{% if loop.first %}6px{% else %}12px{% endif %} 0 0;font-size:0;line-height:0;"><span style="display:inline-block;width:8px;height:8px;margin-top:6px;border-radius:50%;background:#e5a1a2;"></span></td>
+  <td valign="top" style="padding:{% if loop.first %}4px{% else %}10px{% endif %} 0 0;{{ m.td }}">{{ line }}</td></tr>
+  {% endfor %}
+  </table>
+</td></tr></table>
+{% if tc_account %}<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="{{ tc_account }}" style="{{ m.btn }}">Перейти в кабінет</a></p>{% endif %}
+{% if tc_loyalty %}<p style="{{ m.small }}margin-top:18px;text-align:center;"><a href="{{ tc_loyalty }}" style="color:#222222;">Як працює програма лояльності</a></p>{% endif %}

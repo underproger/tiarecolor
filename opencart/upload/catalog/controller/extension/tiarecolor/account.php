@@ -178,48 +178,51 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 
 			$this->model_extension_tiarecolor_account->saveVerification($request);
 
-			// лист адміністратору: дані заявки + документи вкладенням
-			$text  = "Заявка на верифікацію майстра\n\n";
-			$text .= 'Покупець: ' . html_entity_decode($request['name'], ENT_QUOTES, 'UTF-8') . ' (' . $this->customer->getEmail() . ', ID ' . $this->customer->getId() . ")\n";
-			$text .= 'Телефон: ' . html_entity_decode($request['phone'], ENT_QUOTES, 'UTF-8') . "\n";
-			$text .= 'Салон / студія: ' . html_entity_decode($request['salon'], ENT_QUOTES, 'UTF-8') . "\n";
-			$text .= 'Адреса: ' . html_entity_decode($request['address'], ENT_QUOTES, 'UTF-8') . "\n\n";
-			$text .= "Підтвердити або відхилити: адмінка → Покупці → «Заявки майстрів».\n";
+			// лист адміністратору: дані заявки + документи вкладенням (оформлення сайту — system/library/tiarecolor/mail.php)
+			require_once(DIR_SYSTEM . 'library/tiarecolor/mail.php');
+
+			$this->load->model('extension/tiarecolor/theme');
+
+			$m = TiarecolorMail::styles();
+			$e = function ($value) {
+				return htmlspecialchars(html_entity_decode($value, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+			};
+			$email = $this->customer->getEmail();
+			$tel = preg_replace('/[^\d+]/', '', html_entity_decode($request['phone'], ENT_QUOTES, 'UTF-8'));
+			$base = $this->config->get('config_secure') ? HTTPS_SERVER : HTTP_SERVER;
+
+			$body  = '<p style="' . $m['label'] . '">Заявка майстра · ' . date('d.m.Y H:i') . '</p>';
+			$body .= '<h1 class="tc-h1" style="' . $m['h1'] . '">Верифікація майстра</h1>';
+			$body .= '<p style="' . $m['p'] . '">Покупець надіслав заявку на статус майстра' . ($saved ? ' — документи у вкладенні (' . count($saved) . ')' : '') . '.</p>';
+			$body .= TiarecolorMail::rows(array(
+				'Покупець'       => '<b>' . $e($request['name']) . '</b><br><span style="' . $m['muted'] . '">ID ' . (int)$this->customer->getId() . '</span>',
+				'E-mail'         => '<a href="mailto:' . $e($email) . '" style="' . $m['link'] . '">' . $e($email) . '</a>',
+				'Телефон'        => '<a href="tel:' . $tel . '" style="' . $m['link'] . '">' . $e($request['phone']) . '</a>',
+				'Салон / студія' => $e($request['salon']),
+				'Адреса'         => $e($request['address'])
+			));
+			$body .= '<p style="' . $m['small'] . '">Підтвердити або відхилити: адмінка → Покупці → «Заявки майстрів».</p>';
+			$body .= '<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="' . $e($base . 'admin/') . '" style="' . $m['btn'] . '">Відкрити адмінку</a></p>';
+
+			// вкладення з людськими назвами (у сховищі файли мають випадковий суфікс)
+			$copies = array();
+
+			foreach ($saved as $file) {
+				$copy = DIR_UPLOAD . 'tc-' . token(8) . '-' . preg_replace('/[^\w.\-]+/u', '_', $file['name']);
+
+				if (@copy($file['path'], $copy)) {
+					$copies[] = $copy;
+				}
+			}
 
 			try {
-				$mail = new Mail($this->config->get('config_mail_engine'));
-				$mail->parameter = $this->config->get('config_mail_parameter');
-				$mail->smtp_hostname = $this->config->get('config_mail_smtp_hostname');
-				$mail->smtp_username = $this->config->get('config_mail_smtp_username');
-				$mail->smtp_password = html_entity_decode($this->config->get('config_mail_smtp_password'), ENT_QUOTES, 'UTF-8');
-				$mail->smtp_port = $this->config->get('config_mail_smtp_port');
-				$mail->smtp_timeout = $this->config->get('config_mail_smtp_timeout');
-				$mail->setTo($this->config->get('config_email'));
-				$mail->setFrom($this->config->get('config_email'));
-				$mail->setReplyTo($this->customer->getEmail());
-				$mail->setSender(html_entity_decode($this->config->get('config_name'), ENT_QUOTES, 'UTF-8'));
-				$mail->setSubject('Верифікація майстра: ' . html_entity_decode($request['name'], ENT_QUOTES, 'UTF-8'));
-				$mail->setText($text);
-
-				// вкладення з людськими назвами (у сховищі файли мають випадковий суфікс)
-				$copies = array();
-
-				foreach ($saved as $file) {
-					$copy = DIR_UPLOAD . 'tc-' . token(8) . '-' . preg_replace('/[^\w.\-]+/u', '_', $file['name']);
-
-					if (@copy($file['path'], $copy)) {
-						$mail->addAttachment($copy);
-						$copies[] = $copy;
-					}
-				}
-
-				$mail->send();
-
-				foreach ($copies as $copy) {
-					@unlink($copy);
-				}
+				TiarecolorMail::send($this->config, $this->config->get('config_email'), 'Верифікація майстра: ' . html_entity_decode($request['name'], ENT_QUOTES, 'UTF-8'), TiarecolorMail::layout($this->model_extension_tiarecolor_theme->mailBrand(), 'Верифікація майстра', $body), $email, $copies);
 			} catch (\Exception $e) {
 				$this->log->write('Tiarecolor verify: ' . $e->getMessage());
+			}
+
+			foreach ($copies as $copy) {
+				@unlink($copy);
 			}
 
 			$json['redirect'] = $this->url->link('extension/tiarecolor/account/verify', '', true);

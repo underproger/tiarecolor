@@ -860,6 +860,7 @@ INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecol
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/controller/blog/latest/before','extension/tiarecolor/event/noindexfix',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/controller/checkout/success/before','extension/tiarecolor/event/successbefore',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/model/checkout/order/addOrderHistory/after','extension/tiarecolor/event/coins',1,0);
+INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/view/mail/*/after','extension/tiarecolor/mail/view',1,0);
 DELETE FROM oc_module WHERE code IN ('slideshow','carousel','featured','banner');
 DELETE FROM oc_layout_module WHERE code LIKE 'slideshow%' OR code LIKE 'carousel%' OR code LIKE 'featured.%' OR code LIKE 'banner%' OR code='category' OR code='0';
 DELETE FROM oc_layout_module WHERE layout_id IN (1,2,3) AND (code LIKE 'featured_article%' OR code LIKE 'featured_product%');
@@ -896,6 +897,7 @@ UPDATE oc_setting SET code='tiarecolor_theme' WHERE store_id=0 AND `key`='module
 DELETE FROM oc_event WHERE code='tiarecolor_admin';
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/view/common/column_left/before','extension/module/tiarecolor/menu',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/view/catalog/information_form/after','extension/module/tiarecolor/infonotice',1,0);
+INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/view/mail/*/after','extension/tiarecolor/mail/view',1,0);
 CREATE TABLE IF NOT EXISTS `oc_tiarecolor_verify` (`customer_id` int(11) NOT NULL, `status` varchar(16) NOT NULL DEFAULT 'wait', `data` mediumtext NOT NULL, `reason` text NOT NULL, `date_added` datetime NOT NULL, `date_modified` datetime NOT NULL, PRIMARY KEY (`customer_id`), KEY `status` (`status`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 CREATE TABLE IF NOT EXISTS `oc_tiarecolor_page` (`page_key` varchar(32) NOT NULL, `data` mediumtext NOT NULL, `date_modified` datetime NOT NULL, PRIMARY KEY (`page_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 UPDATE oc_event SET action='extension/tiarecolor/mailsafe/order' WHERE code='mail_order_add' AND action='mail/order';

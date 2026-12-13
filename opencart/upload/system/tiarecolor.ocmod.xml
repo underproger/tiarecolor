@@ -1,19 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <modification>
-  <name>Tiarecolor — оптова ціна разом з акцією</name>
+  <name>Tiarecolor — оптова ціна разом з акцією, листи в оформленні сайту</name>
   <code>tiarecolor_cart</code>
-  <version>1.0</version>
+  <version>1.1</version>
   <author>Tiarecolor</author>
   <link></link>
   <!--
     OpenCart: якщо в товару є акційна ціна, вона завжди перекриває оптову («від 10 шт.»), навіть коли оптова нижча.
     Тут акція застосовується, лише якщо вона дешевша за оптову для цієї кількості — покупець отримує меншу з двох цін.
+    Листи: OpenCart надсилає більшість листів як текст. Тема підставляє замість тексту HTML-лист в оформленні сайту,
+    а тут він переноситься в HTML-частину листа і додається текстова версія (system/library/tiarecolor/mail.php).
     Після завантаження файлу: Розширення → Модифікатори → «Оновити».
   -->
   <file path="system/library/cart/cart.php">
     <operation>
       <search><![CDATA[if ($product_special_query->num_rows) {]]></search>
       <add position="replace"><![CDATA[if ($product_special_query->num_rows && (!$product_discount_query->num_rows || (float)$product_special_query->row['price'] < (float)$price)) {]]></add>
+    </operation>
+  </file>
+  <file path="system/library/mail.php">
+    <operation>
+      <search><![CDATA[foreach (get_object_vars($this) as $key => $value) {]]></search>
+      <add position="before"><![CDATA[		// TiarecolorMail: HTML-лист теми, переданий як текст, → HTML-частина + текстова версія
+		if (is_file(DIR_SYSTEM . 'library/tiarecolor/mail.php')) {
+			require_once(DIR_SYSTEM . 'library/tiarecolor/mail.php');
+			list($this->text, $this->html, $this->subject) = \TiarecolorMail::parts($this->text, $this->html, $this->subject);
+		}
+]]></add>
     </operation>
   </file>
 </modification>

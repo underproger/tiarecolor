@@ -959,39 +959,37 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$this->decide('delete');
 	}
 
-	// лист покупцю про рішення
+	// лист покупцю про рішення (оформлення сайту — system/library/tiarecolor/mail.php)
 	private function notify($request, $action, $reason) {
-		$store = html_entity_decode($this->config->get('config_name'), ENT_QUOTES, 'UTF-8');
-		$url = ($this->config->get('config_secure') ? HTTPS_CATALOG : HTTP_CATALOG) . 'index.php?route=extension/tiarecolor/account/verify';
-		$name = html_entity_decode($request['firstname'], ENT_QUOTES, 'UTF-8');
+		require_once(DIR_SYSTEM . 'library/tiarecolor/mail.php');
+
+		$m = TiarecolorMail::styles();
+		$settings = $this->upgrade($this->model_extension_module_tiarecolor->getSettings());
+		$brand = TiarecolorMail::brand($settings, $this->config->get('config_name'), $this->config->get('config_secure') ? HTTPS_CATALOG : HTTP_CATALOG);
+		$url = $brand['url'] . 'index.php?route=extension/tiarecolor/account/verify';
+		$e = function ($value) {
+			return htmlspecialchars(html_entity_decode($value, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+		};
+		$name = $e($request['firstname']);
 
 		if ($action == 'approve') {
-			$subject = $store . ': статус майстра підтверджено';
-			$text  = 'Вітаємо, ' . $name . "!\n\n";
-			$text .= 'Ваш статус майстра на ' . $store . " підтверджено. Тепер у каталозі й кошику діють ціни майстра, а в кабінеті — реферальна програма та бонуси.\n\n";
-			$text .= 'Кабінет: ' . $url . "\n";
+			$subject = 'Статус майстра підтверджено';
+			$body  = '<p style="' . $m['label'] . '">Верифікація майстра</p>';
+			$body .= '<h1 class="tc-h1" style="' . $m['h1'] . '">Статус майстра підтверджено</h1>';
+			$body .= '<p style="' . $m['p'] . '">' . $name . ', вітаємо! Тепер у каталозі й кошику діють ціни майстра' . (!empty($settings['discount_status']) ? ', а в кабінеті — накопичувальна знижка для майстрів' : '') . '.</p>';
+			$body .= '<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="' . $e($brand['links']['account']) . '" style="' . $m['btn'] . '">Перейти в кабінет</a></p>';
 		} else {
-			$subject = $store . ': заявку на статус майстра відхилено';
-			$text  = 'Вітаємо, ' . $name . "!\n\n";
-			$text .= "На жаль, заявку на статус майстра відхилено.\n";
-			$text .= 'Причина: ' . html_entity_decode($reason, ENT_QUOTES, 'UTF-8') . "\n\n";
-			$text .= 'Ви можете виправити дані й подати заявку повторно в кабінеті: ' . $url . "\n";
+			$subject = 'Заявку на статус майстра відхилено';
+			$body  = '<p style="' . $m['label'] . '">Верифікація майстра</p>';
+			$body .= '<h1 class="tc-h1" style="' . $m['h1'] . '">Заявку відхилено</h1>';
+			$body .= '<p style="' . $m['p'] . '">' . $name . ', на жаль, ми не змогли підтвердити статус майстра.</p>';
+			$body .= '<div style="' . $m['note'] . '"><b>Причина:</b><br>' . nl2br($e($reason), false) . '</div>';
+			$body .= '<p style="' . $m['p'] . '">Виправте дані й подайте заявку повторно — це займе кілька хвилин.</p>';
+			$body .= '<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="' . $e($url) . '" style="' . $m['btn'] . '">Подати заявку повторно</a></p>';
 		}
 
 		try {
-			$mail = new Mail($this->config->get('config_mail_engine'));
-			$mail->parameter = $this->config->get('config_mail_parameter');
-			$mail->smtp_hostname = $this->config->get('config_mail_smtp_hostname');
-			$mail->smtp_username = $this->config->get('config_mail_smtp_username');
-			$mail->smtp_password = html_entity_decode($this->config->get('config_mail_smtp_password'), ENT_QUOTES, 'UTF-8');
-			$mail->smtp_port = $this->config->get('config_mail_smtp_port');
-			$mail->smtp_timeout = $this->config->get('config_mail_smtp_timeout');
-			$mail->setTo($request['email']);
-			$mail->setFrom($this->config->get('config_email'));
-			$mail->setSender($store);
-			$mail->setSubject($subject);
-			$mail->setText($text);
-			$mail->send();
+			TiarecolorMail::send($this->config, $request['email'], $subject, TiarecolorMail::layout($brand, $subject, $body, $action == 'approve' ? 'Ціни майстра вже діють у каталозі та кошику.' : 'Подайте заявку повторно з виправленими даними.'));
 		} catch (Exception $e) {
 			$this->log->write('Tiarecolor: лист покупцю не надіслано — ' . $e->getMessage());
 		}

@@ -1,0 +1,10 @@
+<h1 class="tc-h1" style="{{ m.h1 }}">Баланс змінено</h1>
+<p style="{{ m.p }}">{% if tc_minus %}З вашого рахунку в {{ brand.name }} списано{% else %}На ваш рахунок у {{ brand.name }} зараховано{% endif %} <b style="white-space:nowrap;">{{ amount|replace({'-': ''}) }}</b>.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;"><tr>
+  <td class="tc-col" bgcolor="#f9f6f4" width="250" valign="top" style="{{ m.card }}width:210px;padding:18px 20px;"><p style="{{ m.label }}">Сума</p>
+  <p style="{{ m.font }}margin:0;font-size:20px;font-weight:700;">{{ amount }}</p></td>
+  <td class="tc-gap" width="12" style="width:12px;min-width:12px;font-size:0;line-height:0;">&nbsp;</td>
+  <td class="tc-col" bgcolor="#f9f6f4" width="250" valign="top" style="{{ m.card }}width:210px;padding:18px 20px;"><p style="{{ m.label }}">Баланс зараз</p>
+  <p style="{{ m.font }}margin:0;font-size:20px;font-weight:700;">{{ total }}</p></td>
+</tr></table>
+{% if brand.links.account %}<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="{{ brand.links.account }}" style="{{ m.btn }}">Перейти в кабінет</a></p>{% endif %}

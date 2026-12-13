@@ -148,6 +148,7 @@ class ModelExtensionModuleTiarecolor extends Model {
 		$this->db->query("DELETE FROM " . DB_PREFIX . "event WHERE code = 'tiarecolor_admin'");
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/common/column_left/before', action = 'extension/module/tiarecolor/menu', status = '1', sort_order = '0'");
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/catalog/information_form/after', action = 'extension/module/tiarecolor/infonotice', status = '1', sort_order = '0'");
+		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/mail/*/after', action = 'extension/tiarecolor/mail/view', status = '1', sort_order = '0'");
 	}
 
 	public function deleteEvents() {

@@ -1,0 +1,50 @@
+{% set show_model = true %}
+<p style="{{ m.label }}">Нове замовлення · {{ date_added }}</p>
+<h1 class="tc-h1" style="{{ m.h1 }}">Замовлення №{{ order_id }}</h1>
+<p style="{{ m.p }}margin-bottom:22px;">Статус: <span style="{{ m.badge }}">{{ order_status }}</span></p>
+{% if tc_order %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;"><tr><td bgcolor="#f9f6f4" style="{{ m.card }}padding:18px 20px;">
+  <p style="{{ m.label }}">Покупець</p>
+  <p style="{{ m.td }}margin:0;"><b>{{ tc_order.name }}</b><br><a href="{{ tc_order.phone_href }}" style="color:#222222;">{{ tc_order.phone }}</a>{% if tc_order.email %} · <a href="mailto:{{ tc_order.email }}" style="color:#222222;">{{ tc_order.email }}</a>{% endif %}</p>
+</td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;"><tr>
+  <td class="tc-col" bgcolor="#f9f6f4" width="250" valign="top" style="{{ m.card }}width:210px;padding:18px 20px;"><p style="{{ m.label }}">Доставка</p>
+  <p style="{{ m.td }}margin:0;">{{ tc_order.shipping }}{% if tc_order.address %}<br><span style="{{ m.muted }}">{{ tc_order.address }}</span>{% endif %}</p></td>
+  <td class="tc-gap" width="12" style="width:12px;min-width:12px;font-size:0;line-height:0;">&nbsp;</td>
+  <td class="tc-col" bgcolor="#f9f6f4" width="250" valign="top" style="{{ m.card }}width:210px;padding:18px 20px;"><p style="{{ m.label }}">Оплата</p>
+  <p style="{{ m.td }}margin:0;">{{ tc_order.payment }}</p></td>
+</tr></table>
+{% if tc_order.comment %}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;"><tr><td bgcolor="#f9f6f4" style="{{ m.card }}padding:18px 20px;">
+  <p style="{{ m.label }}">Коментар покупця</p>
+  <p style="{{ m.td }}margin:0;">{{ tc_order.comment|e|nl2br }}</p>
+</td></tr></table>{% endif %}
+<p style="{{ m.h2 }}margin:14px 0 0;">Товари · {{ tc_order.count }} шт.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0;">
+  {% for item in tc_order.items %}
+  <tr>
+    <td width="76" valign="top" style="padding:16px 0;{% if not loop.first %}{{ m.line }}{% endif %}">{% if item.href %}<a href="{{ item.href }}">{% endif %}<img src="{{ item.thumb }}" width="64" height="64" alt="" style="{{ m.thumb }}">{% if item.href %}</a>{% endif %}</td>
+    <td valign="top" style="padding:16px 12px 16px 0;{% if not loop.first %}{{ m.line }}{% endif %}{{ m.td }}">
+      {% if item.brand %}<div style="{{ m.label }}margin:0 0 4px;">{{ item.brand }}</div>{% endif %}
+      {% if item.href %}<a href="{{ item.href }}" style="color:#222222;text-decoration:none;">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}
+      {% if item.options %}<div style="{{ m.muted }}margin-top:4px;">{{ item.options }}</div>{% endif %}
+      <div style="{{ m.muted }}margin-top:6px;">{{ item.quantity }} × {{ item.price }}{% if show_model and item.model %} · арт. {{ item.model }}{% endif %}</div>
+    </td>
+    <td valign="top" align="right" style="padding:16px 0;{% if not loop.first %}{{ m.line }}{% endif %}{{ m.td }}font-weight:700;white-space:nowrap;">{{ item.total }}</td>
+  </tr>
+  {% endfor %}
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 26px;{{ m.line }}">
+  {% for t in tc_order.totals %}{% if t.code == 'total' %}
+  <tr>
+    <td style="padding:16px 0 0;{{ m.font }}font-size:18px;line-height:22px;font-weight:700;color:#0e0e0e;">До сплати</td>
+    <td align="right" style="padding:16px 0 0;{{ m.font }}font-size:22px;line-height:26px;font-weight:700;color:#0e0e0e;white-space:nowrap;">{{ t.text }}</td>
+  </tr>
+  {% else %}
+  <tr>
+    <td style="padding:{% if loop.first %}16px{% else %}8px{% endif %} 0 0;{{ m.td }}color:#78838f;">{{ t.title }}</td>
+    <td align="right" style="padding:{% if loop.first %}16px{% else %}8px{% endif %} 0 0;{{ m.td }}font-weight:700;white-space:nowrap;{% if t.minus %}{{ m.accent }}{% endif %}">{{ t.text }}</td>
+  </tr>
+  {% endif %}{% endfor %}
+</table>
+{% if tc_order.admin %}<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="{{ tc_order.admin }}" style="{{ m.btn }}">Відкрити в адмінці</a></p>{% endif %}
+{% endif %}

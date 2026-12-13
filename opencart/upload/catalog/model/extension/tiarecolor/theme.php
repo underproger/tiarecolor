@@ -25,6 +25,20 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return $this->settings;
 	}
 
+	/* ---------- Листи: бренд для шапки й підвалу (system/library/tiarecolor/mail.php) ---------- */
+	public function mailBrand() {
+		require_once(DIR_SYSTEM . 'library/tiarecolor/mail.php');
+
+		$url = $this->config->get('config_secure') ? $this->config->get('config_ssl') : $this->config->get('config_url');
+		$links = $this->links();
+
+		return TiarecolorMail::brand($this->settings(), $this->config->get('config_name'), $url ? $url : HTTP_SERVER, array(
+			'catalog' => $links['latest'],
+			'sale'    => $links['special'],
+			'account' => $links['account']
+		));
+	}
+
 	/* ---------- Накопичувальна знижка ---------- */
 	// статуси оплачених замовлень (налаштування теми → «Бонуси й майстри»)
 	public function paidStatuses() {

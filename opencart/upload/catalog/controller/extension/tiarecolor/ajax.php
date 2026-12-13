@@ -543,25 +543,30 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		}
 
 		if (!$json) {
-			$text  = 'Ім’я: ' . html_entity_decode($name, ENT_QUOTES, 'UTF-8') . "\n";
-			$text .= 'Телефон: ' . html_entity_decode($phone, ENT_QUOTES, 'UTF-8') . "\n\n";
-			$text .= html_entity_decode($message, ENT_QUOTES, 'UTF-8');
+			require_once(DIR_SYSTEM . 'library/tiarecolor/mail.php');
+
+			$this->load->model('extension/tiarecolor/theme');
+
+			$m = TiarecolorMail::styles();
+			$e = function ($value) {
+				return htmlspecialchars(html_entity_decode($value, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+			};
+			$tel = preg_replace('/[^\d+]/', '', html_entity_decode($phone, ENT_QUOTES, 'UTF-8'));
+			$body  = '<p style="' . $m['label'] . '">Форма «Контакти» · ' . date('d.m.Y H:i') . '</p>';
+			$body .= '<h1 class="tc-h1" style="' . $m['h1'] . '">Повідомлення з сайту</h1>';
+			$body .= TiarecolorMail::rows(array(
+				'Ім’я'    => '<b>' . $e($name) . '</b>',
+				'Телефон' => '<a href="tel:' . $tel . '" style="' . $m['link'] . '">' . $e($phone) . '</a>'
+			));
+
+			if ($message !== '') {
+				$body .= '<p style="' . $m['h2'] . '">Повідомлення</p><p style="' . $m['p'] . '">' . nl2br($e($message), false) . '</p>';
+			}
+
+			$body .= '<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="tel:' . $tel . '" style="' . $m['btn'] . '">Зателефонувати</a></p>';
 
 			try {
-				$mail = new Mail($this->config->get('config_mail_engine'));
-				$mail->parameter = $this->config->get('config_mail_parameter');
-				$mail->smtp_hostname = $this->config->get('config_mail_smtp_hostname');
-				$mail->smtp_username = $this->config->get('config_mail_smtp_username');
-				$mail->smtp_password = html_entity_decode($this->config->get('config_mail_smtp_password'), ENT_QUOTES, 'UTF-8');
-				$mail->smtp_port = $this->config->get('config_mail_smtp_port');
-				$mail->smtp_timeout = $this->config->get('config_mail_smtp_timeout');
-
-				$mail->setTo($this->config->get('config_email'));
-				$mail->setFrom($this->config->get('config_email'));
-				$mail->setSender(html_entity_decode($this->config->get('config_name'), ENT_QUOTES, 'UTF-8'));
-				$mail->setSubject('Повідомлення з сайту: ' . html_entity_decode($name, ENT_QUOTES, 'UTF-8'));
-				$mail->setText($text);
-				$mail->send();
+				TiarecolorMail::send($this->config, $this->config->get('config_email'), 'Повідомлення з сайту: ' . html_entity_decode($name, ENT_QUOTES, 'UTF-8'), TiarecolorMail::layout($this->model_extension_tiarecolor_theme->mailBrand(), 'Повідомлення з сайту', $body));
 
 				$json['success'] = true;
 			} catch (\Exception $e) {

@@ -1,0 +1,4 @@
+<h1 class="tc-h1" style="{{ m.h1 }}">Відновлення пароля</h1>
+<p style="{{ m.p }}">Запит на зміну пароля до адмінки {{ brand.name }}. Щоб задати новий пароль, натисніть кнопку:</p>
+{% if reset %}<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="{{ reset }}" style="{{ m.btn }}">Створити новий пароль</a></p>{% endif %}
+<p style="{{ m.small }}margin-top:24px;">Якщо ви не надсилали запит — проігноруйте цей лист.{% if ip %} IP: {{ ip }}.{% endif %}</p>
