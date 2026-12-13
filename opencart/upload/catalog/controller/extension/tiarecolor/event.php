@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026121203';
+		$tc['ver'] = '2026121301';
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
 		$tc['topbar'] = $m->get('topbar');
@@ -171,7 +171,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'product/category' => 'page-catalog', 'product/search' => 'page-catalog', 'product/special' => 'page-catalog',
 			'product/manufacturer/info' => 'page-catalog', 'product/product' => 'page-product',
 			'checkout/cart' => 'page-cart', 'checkout/checkout' => 'page-checkout', 'information/contact' => 'page-contacts',
-			'information/information' => 'page-info', 'product/manufacturer' => 'page-info', 'error/not_found' => 'page-info'
+			'information/information' => 'page-info', 'product/manufacturer' => 'page-info', 'error/not_found' => 'page-info',
+			'blog/latest' => 'page-blog', 'blog/category' => 'page-blog', 'blog/article' => 'page-blog'
 		);
 
 		if (isset($map[$route])) {
@@ -1147,6 +1148,169 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		return $out ? '<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" style="display:none">' . $out . '</svg>' : '';
+	}
+
+	/* ---------- Блог «Навчання та гайди» (стандартний блог ocStore, вигляд — blog.html / article.html) ---------- */
+
+	/* view/blog/latest/before, view/blog/category/before — список: рубрики, перша стаття велика, далі сітка, сторінки */
+	public function blog(&$route, &$data) {
+		$tc = $this->common();
+		$data['tc'] = $tc;
+
+		$this->load->model('extension/tiarecolor/blog');
+		$b = $this->model_extension_tiarecolor_blog;
+
+		$current = 0;
+
+		if ($this->route() == 'blog/category' && isset($this->request->get['blog_category_id'])) {
+			$parts = explode('_', (string)$this->request->get['blog_category_id']);
+			$current = (int)end($parts);
+		}
+
+		$ids = array();
+
+		foreach (isset($data['articles']) ? (array)$data['articles'] : array() as $article) {
+			$ids[] = (int)$article['article_id'];
+		}
+
+		$posts = $b->cards($ids, true);
+		$rubrics = $b->rubrics();
+
+		foreach ($rubrics as &$rubric) {
+			$rubric['active'] = $rubric['id'] == $current;
+		}
+
+		unset($rubric);
+
+		$blog_name = trim((string)$this->config->get('configblog_name')) ?: 'Навчання та гайди';
+
+		if ($current) {
+			$title = isset($data['heading_title']) ? $data['heading_title'] : $blog_name;
+			$sub = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(isset($data['description']) ? $data['description'] : ''), ENT_QUOTES, 'UTF-8')));
+
+			if ($sub === '') {
+				$this->load->model('blog/category');
+				$category = $this->model_blog_category->getCategory($current);
+				$sub = $category ? trim(html_entity_decode($category['meta_description'], ENT_QUOTES, 'UTF-8')) : '';
+			}
+		} else {
+			$title = $blog_name;
+			$sub = trim(html_entity_decode((string)$this->config->get('configblog_meta_description'), ENT_QUOTES, 'UTF-8'));
+		}
+
+		$blog_posts = array();
+
+		foreach ($posts as $post) {
+			$blog_posts[] = array('@type' => 'BlogPosting', 'headline' => $post['name'], 'url' => html_entity_decode($post['href'], ENT_QUOTES, 'UTF-8'), 'datePublished' => $post['datetime'], 'image' => $post['image']);
+		}
+
+		$data['tc_blog'] = array(
+			'eyebrow'    => 'Блог ' . $tc['store'],
+			'title'      => $title,
+			'sub'        => $sub,
+			'all'        => $this->url->link('blog/latest'),
+			'all_active' => !$current,
+			'rubrics'    => $rubrics,
+			'featured'   => $posts ? $posts[0] : null,
+			'posts'      => array_slice($posts, 1),
+			'pager'      => $this->model_extension_tiarecolor_theme->pager(isset($data['pagination']) ? $data['pagination'] : ''),
+			'jsonld'     => $this->ld(array(
+				array('@type' => 'Blog', 'name' => $title . ' — блог ' . $tc['store'], 'url' => $this->pageUrl(), 'blogPost' => $blog_posts),
+				$this->crumbsLd(isset($data['breadcrumbs']) ? $data['breadcrumbs'] : array())
+			))
+		);
+	}
+
+	/* view/blog/article/before — стаття: рубрика, дата, час читання, зміст із H2, теги, товари зі статті, «Читайте також» */
+	public function article(&$route, &$data) {
+		$tc = $this->common();
+		$data['tc'] = $tc;
+
+		$article_id = isset($this->request->get['article_id']) ? (int)$this->request->get['article_id'] : 0;
+
+		$this->load->model('blog/article');
+		$this->load->model('extension/tiarecolor/blog');
+		$b = $this->model_extension_tiarecolor_blog;
+
+		$info = $this->model_blog_article->getArticle($article_id);
+
+		if (!$info) {
+			return;
+		}
+
+		$html = html_entity_decode($info['description'], ENT_QUOTES, 'UTF-8');
+		$body = $b->prepare($html);
+		$rubric = $b->rubricOf($article_id);
+		$cover = $b->cover($info['image'], ModelExtensionTiarecolorBlog::COVER[0], ModelExtensionTiarecolorBlog::COVER[1]);
+		$lead = trim(html_entity_decode($info['meta_description'], ENT_QUOTES, 'UTF-8'));
+		$title = isset($data['heading_title']) ? $data['heading_title'] : $info['name'];
+
+		$related = array();
+
+		foreach (isset($data['articles']) ? (array)$data['articles'] : array() as $row) {
+			$related[] = (int)$row['article_id'];
+		}
+
+		$products = array();
+
+		foreach (isset($data['products']) ? (array)$data['products'] : array() as $row) {
+			$products[] = (int)$row['product_id'];
+		}
+
+		$base = !empty($this->request->server['HTTPS']) ? $this->config->get('config_ssl') : $this->config->get('config_url');
+
+		$data['tc_post'] = array(
+			'title'    => $title,
+			'lead'     => $lead,
+			'rubric'   => $rubric,
+			'date'     => $b->date($info['date_added']),
+			'datetime' => date('Y-m-d', strtotime($info['date_added'])),
+			'minutes'  => $b->minutes($html),
+			'cover'    => $cover,
+			'cover_w'  => ModelExtensionTiarecolorBlog::COVER[0],
+			'cover_h'  => ModelExtensionTiarecolorBlog::COVER[1],
+			'cover_m'  => $b->cover($info['image'], ModelExtensionTiarecolorBlog::COVER_M[0], ModelExtensionTiarecolorBlog::COVER_M[1]),
+			'html'     => $body['html'],
+			'toc'      => $body['toc'],
+			'tags'     => $b->tags($info),
+			'author'   => array('initials' => 'TC', 'name' => 'Команда ' . $tc['store'], 'role' => 'Технологи-колористи'),
+			'products' => $this->model_extension_tiarecolor_theme->cards($products),
+			'catalog'  => $this->url->link('extension/tiarecolor/products'),
+			'related'  => $b->related($article_id, $related, $rubric['id']),
+			'all'      => $this->url->link('blog/latest'),
+			'sprite'   => $this->extraSprite($body['html']),
+			'jsonld'   => $this->ld(array(
+				array(
+					'@type' => 'BlogPosting', 'headline' => $info['name'], 'description' => $lead, 'image' => $cover,
+					'datePublished' => date('Y-m-d', strtotime($info['date_added'])), 'dateModified' => date('Y-m-d', strtotime($info['date_modified'])),
+					'inLanguage' => 'uk', 'mainEntityOfPage' => $this->pageUrl(),
+					'author' => array('@type' => 'Organization', 'name' => $tc['store'], 'url' => $base),
+					'publisher' => array('@type' => 'Organization', 'name' => $tc['store'], 'logo' => array('@type' => 'ImageObject', 'url' => $base . $tc['assets'] . 'icons/icon-512.png'))
+				),
+				$this->crumbsLd(isset($data['breadcrumbs']) ? $data['breadcrumbs'] : array())
+			))
+		);
+	}
+
+	private function pageUrl() {
+		$base = !empty($this->request->server['HTTPS']) ? $this->config->get('config_ssl') : $this->config->get('config_url');
+		$uri = isset($this->request->server['REQUEST_URI']) ? (string)$this->request->server['REQUEST_URI'] : '/';
+
+		return rtrim($base, '/') . '/' . ltrim(strtok($uri, '#'), '/');
+	}
+
+	private function crumbsLd($breadcrumbs) {
+		$items = array();
+
+		foreach (array_values($breadcrumbs) as $i => $crumb) {
+			$items[] = array('@type' => 'ListItem', 'position' => $i + 1, 'name' => $i == 0 ? 'Головна' : html_entity_decode(strip_tags($crumb['text']), ENT_QUOTES, 'UTF-8'), 'item' => html_entity_decode($crumb['href'], ENT_QUOTES, 'UTF-8'));
+		}
+
+		return array('@type' => 'BreadcrumbList', 'itemListElement' => $items);
+	}
+
+	private function ld($graph) {
+		return '<script type="application/ld+json">' . json_encode(array('@context' => 'https://schema.org', '@graph' => $graph), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
 	}
 
 	/* FAQPage для пошуковиків — з блоків <details class="faq-item"> */

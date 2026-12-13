@@ -1,0 +1,70 @@
+{{ header }}
+  {{ tc_post.sprite }}{{ tc_post.jsonld }}
+  <main id="main" class="article-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}<li aria-current="page">{{ breadcrumb.text }}</li>{% else %}<li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}</ol>
+      </nav>
+    </div>
+    <article class="post">
+      <header class="post__head">
+        <div class="post-meta">{% if tc_post.rubric.name %}<a class="post-tag" href="{{ tc_post.rubric.href }}">{{ tc_post.rubric.name }}</a>{% endif %}<time datetime="{{ tc_post.datetime }}">{{ tc_post.date }}</time><span>{{ tc_post.minutes }} хв читання</span></div>
+        <h1 class="post__title">{{ tc_post.title }}</h1>
+        {% if tc_post.lead %}<p class="post__lead">{{ tc_post.lead }}</p>{% endif %}
+        <div class="post__author">
+          <span class="avatar" aria-hidden="true">{{ tc_post.author.initials }}</span>
+          <div><b>{{ tc_post.author.name }}</b><span>{{ tc_post.author.role }}</span></div>
+          <button class="post__share" type="button" data-share><svg class="icon icon--share" aria-hidden="true"><use href="#i-share"></use></svg><span data-share-label>Поділитися</span></button>
+        </div>
+      </header>
+      {% if tc_post.cover %}<figure class="post__cover">
+        <picture>{% if tc_post.cover_m %}<source media="(max-width: 767px)" srcset="{{ tc_post.cover_m }}">{% endif %}<img src="{{ tc_post.cover }}" alt="{{ tc_post.title }}" width="{{ tc_post.cover_w }}" height="{{ tc_post.cover_h }}" fetchpriority="high"></picture>
+      </figure>{% endif %}
+      <div class="post__layout{% if not tc_post.toc %} post__layout--full{% endif %}">
+        {% if tc_post.toc %}<nav class="post__toc" aria-labelledby="toc-title" data-toc>
+          <details class="post__toc-box" open data-toc-box>
+            <summary class="post__toc-title" id="toc-title">Зміст</summary>
+            <ol>{% for item in tc_post.toc %}<li><a href="#{{ item.id }}">{{ item.text }}</a></li>{% endfor %}</ol>
+          </details>
+        </nav>{% endif %}
+        <div class="post__body prose">
+          {{ tc_post.html }}
+          <footer class="post__foot">
+            {% if tc_post.tags %}<div class="post__tags"><span>Теги:</span>{% for tag in tc_post.tags %}<a href="{{ tag.href }}">{{ tag.name }}</a>{% endfor %}</div>{% endif %}
+            <button class="post__share" type="button" data-share><svg class="icon icon--share" aria-hidden="true"><use href="#i-share"></use></svg><span data-share-label>Поділитися статтею</span></button>
+          </footer>
+        </div>
+      </div>
+    </article>
+    {% if tc_post.products %}
+    <section class="section section--beige products-section post-products">
+      <div class="container"><div class="section-head"><h2 class="section-title">Товари зі статті</h2><a class="link-more" href="{{ tc_post.catalog }}">До каталогу<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a></div></div>
+      
+      <div class="slider" data-slider>
+        <button class="slider__arrow slider__arrow--prev" type="button" data-slider-prev aria-label="Попередні товари"><svg class="icon icon--arrow-left" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+        <div class="slider__track" data-slider-track tabindex="0" aria-label="Товари зі статті">{% for card in tc_post.products %}{{ card }}{% endfor %}
+        </div>
+        <button class="slider__arrow slider__arrow--next" type="button" data-slider-next aria-label="Наступні товари"><svg class="icon icon--arrow-right" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        <div class="dots slider__dots" data-slider-dots></div>
+      </div>
+    </section>
+    {% endif %}
+    {% if tc_post.related %}
+    <section class="section post-related">
+      <div class="container">
+        <div class="section-head"><h2 class="section-title">Читайте також</h2><a class="link-more" href="{{ tc_post.all }}">Усі статті<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a></div>
+        <div class="post-grid">{% for p in tc_post.related %}
+          <article class="post-card">
+            <a class="post-card__img" href="{{ p.href }}" tabindex="-1" aria-hidden="true">{% if p.image %}<img src="{{ p.image }}" alt="" width="{{ p.width }}" height="{{ p.height }}" loading="lazy">{% else %}<span class="post-noimg"><svg class="icon icon--logo" aria-hidden="true"><use href="#i-logo"></use></svg></span>{% endif %}</a>
+            <div class="post-card__body">
+              <div class="post-meta">{% if p.rubric.name %}<span class="post-tag">{{ p.rubric.name }}</span>{% endif %}<time datetime="{{ p.datetime }}">{{ p.date }}</time><span>{{ p.minutes }} хв читання</span></div>
+              <h3 class="post-card__title"><a href="{{ p.href }}">{{ p.name }}</a></h3>
+              {% if p.excerpt %}<p class="post-card__excerpt">{{ p.excerpt }}</p>{% endif %}
+            </div>
+          </article>{% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+    {{ content_bottom }}
+{{ footer }}

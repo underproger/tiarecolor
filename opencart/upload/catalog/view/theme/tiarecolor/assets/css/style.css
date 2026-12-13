@@ -3535,3 +3535,19 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 /* Фільтри OCFilter: без виділення фону активного фільтра (модуль фарбує його в #fff0e2 на телефоні) */
 .catalog__sidebar .ocf-container .ocf-filter.ocf-active,
 .catalog__sidebar .ocf-container .ocf-active { background: none; }
+
+/* ===== Блог «Навчання та гайди» (ocStore blog/latest, blog/category, blog/article) ===== */
+/* рубрики — посилання на сторінки рубрик (у вёрстці — кнопки-фільтри) */
+.blog__pills .filter-pill { display: inline-flex; align-items: center; text-decoration: none; }
+/* стаття без заголовків H2 — без колонки змісту */
+.post__layout--full { grid-template-columns: minmax(0, 760px); }
+/* кнопка в каталог усередині тексту статті (редактор загортає її в абзац) */
+.prose p.post__cta-wrap { margin-top: 0; }
+.prose p.post__cta-wrap .post__cta { display: inline-flex; }
+:where(.prose) img { max-width: 100%; height: auto; }   /* картинки з редактора не ширші за текст; :where — не перебиває .prose__figure img */
+.pager--lg .pager__btn.is-disabled { opacity: .35; pointer-events: none; }
+.post__cover picture { display: block; }
+/* стаття без зображення — логотип на бежевому полі в пропорціях картки */
+.post-noimg { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; background: var(--c-beige); }
+.post-noimg--wide { aspect-ratio: 16 / 11; }
+.post-noimg .icon { width: 42%; height: auto; aspect-ratio: 4.6 / 1; color: #d8cdc6; }

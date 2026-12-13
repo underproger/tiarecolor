@@ -1,0 +1,52 @@
+{{ header }}
+  {{ tc_blog.jsonld }}
+  <main id="main" class="blog-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}<li aria-current="page">{{ breadcrumb.text }}</li>{% else %}<li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}</ol>
+      </nav>
+      <header class="info-head info-head--center blog-head">
+        <p class="blog-head__eyebrow">{{ tc_blog.eyebrow }}</p>
+        <h1 class="info-head__title">{{ tc_blog.title }}</h1>
+        {% if tc_blog.sub %}<p class="info-head__sub">{{ tc_blog.sub }}</p>{% endif %}
+      </header>
+
+      <div class="blog">
+        {% if tc_blog.rubrics %}<nav class="filter-pills blog__pills" aria-label="Рубрики"><a class="filter-pill{% if tc_blog.all_active %} is-active{% endif %}" href="{{ tc_blog.all }}"{% if tc_blog.all_active %} aria-current="page"{% endif %}>Усі</a>{% for r in tc_blog.rubrics %}<a class="filter-pill{% if r.active %} is-active{% endif %}" href="{{ r.href }}"{% if r.active %} aria-current="page"{% endif %}>{{ r.name }}</a>{% endfor %}</nav>{% endif %}
+
+        {% if tc_blog.featured %}{% set f = tc_blog.featured %}
+        <article class="post-featured">
+          <a class="post-featured__img" href="{{ f.href }}" tabindex="-1" aria-hidden="true">{% if f.image %}<img src="{{ f.image }}" alt="" width="{{ f.width }}" height="{{ f.height }}" fetchpriority="high">{% else %}<span class="post-noimg post-noimg--wide"><svg class="icon icon--logo" aria-hidden="true"><use href="#i-logo"></use></svg></span>{% endif %}</a>
+          <div class="post-featured__body">
+            <div class="post-meta">{% if f.rubric.name %}<span class="post-tag">{{ f.rubric.name }}</span>{% endif %}<time datetime="{{ f.datetime }}">{{ f.date }}</time><span>{{ f.minutes }} хв читання</span></div>
+            <h2 class="post-featured__title"><a href="{{ f.href }}">{{ f.name }}</a></h2>
+            {% if f.excerpt %}<p class="post-featured__excerpt">{{ f.excerpt }}</p>{% endif %}
+            <a class="btn btn--dark post-featured__btn" href="{{ f.href }}">Читати статтю<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
+          </div>
+        </article>
+        {% else %}
+        <p class="blog__empty">У цій рубриці поки немає статей.</p>
+        {% endif %}
+
+        {% if tc_blog.posts %}<div class="post-grid">{% for p in tc_blog.posts %}
+          <article class="post-card">
+            <a class="post-card__img" href="{{ p.href }}" tabindex="-1" aria-hidden="true">{% if p.image %}<img src="{{ p.image }}" alt="" width="{{ p.width }}" height="{{ p.height }}" loading="lazy">{% else %}<span class="post-noimg"><svg class="icon icon--logo" aria-hidden="true"><use href="#i-logo"></use></svg></span>{% endif %}</a>
+            <div class="post-card__body">
+              <div class="post-meta">{% if p.rubric.name %}<span class="post-tag">{{ p.rubric.name }}</span>{% endif %}<time datetime="{{ p.datetime }}">{{ p.date }}</time><span>{{ p.minutes }} хв читання</span></div>
+              <h2 class="post-card__title"><a href="{{ p.href }}">{{ p.name }}</a></h2>
+              {% if p.excerpt %}<p class="post-card__excerpt">{{ p.excerpt }}</p>{% endif %}
+            </div>
+          </article>{% endfor %}
+        </div>{% endif %}
+
+        {% if tc_blog.pager.pages|length > 1 %}
+        <nav class="pager pager--lg blog__pager" aria-label="Сторінки блогу">
+          {% if tc_blog.pager.prev %}<a class="pager__btn pager__btn--arrow" href="{{ tc_blog.pager.prev }}" aria-label="Попередня сторінка"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></a>{% else %}<span class="pager__btn pager__btn--arrow is-disabled" aria-hidden="true"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></span>{% endif %}
+          {% for page in tc_blog.pager.pages %}{% if page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
+          {% if tc_blog.pager.next %}<a class="pager__btn pager__btn--arrow" href="{{ tc_blog.pager.next }}" aria-label="Наступна сторінка"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></a>{% else %}<span class="pager__btn pager__btn--arrow is-disabled" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></span>{% endif %}
+        </nav>
+        {% endif %}
+      </div>
+    </div>
+    {{ content_bottom }}
+{{ footer }}
