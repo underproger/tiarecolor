@@ -12,8 +12,29 @@ class ControllerExtensionTiarecolorMailsafe extends Controller {
 			$handler = new Action($action);
 			$handler->execute($this->registry, array(&$route, &$args, &$output));
 		} catch (\Throwable $e) {
-			$this->log->write('Tiarecolor: лист не надіслано (' . $action . '): ' . $e->getMessage() . ' — перевірте Система → Налаштування → «Пошта».');
+			$this->log->write('Tiarecolor: лист не надіслано (' . $action . '): ' . $e->getMessage() . ' — ' . $this->hint());
 		}
+	}
+
+	// підказка до запису в журналі: найчастіша причина — адреса відправника не збігається з логіном SMTP
+	private function hint() {
+		if ($this->config->get('config_mail_engine') != 'smtp') {
+			return 'перевірте Система → Налаштування → «Пошта».';
+		}
+
+		$from = trim((string)$this->config->get('config_email'));
+		$login = trim((string)$this->config->get('config_mail_smtp_username'));
+		$server = $this->config->get('config_mail_smtp_hostname') . ':' . $this->config->get('config_mail_smtp_port');
+
+		if ($login === '' || $this->config->get('config_mail_smtp_password') == '') {
+			return 'SMTP ' . $server . ' без логіна або пароля: більшість серверів не пересилає листи без авторизації. Заповніть Система → Налаштування → «Пошта».';
+		}
+
+		if (strtolower($from) !== strtolower($login)) {
+			return 'відправник ' . $from . ' (Система → Налаштування → «Магазин» → E-Mail) не збігається з логіном SMTP ' . $login . ' — сервер ' . $server . ' такі листи не приймає. Вкажіть у «Магазин» → E-Mail ту саму скриньку, що й у логіні SMTP.';
+		}
+
+		return 'SMTP ' . $server . ', логін ' . $login . ': сервер відхилив адресу отримувача або відправника. Перевірте Система → Налаштування → «Пошта» і адресу покупця.';
 	}
 
 	public function order(&$route, &$args, &$output = null) {
