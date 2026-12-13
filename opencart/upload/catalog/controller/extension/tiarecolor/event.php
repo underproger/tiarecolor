@@ -1186,16 +1186,12 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		if ($current) {
 			$title = isset($data['heading_title']) ? $data['heading_title'] : $blog_name;
+			// підзаголовок рубрики — її «Опис» (мета-теги — лише для пошуковиків)
 			$sub = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(isset($data['description']) ? $data['description'] : ''), ENT_QUOTES, 'UTF-8')));
-
-			if ($sub === '') {
-				$this->load->model('blog/category');
-				$category = $this->model_blog_category->getCategory($current);
-				$sub = $category ? trim(html_entity_decode($category['meta_description'], ENT_QUOTES, 'UTF-8')) : '';
-			}
 		} else {
+			// підзаголовок сторінки блогу — окреме поле теми в Блог → Налаштування
 			$title = $blog_name;
-			$sub = trim(html_entity_decode((string)$this->config->get('configblog_meta_description'), ENT_QUOTES, 'UTF-8'));
+			$sub = trim(html_entity_decode((string)$this->config->get('configblog_tc_sub'), ENT_QUOTES, 'UTF-8'));
 		}
 
 		$blog_posts = array();
@@ -1242,7 +1238,9 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$body = $b->prepare($html);
 		$rubric = $b->rubricOf($article_id);
 		$cover = $b->cover($info['image'], ModelExtensionTiarecolorBlog::COVER[0], ModelExtensionTiarecolorBlog::COVER[1]);
-		$lead = trim(html_entity_decode($info['meta_description'], ENT_QUOTES, 'UTF-8'));
+		$extra = $b->extra($article_id);   // підзаголовок, теги, кнопка — поля теми у формі статті
+		$lead = $extra['lead'];
+		$seo = trim(html_entity_decode($info['meta_description'], ENT_QUOTES, 'UTF-8'));
 		$title = isset($data['heading_title']) ? $data['heading_title'] : $info['name'];
 
 		$related = array();
@@ -1272,7 +1270,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'cover_m'  => $b->cover($info['image'], ModelExtensionTiarecolorBlog::COVER_M[0], ModelExtensionTiarecolorBlog::COVER_M[1]),
 			'html'     => $body['html'],
 			'toc'      => $body['toc'],
-			'tags'     => $b->tags($info),
+			'tags'     => $b->tags($extra['tags']),
+			'cta'      => $b->cta($extra),
 			'author'   => array('initials' => 'TC', 'name' => 'Команда ' . $tc['store'], 'role' => 'Технологи-колористи'),
 			'products' => $this->model_extension_tiarecolor_theme->cards($products),
 			'catalog'  => $this->url->link('extension/tiarecolor/products'),
@@ -1281,7 +1280,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'sprite'   => $this->extraSprite($body['html']),
 			'jsonld'   => $this->ld(array(
 				array(
-					'@type' => 'BlogPosting', 'headline' => $info['name'], 'description' => $lead, 'image' => $cover,
+					'@type' => 'BlogPosting', 'headline' => $info['name'], 'description' => $seo !== '' ? $seo : $lead, 'image' => $cover,
 					'datePublished' => date('Y-m-d', strtotime($info['date_added'])), 'dateModified' => date('Y-m-d', strtotime($info['date_modified'])),
 					'inLanguage' => 'uk', 'mainEntityOfPage' => $this->pageUrl(),
 					'author' => array('@type' => 'Organization', 'name' => $tc['store'], 'url' => $base),

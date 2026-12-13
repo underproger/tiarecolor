@@ -796,18 +796,22 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$output = preg_replace('#(<div class="panel-body">)#', '$1' . $notice, $output, 1);
 	}
 
-	/* Підказки у формах блогу (подія admin/view/blog/…/after): що з полів куди потрапляє в оформленні теми */
+	/* ====================================================================== Блог: поля теми й підказки у формах (події admin/view/blog/…/after) */
 	public function blognotice(&$route, &$args, &$output) {
 		$tips = array(
-			'blog/article_form' => '<b>Як стаття виглядає на сайті (тема Tiarecolor):</b> «Мета-тег Description» — підзаголовок під назвою статті й анонс у картці блогу;'
-				. ' «Зображення статті» — обкладинка (горизонтальне фото від 1600×780 px, під картку й обкладинку обрізається автоматично);'
-				. ' заголовки <b>H2</b> у тексті — пункти змісту ліворуч; «Мета-тег Keywords» через кому — теги внизу статті (ведуть на пошук товарів);'
-				. ' «Головна категорія» — рубрика-позначка; «Рекомендовані товари» — блок «Товари зі статті»; «Рекомендовані статті» — «Читайте також» (якщо порожньо — свіжі статті з тієї ж рубрики).'
-				. ' Таблиці, цитати й списки оформлюються автоматично. Блок «Порада» — <code>&lt;aside class="prose__tip"&gt;&lt;p&gt;…&lt;/p&gt;&lt;/aside&gt;</code>,'
-				. ' кнопка в каталог — посилання з класом <code>btn btn--dark post__cta</code> (у режимі «Джерело» редактора).',
-			'blog/category_form' => '<b>Рубрика блогу (тема Tiarecolor):</b> назва — заголовок сторінки й кнопка-рубрика над статтями, «Опис» (або «Мета-тег Description») — підзаголовок під ним.'
+			'blog/article_form' => '<b>Як оформити статтю (тема Tiarecolor) — HTML не потрібен, пишіть у полі «Текст статті»:</b><ul style="margin:6px 0 4px 18px;padding:0">'
+				. '<li>розділи — «Стиль» → «Заголовок 2»: з них будується зміст ліворуч;</li>'
+				. '<li>таблиця — кнопка «Таблиця», перший рядок стає шапкою;</li>'
+				. '<li>фото — кнопка «Картинка» окремим абзацом; підпис — наступним абзацом курсивом;</li>'
+				. '<li>цитата — «Стиль» → «Цитата», автор — останнім рядком «— Ім’я»;</li>'
+				. '<li>абзац, що починається з «Порада:» (або «Важливо:», «Увага:», «Примітка:»), стає виділеним блоком;</li>'
+				. '<li>відео — кнопка «Відео» (YouTube, Vimeo).</li></ul>'
+				. 'Шрифти, розміри й кольори тема прибирає сама — текст можна вставляти з Word чи Google Docs. '
+				. '«Підзаголовок», «Теги» й «Кнопка під статтею» — окремі поля нижче (мета-теги — лише для пошуковиків); обкладинка — «Зображення статті», '
+				. 'рубрика — «Головна категорія», «Рекомендовані товари» й «Рекомендовані статті» — блоки «Товари зі статті» й «Читайте також».',
+			'blog/category_form' => '<b>Рубрика блогу (тема Tiarecolor):</b> назва — заголовок сторінки й кнопка-рубрика над статтями, «Опис» — підзаголовок під заголовком.'
 				. ' Над статтями показуються рубрики верхнього рівня в порядку сортування.',
-			'blog/setting' => '<b>Для теми Tiarecolor:</b> «Назва» — заголовок сторінки блогу й пункт у хлібних крихтах, «Мета-тег Description» — підзаголовок під ним.'
+			'blog/setting' => '<b>Для теми Tiarecolor:</b> «Назва» — заголовок сторінки блогу, «Підзаголовок сторінки» — текст під ним (мета-теги — лише для пошуковиків).'
 				. ' «Кількість статей на вітрині» — 10: перша стаття велика, далі сітка 3×3. Відгуки до статей тема не показує.'
 		);
 
@@ -817,6 +821,137 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 		$notice = '<div class="alert alert-info"><i class="fa fa-info-circle"></i> ' . $tips[$route] . '</div>';
 		$output = preg_replace('#(<div class="panel-body">)#', '$1' . $notice, $output, 1);
+
+		if ($route == 'blog/article_form') {
+			$output = $this->articleFields($output);
+		} elseif ($route == 'blog/setting') {
+			$output = $this->blogSubField($output);
+		}
+	}
+
+	/* Поля теми у формі статті: «Підзаголовок» під назвою; «Теги» й «Кнопка під статтею» під текстом */
+	private function articleFields($output) {
+		$saved = array();
+		$article_id = isset($this->request->get['article_id']) ? (int)$this->request->get['article_id'] : 0;
+
+		if ($article_id && $this->articleTable()) {
+			foreach ($this->db->query("SELECT * FROM `" . DB_PREFIX . "tiarecolor_article` WHERE article_id = '" . $article_id . "'")->rows as $row) {
+				$saved[(int)$row['language_id']] = $row;
+			}
+		}
+
+		$post = isset($this->request->post['article_description']) ? (array)$this->request->post['article_description'] : array();
+
+		// значення вже в HTML-сутностях (як усі поля форм OpenCart) — виводимо без повторного кодування
+		$value = function ($language_id, $key) use ($saved, $post) {
+			if (isset($post[$language_id]['tc_' . $key])) {
+				return (string)$post[$language_id]['tc_' . $key];
+			}
+
+			return isset($saved[$language_id][$key]) ? (string)$saved[$language_id][$key] : '';
+		};
+
+		$output = preg_replace_callback('#(name="article_description\[(\d+)\]\[name\]".*?)(<div class="form-group">)#s', function ($m) use ($value) {
+			$l = (int)$m[2];
+
+			return $m[1] . '<div class="form-group">
+                    <label class="col-sm-2 control-label" for="input-tc-lead' . $l . '">Підзаголовок</label>
+                    <div class="col-sm-10">
+                      <textarea name="article_description[' . $l . '][tc_lead]" rows="3" placeholder="Одне-два речення про що стаття" id="input-tc-lead' . $l . '" class="form-control">' . $value($l, 'lead') . '</textarea>
+                      <p class="help-block">Текст під назвою статті й анонс у картці блогу. На мета-теги не впливає.</p>
+                    </div>
+                  </div>
+' . $m[3];
+		}, $output);
+
+		$output = preg_replace_callback('#(name="article_description\[(\d+)\]\[description\]".*?</textarea>\s*</div>\s*</div>)#s', function ($m) use ($value) {
+			$l = (int)$m[2];
+
+			return $m[1] . '
+                  <div class="form-group">
+                    <label class="col-sm-2 control-label" for="input-tc-tags' . $l . '">Теги</label>
+                    <div class="col-sm-10">
+                      <input type="text" name="article_description[' . $l . '][tc_tags]" value="' . $value($l, 'tags') . '" placeholder="окисник, фарбування, сивина" id="input-tc-tags' . $l . '" class="form-control" />
+                      <p class="help-block">Через кому. Показуються внизу статті й ведуть на пошук товарів.</p>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="col-sm-2 control-label" for="input-tc-cta-text' . $l . '">Кнопка під статтею</label>
+                    <div class="col-sm-5">
+                      <input type="text" name="article_description[' . $l . '][tc_cta_text]" value="' . $value($l, 'cta_text') . '" placeholder="Текст: Підібрати окисник у каталозі" id="input-tc-cta-text' . $l . '" class="form-control" />
+                    </div>
+                    <div class="col-sm-5">
+                      <input type="text" name="article_description[' . $l . '][tc_cta_link]" value="' . $value($l, 'cta_link') . '" placeholder="Посилання: /okysnyky або https://…" class="form-control" />
+                    </div>
+                    <div class="col-sm-10 col-sm-offset-2"><p class="help-block">Чорна кнопка після тексту статті. Без посилання кнопки немає.</p></div>
+                  </div>';
+		}, $output);
+
+		return $output;
+	}
+
+	/* Блог → Налаштування: «Підзаголовок сторінки» (configblog_tc_sub, зберігається разом з налаштуваннями блогу) */
+	private function blogSubField($output) {
+		$sub = isset($this->request->post['configblog_tc_sub']) ? (string)$this->request->post['configblog_tc_sub'] : (string)$this->config->get('configblog_tc_sub');
+
+		$field = '<div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-tc-sub">Підзаголовок сторінки</label>
+                  <div class="col-sm-10">
+                    <textarea name="configblog_tc_sub" rows="3" placeholder="Текст під заголовком сторінки блогу" id="input-tc-sub" class="form-control">' . $sub . '</textarea>
+                    <p class="help-block">Тема Tiarecolor: текст під заголовком сторінки блогу. На мета-теги не впливає.</p>
+                  </div>
+                </div>
+				';
+
+		return preg_replace('#(<div class="form-group">\s*<label class="col-sm-2 control-label" for="input-meta-description">)#', $field . '$1', $output, 1);
+	}
+
+	/* Збереження полів теми (події admin/model/blog/article/addArticle|editArticle|deleteArticle/after) */
+	public function blogsave(&$route, &$args, &$output) {
+		if (!$this->articleTable()) {
+			return;
+		}
+
+		if (strpos($route, 'deleteArticle') !== false) {
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "tiarecolor_article` WHERE article_id = '" . (int)$args[0] . "'");
+
+			return;
+		}
+
+		if (strpos($route, 'addArticle') !== false) {
+			$article_id = (int)$output;
+			$data = isset($args[0]) ? $args[0] : array();
+		} else {
+			$article_id = isset($args[0]) ? (int)$args[0] : 0;
+			$data = isset($args[1]) ? $args[1] : array();
+		}
+
+		if (!$article_id || empty($data['article_description'])) {
+			return;
+		}
+
+		foreach ((array)$data['article_description'] as $language_id => $value) {
+			// форма без полів теми (наприклад, збережена до оновлення файлів) — нічого не стираємо
+			if (!is_array($value) || !array_key_exists('tc_lead', $value)) {
+				continue;
+			}
+
+			$field = function ($key, $limit) use ($value) {
+				return $this->db->escape(utf8_substr(trim(isset($value['tc_' . $key]) ? (string)$value['tc_' . $key] : ''), 0, $limit));
+			};
+
+			$this->db->query("REPLACE INTO `" . DB_PREFIX . "tiarecolor_article` SET article_id = '" . $article_id . "', language_id = '" . (int)$language_id . "', lead = '" . $field('lead', 2000) . "', tags = '" . $field('tags', 500) . "', cta_text = '" . $field('cta_text', 255) . "', cta_link = '" . $field('cta_link', 500) . "'");
+		}
+	}
+
+	private function articleTable() {
+		static $exists = null;
+
+		if ($exists === null) {
+			$exists = (bool)$this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "tiarecolor_article'")->num_rows;
+		}
+
+		return $exists;
 	}
 
 	/* ====================================================================== Заявки майстрів */

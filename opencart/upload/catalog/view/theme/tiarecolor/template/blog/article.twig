@@ -29,6 +29,7 @@
         </nav>{% endif %}
         <div class="post__body prose">
           {{ tc_post.html }}
+          {% if tc_post.cta %}<a class="btn btn--dark post__cta" href="{{ tc_post.cta.href }}">{{ tc_post.cta.text }}<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>{% endif %}
           <footer class="post__foot">
             {% if tc_post.tags %}<div class="post__tags"><span>Теги:</span>{% for tag in tc_post.tags %}<a href="{{ tag.href }}">{{ tag.name }}</a>{% endfor %}</div>{% endif %}
             <button class="post__share" type="button" data-share><svg class="icon icon--share" aria-hidden="true"><use href="#i-share"></use></svg><span data-share-label>Поділитися статтею</span></button>

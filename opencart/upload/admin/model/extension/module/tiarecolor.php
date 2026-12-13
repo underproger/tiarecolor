@@ -41,6 +41,8 @@ class ModelExtensionModuleTiarecolor extends Model {
 			KEY `status` (`status`)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
 
+		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_article` (`article_id` int(11) NOT NULL, `language_id` int(11) NOT NULL, `lead` text NOT NULL, `tags` varchar(500) NOT NULL DEFAULT '', `cta_text` varchar(255) NOT NULL DEFAULT '', `cta_link` varchar(500) NOT NULL DEFAULT '', PRIMARY KEY (`article_id`,`language_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
 		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_page` (
 			`page_key` varchar(32) NOT NULL,
 			`data` mediumtext NOT NULL,
@@ -149,6 +151,9 @@ class ModelExtensionModuleTiarecolor extends Model {
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/common/column_left/before', action = 'extension/module/tiarecolor/menu', status = '1', sort_order = '0'");
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/catalog/information_form/after', action = 'extension/module/tiarecolor/infonotice', status = '1', sort_order = '0'");
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/blog/*/after', action = 'extension/module/tiarecolor/blognotice', status = '1', sort_order = '0'");
+		foreach (array('addArticle', 'editArticle', 'deleteArticle') as $method) {
+			$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/model/blog/article/" . $method . "/after', action = 'extension/module/tiarecolor/blogsave', status = '1', sort_order = '0'");
+		}
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/mail/*/after', action = 'extension/tiarecolor/mail/view', status = '1', sort_order = '0'");
 	}
 

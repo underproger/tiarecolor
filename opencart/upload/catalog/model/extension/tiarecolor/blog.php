@@ -1,7 +1,8 @@
 <?php
 /**
  * Блог «Навчання та гайди» на стандартному блозі ocStore: дані для карток і сторінки статті в оформленні теми.
- * Підзаголовки — з полів «Мета-тег Description» (статті, рубрики, налаштувань блогу), теги — з «Ключових слів».
+ * Підзаголовок, теги й кнопка під статтею — окремі поля теми (таблиця oc_tiarecolor_article, форма статті в адмінці),
+ * мета-теги лишаються для пошуковиків. Текст статті з редактора оформлюється system/library/tiarecolor/prose.php.
  */
 class ModelExtensionTiarecolorBlog extends Model {
 	const CARD = array(800, 600);      // .post-card__img — 4:3
@@ -9,6 +10,9 @@ class ModelExtensionTiarecolorBlog extends Model {
 	const COVER = array(1600, 778);    // .post__cover — 1070:520
 	const COVER_M = array(900, 675);   // .post__cover на телефоні (до 767px) — 4:3
 	const WPM = 180;                   // слів за хвилину для «N хв читання»
+	const INLINE = 1520;               // фото в тексті статті — не більше 1520 px по більшій стороні
+
+	private static $extra_table = null;
 
 	private $months = array('січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня');
 
@@ -61,7 +65,7 @@ class ModelExtensionTiarecolorBlog extends Model {
 			'id'       => (int)$info['article_id'],
 			'name'     => $info['name'],
 			'href'     => $this->url->link('blog/article', 'article_id=' . (int)$info['article_id']),
-			'excerpt'  => $this->excerpt($info['meta_description'], $html),
+			'excerpt'  => $this->excerpt($this->extra($info['article_id'])['lead'], $html),
 			'rubric'   => $this->rubricOf($info['article_id']),
 			'date'     => $this->date($info['date_added']),
 			'datetime' => date('Y-m-d', strtotime($info['date_added'])),
@@ -121,51 +125,80 @@ class ModelExtensionTiarecolorBlog extends Model {
 		return $this->cards(array_slice($ids, 0, $limit));
 	}
 
-	/* Текст статті: заголовкам H2 — якорі (якщо їх немає), зміст — зі списку H2 */
+	/* Текст статті з редактора → розмітка блогу (таблиці, фото з підписами, цитати, «Порада», відео, якорі H2) + зміст */
 	public function prepare($html) {
-		$toc = array();
-		$used = array();
+		require_once(DIR_SYSTEM . 'library/tiarecolor/prose.php');
 
-		$html = preg_replace_callback('#<h2\b([^>]*)>(.*?)</h2>#isu', function ($m) use (&$toc, &$used) {
-			$attrs = $m[1];
-			$text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($m[2]), ENT_QUOTES, 'UTF-8')));
+		$host = (string)parse_url((string)$this->config->get('config_url'), PHP_URL_HOST);
 
-			if ($text === '') {
-				return $m[0];
-			}
-
-			if (preg_match('/\bid\s*=\s*"([^"]+)"/i', $attrs, $id)) {
-				$anchor = $id[1];
-			} else {
-				$anchor = $this->slug($text) ?: 'section';
-				$base = $anchor;
-
-				for ($n = 2; isset($used[$anchor]); $n++) {
-					$anchor = $base . '-' . $n;
-				}
-
-				$attrs = ' id="' . $anchor . '"' . $attrs;
-			}
-
-			$used[$anchor] = true;
-			$toc[] = array('id' => $anchor, 'text' => $text);
-
-			return '<h2' . $attrs . '>' . $m[2] . '</h2>';
-		}, $html);
-
-		// іконки, які редактор адмінки може прибрати: стрілка в кнопці каталогу, знак у блоці «Порада»
-		$html = preg_replace('#(<a\b[^>]*class="[^"]*\bpost__cta\b[^"]*"[^>]*>)((?:(?!<svg)(?!</a>).)*)(</a>)#isu', '$1$2<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg>$3', $html);
-		$html = preg_replace('#(<aside\b[^>]*class="[^"]*\bprose__tip\b[^"]*"[^>]*>)(?!\s*<svg)#isu', '$1<svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg>', $html);
-
-		return array('html' => $html, 'toc' => $toc);
+		return TiarecolorProse::render($html, array($this, 'inlineImage'), $host);
 	}
 
-	/* Теги статті: поле «Теги», а якщо порожнє — «Ключові слова» */
-	public function tags($info) {
-		$raw = trim(isset($info['tag']) && trim($info['tag']) !== '' ? $info['tag'] : (isset($info['meta_keyword']) ? $info['meta_keyword'] : ''));
+	/* Фото в тексті: картинка з папки image/ → зменшена копія (якщо більша за INLINE) і її розміри; чужа адреса — null */
+	public function inlineImage($src) {
+		$path = (string)parse_url(html_entity_decode((string)$src, ENT_QUOTES, 'UTF-8'), PHP_URL_PATH);
+
+		if (!preg_match('#(?:^|/)image/(.+)$#', $path, $m)) {
+			return null;
+		}
+
+		$rel = rawurldecode($m[1]);
+
+		if (strpos($rel, '..') !== false || !is_file(DIR_IMAGE . $rel)) {
+			return null;
+		}
+
+		return $this->fit($rel, self::INLINE, self::INLINE);
+	}
+
+	/* Поля теми для статті: підзаголовок, теги, кнопка під статтею */
+	public function extra($article_id) {
+		$empty = array('lead' => '', 'tags' => '', 'cta_text' => '', 'cta_link' => '');
+
+		if (self::$extra_table === null) {
+			self::$extra_table = (bool)$this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "tiarecolor_article'")->num_rows;
+		}
+
+		if (!self::$extra_table) {
+			return $empty;
+		}
+
+		$query = $this->db->query("SELECT lead, tags, cta_text, cta_link FROM `" . DB_PREFIX . "tiarecolor_article` WHERE article_id = '" . (int)$article_id . "' AND language_id = '" . (int)$this->config->get('config_language_id') . "'");
+
+		if (!$query->num_rows) {
+			return $empty;
+		}
+
 		$out = array();
 
-		foreach (preg_split('/\s*,\s*/u', html_entity_decode($raw, ENT_QUOTES, 'UTF-8')) as $tag) {
+		foreach ($empty as $key => $value) {
+			$out[$key] = trim(html_entity_decode((string)$query->row[$key], ENT_QUOTES, 'UTF-8'));
+		}
+
+		return $out;
+	}
+
+	/* Кнопка під статтею: «/okysnyky», «okysnyky» чи повна адреса */
+	public function cta($extra) {
+		$link = trim($extra['cta_link']);
+
+		if ($link === '') {
+			return null;
+		}
+
+		if (!preg_match('#^(https?:)?//#i', $link) && !preg_match('#^(mailto|tel):#i', $link)) {
+			$base = !empty($this->request->server['HTTPS']) ? $this->config->get('config_ssl') : $this->config->get('config_url');
+			$link = rtrim($base, '/') . '/' . ltrim($link, '/');
+		}
+
+		return array('text' => $extra['cta_text'] !== '' ? $extra['cta_text'] : 'Перейти в каталог', 'href' => $link);
+	}
+
+	/* Теги внизу статті: поле теми «Теги» (через кому) → пошук товарів */
+	public function tags($raw) {
+		$out = array();
+
+		foreach (preg_split('/\s*[,;]\s*/u', trim((string)$raw)) as $tag) {
 			if ($tag !== '' && !isset($out[mb_strtolower($tag)])) {
 				$out[mb_strtolower($tag)] = array('name' => $tag, 'href' => $this->url->link('product/search', 'search=' . urlencode($tag)));
 			}
@@ -186,11 +219,11 @@ class ModelExtensionTiarecolorBlog extends Model {
 		return max(1, (int)ceil(count($words) / self::WPM));
 	}
 
-	public function excerpt($meta, $html, $length = 180) {
-		$meta = trim(html_entity_decode((string)$meta, ENT_QUOTES, 'UTF-8'));
+	public function excerpt($lead, $html, $length = 180) {
+		$lead = trim((string)$lead);
 
-		if ($meta !== '') {
-			return $meta;
+		if ($lead !== '') {
+			return $lead;
 		}
 
 		$text = preg_match('#<p\b[^>]*>(.*?)</p>#isu', $html, $m) ? $m[1] : $html;
@@ -209,46 +242,75 @@ class ModelExtensionTiarecolorBlog extends Model {
 	/* Обкладинка під пропорцію блока: обрізка по центру й зменшення (без розтягування малих фото), кеш у image/cache/tc-blog/ */
 	public function cover($path, $w, $h) {
 		$path = html_entity_decode((string)$path, ENT_QUOTES, 'UTF-8');
+		$size = $path !== '' && is_file(DIR_IMAGE . $path) ? @getimagesize(DIR_IMAGE . $path) : false;
 
-		if ($path === '' || !is_file(DIR_IMAGE . $path)) {
-			return '';
+		if (!$size) {
+			return $path !== '' && is_file(DIR_IMAGE . $path) ? $this->url($path) : '';
 		}
 
+		list($sw, $sh) = $size;
+		$ratio = $w / $h;
+
+		if ($sw / $sh > $ratio) {
+			$ch = $sh;
+			$cw = (int)round($sh * $ratio);
+		} else {
+			$cw = $sw;
+			$ch = (int)round($sw / $ratio);
+		}
+
+		$tw = min($w, $cw);
+		$th = (int)round($tw / $ratio);
+
+		return $this->resample($path, '-' . (int)$w . 'x' . (int)$h, (int)round(($sw - $cw) / 2), (int)round(($sh - $ch) / 2), $cw, $ch, $tw, $th);
+	}
+
+	/* Фото в тексті: лише зменшення до рамки (пропорції зберігаються); повертає адресу й розміри */
+	public function fit($path, $max_w, $max_h) {
+		$size = @getimagesize(DIR_IMAGE . $path);
+
+		if (!$size || !$size[0] || !$size[1]) {
+			return array('url' => $this->url($path), 'width' => 0, 'height' => 0);
+		}
+
+		list($sw, $sh) = $size;
+		$scale = min(1, $max_w / $sw, $max_h / $sh);
+
+		if ($scale >= 1) {
+			return array('url' => $this->url($path), 'width' => $sw, 'height' => $sh);
+		}
+
+		$tw = (int)round($sw * $scale);
+		$th = (int)round($sh * $scale);
+
+		return array('url' => $this->resample($path, '-fit' . (int)$max_w, 0, 0, $sw, $sh, $tw, $th), 'width' => $tw, 'height' => $th);
+	}
+
+	private function url($path) {
 		$base = !empty($this->request->server['HTTPS']) ? $this->config->get('config_ssl') : $this->config->get('config_url');
+
+		return $base . 'image/' . str_replace(' ', '%20', $path);
+	}
+
+	/* GD: вирізати (sx, sy, cw×ch) з оригіналу й зменшити до tw×th; кеш оновлюється, якщо оригінал новіший */
+	private function resample($path, $suffix, $sx, $sy, $cw, $ch, $tw, $th) {
 		$ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 		$types = array('jpg' => 'jpeg', 'jpeg' => 'jpeg', 'png' => 'png', 'webp' => 'webp', 'gif' => 'gif');
 
 		if (!isset($types[$ext]) || !function_exists('imagecreatetruecolor') || ($types[$ext] == 'webp' && !function_exists('imagewebp'))) {
-			return $base . 'image/' . str_replace(' ', '%20', $path);
+			return $this->url($path);
 		}
 
 		$out_ext = $ext == 'gif' ? 'png' : $ext;
-		$new = 'cache/tc-blog/' . utf8_substr($path, 0, utf8_strrpos($path, '.')) . '-' . (int)$w . 'x' . (int)$h . '.' . $out_ext;
+		$new = 'cache/tc-blog/' . utf8_substr($path, 0, utf8_strrpos($path, '.')) . $suffix . '.' . $out_ext;
 
 		if (!is_file(DIR_IMAGE . $new) || filemtime(DIR_IMAGE . $path) > filemtime(DIR_IMAGE . $new)) {
-			$size = @getimagesize(DIR_IMAGE . $path);
 			$load = 'imagecreatefrom' . $types[$ext];
-			$src = $size && function_exists($load) ? @$load(DIR_IMAGE . $path) : false;
+			$src = function_exists($load) ? @$load(DIR_IMAGE . $path) : false;
 
 			if (!$src) {
-				return $base . 'image/' . str_replace(' ', '%20', $path);
+				return $this->url($path);
 			}
-
-			list($sw, $sh) = $size;
-			$ratio = $w / $h;
-
-			if ($sw / $sh > $ratio) {
-				$ch = $sh;
-				$cw = (int)round($sh * $ratio);
-			} else {
-				$cw = $sw;
-				$ch = (int)round($sw / $ratio);
-			}
-
-			$sx = (int)round(($sw - $cw) / 2);
-			$sy = (int)round(($sh - $ch) / 2);
-			$tw = min($w, $cw);
-			$th = (int)round($tw / $ratio);
 
 			$dst = imagecreatetruecolor($tw, $th);
 
@@ -276,16 +338,6 @@ class ModelExtensionTiarecolorBlog extends Model {
 			imagedestroy($dst);
 		}
 
-		return $base . 'image/' . str_replace(' ', '%20', $new);
-	}
-
-	private function slug($text) {
-		$map = array('а' => 'a', 'б' => 'b', 'в' => 'v', 'г' => 'h', 'ґ' => 'g', 'д' => 'd', 'е' => 'e', 'є' => 'ie', 'ж' => 'zh', 'з' => 'z', 'и' => 'y', 'і' => 'i', 'ї' => 'i', 'й' => 'i',
-			'к' => 'k', 'л' => 'l', 'м' => 'm', 'н' => 'n', 'о' => 'o', 'п' => 'p', 'р' => 'r', 'с' => 's', 'т' => 't', 'у' => 'u', 'ф' => 'f', 'х' => 'kh', 'ц' => 'ts', 'ч' => 'ch',
-			'ш' => 'sh', 'щ' => 'shch', 'ь' => '', 'ю' => 'iu', 'я' => 'ia', 'ы' => 'y', 'э' => 'e', 'ё' => 'io', 'ъ' => '', "'" => '', '’' => '', 'ʼ' => '');
-		$text = strtr(mb_strtolower($text), $map);
-		$text = preg_replace('/[^a-z0-9]+/', '-', $text);
-
-		return trim(substr($text, 0, 60), '-');
+		return $this->url($new);
 	}
 }
