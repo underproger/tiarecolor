@@ -163,7 +163,7 @@ class ModelExtensionTiarecolorBlog extends Model {
 			return $empty;
 		}
 
-		$query = $this->db->query("SELECT lead, tags, cta_text, cta_link FROM `" . DB_PREFIX . "tiarecolor_article` WHERE article_id = '" . (int)$article_id . "' AND language_id = '" . (int)$this->config->get('config_language_id') . "'");
+		$query = $this->db->query("SELECT `lead`, `tags`, `cta_text`, `cta_link` FROM `" . DB_PREFIX . "tiarecolor_article` WHERE `article_id` = '" . (int)$article_id . "' AND `language_id` = '" . (int)$this->config->get('config_language_id') . "'");
 
 		if (!$query->num_rows) {
 			return $empty;

@@ -835,7 +835,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$article_id = isset($this->request->get['article_id']) ? (int)$this->request->get['article_id'] : 0;
 
 		if ($article_id && $this->articleTable()) {
-			foreach ($this->db->query("SELECT * FROM `" . DB_PREFIX . "tiarecolor_article` WHERE article_id = '" . $article_id . "'")->rows as $row) {
+			foreach ($this->db->query("SELECT * FROM `" . DB_PREFIX . "tiarecolor_article` WHERE `article_id` = '" . $article_id . "'")->rows as $row) {
 				$saved[(int)$row['language_id']] = $row;
 			}
 		}
@@ -913,7 +913,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		}
 
 		if (strpos($route, 'deleteArticle') !== false) {
-			$this->db->query("DELETE FROM `" . DB_PREFIX . "tiarecolor_article` WHERE article_id = '" . (int)$args[0] . "'");
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "tiarecolor_article` WHERE `article_id` = '" . (int)$args[0] . "'");
 
 			return;
 		}
@@ -940,7 +940,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 				return $this->db->escape(utf8_substr(trim(isset($value['tc_' . $key]) ? (string)$value['tc_' . $key] : ''), 0, $limit));
 			};
 
-			$this->db->query("REPLACE INTO `" . DB_PREFIX . "tiarecolor_article` SET article_id = '" . $article_id . "', language_id = '" . (int)$language_id . "', lead = '" . $field('lead', 2000) . "', tags = '" . $field('tags', 500) . "', cta_text = '" . $field('cta_text', 255) . "', cta_link = '" . $field('cta_link', 500) . "'");
+			$this->db->query("REPLACE INTO `" . DB_PREFIX . "tiarecolor_article` SET `article_id` = '" . $article_id . "', `language_id` = '" . (int)$language_id . "', `lead` = '" . $field('lead', 2000) . "', `tags` = '" . $field('tags', 500) . "', `cta_text` = '" . $field('cta_text', 255) . "', `cta_link` = '" . $field('cta_link', 500) . "'");
 		}
 	}
 
