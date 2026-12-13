@@ -117,6 +117,14 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return isset($s[$key]) ? $s[$key] : $default;
 	}
 
+	/* Доставка «Нова Пошта» без API коштує в замовленні 0: «безкоштовно» від порогу з налаштувань теми (за сумою товарів), інакше — за тарифами перевізника.
+	   Те саме правило, що в кошику й моделі доставки; для листів і сторінки замовлення в кабінеті */
+	public function shippingText($goods) {
+		$free = (int)$this->get('free_shipping');
+
+		return $free && (float)$goods >= $free ? 'безкоштовно' : 'за тарифами перевізника';
+	}
+
 	public function assets() {
 		return 'catalog/view/theme/' . $this->themeDir() . '/assets/';
 	}

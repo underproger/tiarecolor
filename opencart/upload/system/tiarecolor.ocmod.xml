@@ -2,7 +2,7 @@
 <modification>
   <name>Tiarecolor — оптова ціна разом з акцією, листи в оформленні сайту</name>
   <code>tiarecolor_cart</code>
-  <version>1.1</version>
+  <version>1.2</version>
   <author>Tiarecolor</author>
   <link></link>
   <!--
@@ -29,4 +29,29 @@
 ]]></add>
     </operation>
   </file>
+	<!-- Листи теми: логотип і фото товарів вкладаються в лист (multipart/related) — показуються одразу, без завантаження з сайту -->
+	<file path="system/library/mail/mail.php">
+		<operation error="skip">
+			<search><![CDATA[$message .= 'Content-Type: text/html; charset="utf-8"' . $eol;]]></search>
+			<add position="replace" offset="2"><![CDATA[if (class_exists('TiarecolorMail', false) && ($tc_related = \TiarecolorMail::related($this->html, $boundary . '_rel', $eol)) !== '') {
+				$message .= $tc_related;
+			} else {
+				$message .= 'Content-Type: text/html; charset="utf-8"' . $eol;
+				$message .= 'Content-Transfer-Encoding: base64' . $eol . $eol;
+				$message .= chunk_split(base64_encode($this->html)) . $eol;
+			}]]></add>
+		</operation>
+	</file>
+	<file path="system/library/mail/smtp.php">
+		<operation error="skip">
+			<search><![CDATA[$message .= 'Content-Type: text/html; charset="utf-8"' . PHP_EOL;]]></search>
+			<add position="replace" offset="2"><![CDATA[if (class_exists('TiarecolorMail', false) && ($tc_related = \TiarecolorMail::related($this->html, $boundary . '_rel', PHP_EOL)) !== '') {
+				$message .= $tc_related;
+			} else {
+				$message .= 'Content-Type: text/html; charset="utf-8"' . PHP_EOL;
+				$message .= 'Content-Transfer-Encoding: base64' . PHP_EOL . PHP_EOL;
+				$message .= chunk_split(base64_encode($this->html)) . PHP_EOL;
+			}]]></add>
+		</operation>
+	</file>
 </modification>

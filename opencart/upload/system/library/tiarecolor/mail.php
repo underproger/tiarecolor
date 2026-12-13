@@ -263,6 +263,122 @@ a { color: #222222; }
 		return array(self::text($doc), $doc, $subject);
 	}
 
+	/* Картинки листа (логотип, фото товарів) вкладаються в сам лист — multipart/related з Content-ID, як у листах великих магазинів.
+	   Так вони показуються одразу: без кнопки «Показати зображення» і навіть якщо поштовик не може завантажити картинку з сайту.
+	   Викликається з драйверів пошти (system/library/mail/mail.php і smtp.php) через tiarecolor.ocmod.xml.
+	   Повертає частину листа замість звичайного text/html або '' — лист не наш або картинок немає (тоді все як у OpenCart). */
+	const INLINE_MAX = 30;
+
+	public static function related($html, $boundary, $eol) {
+		if (strpos($html, self::MARK) === false || !defined('DIR_IMAGE')) {
+			return '';
+		}
+
+		$parts = array();
+		$cids = array();
+
+		$html = preg_replace_callback('/(<img\b[^>]*?\ssrc=")([^"]+)(")/i', function ($m) use (&$parts, &$cids) {
+			$file = self::imageFile(html_entity_decode($m[2], ENT_QUOTES, 'UTF-8'));
+
+			if ($file === '') {
+				return $m[0];
+			}
+
+			if (!isset($cids[$file])) {
+				$image = count($parts) < self::INLINE_MAX ? self::imageData($file) : null;
+
+				if (!$image) {
+					return $m[0];
+				}
+
+				$cids[$file] = 'tc' . (count($parts) + 1) . '.' . substr(md5($file), 0, 12) . '@tiarecolor';
+				$parts[$cids[$file]] = $image;
+			}
+
+			return $m[1] . 'cid:' . $cids[$file] . $m[3];
+		}, $html);
+
+		if (!$parts) {
+			return '';
+		}
+
+		$out  = 'Content-Type: multipart/related; boundary="' . $boundary . '"; type="text/html"' . $eol . $eol;
+		$out .= '--' . $boundary . $eol;
+		$out .= 'Content-Type: text/html; charset="utf-8"' . $eol;
+		$out .= 'Content-Transfer-Encoding: base64' . $eol . $eol;
+		$out .= chunk_split(base64_encode($html), 76, $eol) . $eol;
+
+		foreach ($parts as $cid => $image) {
+			$out .= '--' . $boundary . $eol;
+			$out .= 'Content-Type: ' . $image['mime'] . '; name="' . $image['name'] . '"' . $eol;
+			$out .= 'Content-Transfer-Encoding: base64' . $eol;
+			$out .= 'Content-ID: <' . $cid . '>' . $eol;
+			$out .= 'Content-Disposition: inline; filename="' . $image['name'] . '"' . $eol . $eol;
+			$out .= chunk_split(base64_encode($image['data']), 76, $eol);
+		}
+
+		return $out . '--' . $boundary . '--' . $eol;
+	}
+
+	// адреса картинки сайту (…/image/…) → файл у папці image/; '' — чужа адреса або файлу немає
+	private static function imageFile($src) {
+		$path = (string)parse_url($src, PHP_URL_PATH);
+		$pos = strpos($path, '/image/');
+
+		if ($pos === false) {
+			return '';
+		}
+
+		$rel = rawurldecode(substr($path, $pos + 7));
+
+		if ($rel === '' || strpos($rel, '..') !== false || strpos($rel, "\0") !== false) {
+			return '';
+		}
+
+		$file = DIR_IMAGE . $rel;
+		$root = realpath(DIR_IMAGE);
+		$real = realpath($file);
+
+		return $real && $root && strpos($real, $root) === 0 && is_file($real) ? $real : '';
+	}
+
+	// вміст картинки для листа; WebP (фото товарів) → JPEG на фоні мініатюри: WebP не показують Outlook і частина поштовиків
+	private static function imageData($file) {
+		$types = array('png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp');
+		$ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+
+		if (!isset($types[$ext]) || filesize($file) > 512000) {
+			return null;
+		}
+
+		$name = preg_replace('/[^\w.\-]+/', '_', basename($file));
+
+		if ($ext == 'webp' && function_exists('imagecreatefromwebp')) {
+			$src = @imagecreatefromwebp($file);
+
+			if ($src) {
+				$w = imagesx($src);
+				$h = imagesy($src);
+				$dst = imagecreatetruecolor($w, $h);
+				imagefill($dst, 0, 0, imagecolorallocate($dst, 0xf9, 0xf6, 0xf4));
+				imagecopy($dst, $src, 0, 0, 0, 0, $w, $h);
+				ob_start();
+				imagejpeg($dst, null, 88);
+				$data = ob_get_clean();
+				imagedestroy($src);
+				imagedestroy($dst);
+
+				if ($data) {
+					return array('mime' => 'image/jpeg', 'data' => $data, 'name' => preg_replace('/\.webp$/i', '.jpg', $name));
+				}
+			}
+		}
+
+		$data = @file_get_contents($file);
+
+		return $data === false ? null : array('mime' => $types[$ext], 'data' => $data, 'name' => $name);
+	}
+
 	/* Чи оновлені модифікатори (без них текстові листи OpenCart не можна підміняти на HTML) */
 	public static function active() {
 		if (!defined('DIR_MODIFICATION')) {

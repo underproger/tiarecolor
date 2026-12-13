@@ -98,13 +98,33 @@ class ControllerExtensionTiarecolorMail extends Controller {
 		}
 
 		$totals = array();
+		$rows = $this->model_checkout_order->getOrderTotals($order_id);
+		$goods = 0;
 
-		foreach ($this->model_checkout_order->getOrderTotals($order_id) as $row) {
+		foreach ($rows as $row) {
+			if ($row['code'] == 'sub_total') {
+				$goods = (float)$row['value'];
+			}
+		}
+
+		foreach ($rows as $row) {
+			$value = (float)$row['value'];
+			$title = $row['title'];
+			$text = $value < 0 ? '−' . $money(-$value) : $money($value);
+
+			if ($row['code'] == 'sub_total') {
+				$title = 'Товари';
+			} elseif ($row['code'] == 'shipping') {
+				// спосіб уже є в картці «Доставка»; 0 грн — це «за тарифами перевізника» або «безкоштовно», як у кошику
+				$title = 'Доставка';
+				$text = $value > 0 ? $text : $this->model_extension_tiarecolor_theme->shippingText($goods);
+			}
+
 			$totals[] = array(
 				'code'  => $row['code'],
-				'title' => $row['title'],
-				'text'  => (float)$row['value'] < 0 ? '−' . $money(-(float)$row['value']) : $money($row['value']),
-				'minus' => (float)$row['value'] < 0
+				'title' => $title,
+				'text'  => $text,
+				'minus' => $value < 0
 			);
 		}
 

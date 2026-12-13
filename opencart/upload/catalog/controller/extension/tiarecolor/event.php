@@ -1391,9 +1391,19 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		$total = 0;
-		$shipping_text = 'за тарифами Нової пошти';
+		$order_totals = $this->model_account_order->getOrderTotals($order_id);
+		$goods = 0;
 
-		foreach ($this->model_account_order->getOrderTotals($order_id) as $row) {
+		foreach ($order_totals as $row) {
+			if ($row['code'] == 'sub_total') {
+				$goods = (float)$row['value'];
+			}
+		}
+
+		$this->load->model('extension/tiarecolor/theme');
+		$shipping_text = $this->model_extension_tiarecolor_theme->shippingText($goods) == 'безкоштовно' ? 'безкоштовно' : 'за тарифами Нової пошти';
+
+		foreach ($order_totals as $row) {
 			if ($row['code'] == 'total') {
 				$total = $row['value'];
 			} elseif ($row['code'] == 'shipping') {
