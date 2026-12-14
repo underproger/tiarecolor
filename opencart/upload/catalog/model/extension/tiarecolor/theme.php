@@ -7,6 +7,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 	private $settings = null;
 	private $wishlist = null;
 	private $categories = null;
+	private $masters_root = null;
 
 	/* ---------- Налаштування (module_tiarecolor_settings в oc_setting; значення за замовчуванням — system/library/tiarecolor/settings.php) ---------- */
 	public function settings() {
@@ -171,6 +172,9 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$links['cart']     = $this->url->link('checkout/cart');
 		$links['checkout'] = $this->url->link('checkout/checkout', '', true);
 		$links['blog']     = $this->url->link('blog/latest');
+		$links['voucher']  = $this->url->link('account/voucher', '', true);
+		// «Навчання»: окрема сторінка з налаштувань теми або блог «Навчання та гайди»
+		$links['learn']    = $this->get('learn_href') ? html_entity_decode($this->get('learn_href'), ENT_QUOTES, 'UTF-8') : $links['blog'];
 
 		return $links;
 	}
@@ -209,6 +213,126 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		return $this->categories;
+	}
+
+	/* ---------- «Для майстрів»: корінь з налаштувань теми, інакше — категорія з SEO-адресою tovary-dlia-maistriv ---------- */
+	public function mastersRoot() {
+		if ($this->masters_root === null) {
+			$this->masters_root = 0;
+			$id = (int)$this->get('masters_category');
+
+			if (!$id) {
+				$query = $this->db->query("SELECT query FROM `" . DB_PREFIX . "seo_url` WHERE keyword = 'tovary-dlia-maistriv' AND query LIKE 'category_id=%' AND store_id = '" . (int)$this->config->get('config_store_id') . "' LIMIT 1");
+				$id = $query->num_rows ? (int)substr($query->row['query'], 12) : 0;
+			}
+
+			if ($id) {
+				$this->load->model('catalog/category');
+				$category = $this->model_catalog_category->getCategory($id);
+
+				if ($category && !(int)$category['parent_id']) {
+					$this->masters_root = $id;
+				}
+			}
+		}
+
+		return $this->masters_root;
+	}
+
+	/** Дерево розділу «Для майстрів»: групи (картинка 80×80) з пунктами. null — розділу немає або він порожній */
+	public function masters() {
+		$root_id = $this->mastersRoot();
+
+		if (!$root_id) {
+			return null;
+		}
+
+		$this->load->model('catalog/category');
+		$this->load->model('tool/image');
+
+		$root = $this->model_catalog_category->getCategory($root_id);
+		$groups = array();
+
+		foreach ($this->model_catalog_category->getCategories($root_id) as $group) {
+			$children = array();
+
+			foreach ($this->model_catalog_category->getCategories($group['category_id']) as $child) {
+				$children[] = array(
+					'name' => $child['name'],
+					'href' => $this->url->link('product/category', 'path=' . $root_id . '_' . $group['category_id'] . '_' . $child['category_id'])
+				);
+			}
+
+			$groups[] = array(
+				'category_id' => $group['category_id'],
+				'name'     => $group['name'],
+				'image'    => $group['image'] && is_file(DIR_IMAGE . $group['image']) ? $this->model_tool_image->resize($group['image'], 80, 80) : '',
+				'href'     => $this->url->link('product/category', 'path=' . $root_id . '_' . $group['category_id']),
+				'children' => $children
+			);
+		}
+
+		if (!$groups) {
+			return null;
+		}
+
+		return array('name' => $root['name'], 'href' => $this->url->link('product/category', 'path=' . $root_id), 'groups' => $groups);
+	}
+
+	/** Групи меню → колонки, порядок зберігається; висота групи = заголовок + пункти, найвища колонка — якомога нижча */
+	public function columns($groups, $count = 3) {
+		$groups = array_values($groups);
+		$n = count($groups);
+
+		if ($n <= $count) {
+			return array_map(function ($group) { return array($group); }, $groups);
+		}
+
+		$weight = array();
+
+		foreach ($groups as $group) {
+			$list = isset($group['children']) ? $group['children'] : (isset($group['items']) ? $group['items'] : array());
+			$weight[] = count($list) + 3;
+		}
+
+		// перебір точок поділу (груп у меню одиниці — це дешево)
+		$best = null;
+		$cuts = array();
+		$search = function ($start, $left) use (&$search, &$best, &$cuts, $weight, $n) {
+			if ($left == 1) {
+				$all = array_merge($cuts, array($n));
+				$prev = 0;
+				$max = 0;
+
+				foreach ($all as $cut) {
+					$max = max($max, array_sum(array_slice($weight, $prev, $cut - $prev)));
+					$prev = $cut;
+				}
+
+				if ($best === null || $max < $best[0]) {
+					$best = array($max, $all);
+				}
+
+				return;
+			}
+
+			for ($cut = $start + 1; $cut <= $n - $left + 1; $cut++) {
+				$cuts[] = $cut;
+				$search($cut, $left - 1);
+				array_pop($cuts);
+			}
+		};
+		$search(0, $count);
+
+		$out = array();
+		$prev = 0;
+
+		foreach ($best[1] as $cut) {
+			$out[] = array_slice($groups, $prev, $cut - $prev);
+			$prev = $cut;
+		}
+
+		return $out;
 	}
 
 	private function countProducts($category_id) {

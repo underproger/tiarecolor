@@ -281,13 +281,15 @@
 
               <fieldset>
                 <legend>Готові рішення (меню)</legend>
-                <p class="tc-hint">Пункти випадного меню «Готові рішення». Тег — показує товари з цим тегом (поле «Теги» в товарі). Без тегу — веде за посиланням або на «Хіти».</p>
+                <p class="tc-hint">Пункти великого меню «Готові рішення». <b>Група</b> — колонка меню з заголовком (пункти з однаковою групою стоять разом, у порядку списку). <b>Тег</b> — показує товари з цим тегом (поле «Теги» в товарі). Без тегу — веде за посиланням або на «Хіти».</p>
+                <datalist id="ready-group-names">{% for name in ready_group_names %}<option value="{{ name }}">{% endfor %}</datalist>
                 <div class="table-responsive">
                   <table class="table table-bordered table-hover">
-                    <thead><tr><td>Назва пункту</td><td>Тег товарів</td><td>Посилання (якщо без тегу)</td><td style="width:56px"></td></tr></thead>
+                    <thead><tr><td style="width:22%">Група</td><td>Назва пункту</td><td>Тег товарів</td><td>Посилання (якщо без тегу)</td><td style="width:56px"></td></tr></thead>
                     <tbody id="ready-rows">
                       {% for item in ready %}{% set i = loop.index0 %}
                       <tr data-row>
+                        <td><input type="text" name="tc[ready][{{ i }}][group]" value="{{ item.group }}" list="ready-group-names" class="form-control" /></td>
                         <td><input type="text" name="tc[ready][{{ i }}][name]" value="{{ item.name }}" class="form-control" /></td>
                         <td><input type="text" name="tc[ready][{{ i }}][tag]" value="{{ item.tag }}" class="form-control" /></td>
                         <td><input type="text" name="tc[ready][{{ i }}][href]" value="{{ item.href }}" class="form-control" /></td>
@@ -295,33 +297,73 @@
                       </tr>
                       {% endfor %}
                     </tbody>
-                    <tfoot><tr><td colspan="3"></td><td><button type="button" class="btn btn-primary" data-add="ready" title="Додати пункт"><i class="fa fa-plus-circle"></i></button></td></tr></tfoot>
+                    <tfoot><tr><td colspan="4"></td><td><button type="button" class="btn btn-primary" data-add="ready" title="Додати пункт"><i class="fa fa-plus-circle"></i></button></td></tr></tfoot>
+                  </table>
+                </div>
+                <p class="tc-hint">Картинки груп: квадрат від 80×80 (у меню 64×64, у бургері кружечок). Без картинки — іконка теми. Назва — як у колонці «Група»; посилання — для заголовка групи (необов'язково).</p>
+                <div class="table-responsive">
+                  <table class="table table-bordered">
+                    <thead><tr><td style="width:110px">Картинка</td><td>Назва групи</td><td>Посилання заголовка</td><td style="width:56px"></td></tr></thead>
+                    <tbody id="ready-group-rows">
+                      {% for group in ready_groups %}{% set i = loop.index0 %}
+                      <tr data-row>
+                        <td><a href="" id="thumb-rgroup-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ group.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[ready_groups][{{ i }}][image]" value="{{ group.image }}" id="input-rgroup-{{ i }}" /></td>
+                        <td><input type="text" name="tc[ready_groups][{{ i }}][name]" value="{{ group.name }}" class="form-control" /></td>
+                        <td><input type="text" name="tc[ready_groups][{{ i }}][href]" value="{{ group.href }}" class="form-control" /></td>
+                        <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                    <tfoot><tr><td colspan="3"></td><td><button type="button" class="btn btn-primary" data-add="rgroup" title="Додати групу"><i class="fa fa-plus-circle"></i></button></td></tr></tfoot>
                   </table>
                 </div>
               </fieldset>
 
               <fieldset>
-                <legend>Банери в меню «Каталог товарів»</legend>
-                <p class="tc-hint">Дві картки праворуч у великому меню каталогу: фон 332×168 (текст ліворуч — лишайте там світле тло) і текст поверх. Будь-яке поле можна лишити порожнім. Посилання порожнє — перша картка веде на перше «Готове рішення», друга — на «Акції».</p>
-                {% for item in menu_promos %}{% set i = loop.index0 %}
+                <legend>Для майстрів і «Навчання» (меню)</legend>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-masters-cat">Розділ «Для майстрів»</label>
+                  <div class="col-sm-10">
+                    <select name="tc[masters_category]" id="input-masters-cat" class="form-control">
+                      <option value="0">Автоматично (категорія з адресою tovary-dlia-maistriv)</option>
+                      {% for category in root_categories %}<option value="{{ category.category_id }}"{% if category.category_id == masters_category %} selected{% endif %}>{{ category.name }}</option>{% endfor %}
+                    </select>
+                    <p class="help-block">Категорія верхнього рівня. Її підкатегорії — групи меню (картинка категорії 80×80 стає іконкою групи), їхні підкатегорії — пункти. У меню «Каталог товарів» цей розділ не показується.</p>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-learn">Посилання «Навчання»</label>
+                  <div class="col-sm-10">
+                    <input type="text" name="tc[learn_href]" value="{{ learn_href }}" id="input-learn" placeholder="порожньо — блог «Навчання та гайди»" class="form-control" />
+                    <p class="help-block">Пункт «Навчання» в меню. Якщо вказати окрему сторінку, у «Про нас» і бургері з'явиться ще й «Блог»; поки порожньо — це одна сторінка, і пункт не дублюється.</p>
+                  </div>
+                </div>
+              </fieldset>
+
+              {% for panel in promo_panels %}
+              <fieldset>
+                <legend>{{ panel.legend }}</legend>
+                <p class="tc-hint">{{ panel.hint }}</p>
+                {% for item in panel.items %}{% set i = loop.index0 %}
                 <div class="tc-card">
                   <div class="row">
-                    <div class="col-sm-2"><label class="control-label">Фон {{ i + 1 }}</label><br><a href="" id="thumb-menu-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[menu_promos][{{ i }}][image]" value="{{ item.image }}" id="input-menu-{{ i }}" /></div>
+                    <div class="col-sm-2"><label class="control-label">Фон {{ i + 1 }}</label><br><a href="" id="thumb-{{ panel.key }}-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[{{ panel.key }}][{{ i }}][image]" value="{{ item.image }}" id="input-{{ panel.key }}-{{ i }}" /></div>
                     <div class="col-sm-10">
                       <div class="row">
-                        <div class="col-sm-4 tc-mb"><label class="control-label">Надзаголовок</label><input type="text" name="tc[menu_promos][{{ i }}][label]" value="{{ item.label }}" placeholder="Готові рішення" class="form-control" /></div>
-                        <div class="col-sm-5 tc-mb"><label class="control-label">Заголовок</label><input type="text" name="tc[menu_promos][{{ i }}][title]" value="{{ item.title }}" placeholder="Підбір за типом волосся" class="form-control" /></div>
-                        <div class="col-sm-3 tc-mb"><label class="control-label">Велике число</label><input type="text" name="tc[menu_promos][{{ i }}][accent]" value="{{ item.accent }}" placeholder="40%" class="form-control" /></div>
+                        <div class="col-sm-4 tc-mb"><label class="control-label">Надзаголовок</label><input type="text" name="tc[{{ panel.key }}][{{ i }}][label]" value="{{ item.label }}" placeholder="{{ panel.ph[0] }}" class="form-control" /></div>
+                        <div class="col-sm-5 tc-mb"><label class="control-label">Заголовок</label><input type="text" name="tc[{{ panel.key }}][{{ i }}][title]" value="{{ item.title }}" placeholder="{{ panel.ph[1] }}" class="form-control" /></div>
+                        <div class="col-sm-3 tc-mb"><label class="control-label">Велике число</label><input type="text" name="tc[{{ panel.key }}][{{ i }}][accent]" value="{{ item.accent }}" placeholder="{{ panel.ph[2] }}" class="form-control" /></div>
                       </div>
                       <div class="row">
-                        <div class="col-sm-4"><label class="control-label">Текст кнопки</label><input type="text" name="tc[menu_promos][{{ i }}][button]" value="{{ item.button }}" placeholder="Обрати" class="form-control" /></div>
-                        <div class="col-sm-8"><label class="control-label">Посилання</label><input type="text" name="tc[menu_promos][{{ i }}][href]" value="{{ item.href }}" class="form-control" /></div>
+                        <div class="col-sm-4"><label class="control-label">Текст кнопки</label><input type="text" name="tc[{{ panel.key }}][{{ i }}][button]" value="{{ item.button }}" placeholder="{{ panel.ph[3] }}" class="form-control" /></div>
+                        <div class="col-sm-8"><label class="control-label">Посилання</label><input type="text" name="tc[{{ panel.key }}][{{ i }}][href]" value="{{ item.href }}" class="form-control" /></div>
                       </div>
                     </div>
                   </div>
                 </div>
                 {% endfor %}
               </fieldset>
+              {% endfor %}
 
               <fieldset>
                 <legend>Логотипи брендів на головній</legend>
@@ -511,9 +553,18 @@
   </script>
   <script type="text/template" id="tpl-ready">
     <tr data-row>
+      <td><input type="text" name="tc[ready][__i__][group]" value="" list="ready-group-names" class="form-control" /></td>
       <td><input type="text" name="tc[ready][__i__][name]" value="" class="form-control" /></td>
       <td><input type="text" name="tc[ready][__i__][tag]" value="" class="form-control" /></td>
       <td><input type="text" name="tc[ready][__i__][href]" value="" class="form-control" /></td>
+      <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+    </tr>
+  </script>
+  <script type="text/template" id="tpl-rgroup">
+    <tr data-row>
+      <td><a href="" id="thumb-rgroup-__i__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[ready_groups][__i__][image]" value="" id="input-rgroup-__i__" /></td>
+      <td><input type="text" name="tc[ready_groups][__i__][name]" value="" class="form-control" /></td>
+      <td><input type="text" name="tc[ready_groups][__i__][href]" value="" class="form-control" /></td>
       <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
     </tr>
   </script>
@@ -556,8 +607,8 @@
     });
 
     // нові рядки
-    var counters = { hero: {{ hero|length }}, tile: {{ tiles|length }}, ready: {{ ready|length }}, insta: {{ instagram|length }} };
-    var targets = { hero: '#hero-rows', tile: '#tiles-rows', ready: '#ready-rows', insta: '#instagram-rows' };
+    var counters = { hero: {{ hero|length }}, tile: {{ tiles|length }}, ready: {{ ready|length }}, rgroup: {{ ready_groups|length }}, insta: {{ instagram|length }} };
+    var targets = { hero: '#hero-rows', tile: '#tiles-rows', ready: '#ready-rows', rgroup: '#ready-group-rows', insta: '#instagram-rows' };
 
     $(document).on('click', '#form-tiarecolor [data-add]', function () {
       var kind = $(this).data('add');

@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026121301';
+		$tc['ver'] = '2026121501';
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
 		$tc['topbar'] = $m->get('topbar');
@@ -83,8 +83,16 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$contact = array('name' => 'Контакти', 'href' => $links['contact']);
 		$blog = array('name' => 'Навчання та гайди', 'href' => $links['blog']);
 
-		$tc['nav_buyers'] = $pick(array('delivery', 'returns', 'loyalty', 'faq', 'offer'));
-		$tc['nav_about'] = array_merge($pick(array('about')), array($blog), $pick(array('masters')), array($contact));
+		// меню з макета 14.12: «Покупцям» без «Частих питань» (вони в підвалі), + подарункові сертифікати; «Для майстрів» — окремим пунктом
+		$voucher = array('name' => 'Подарункові сертифікати', 'href' => $links['voucher']);
+		$blog_item = array('name' => 'Блог', 'href' => $links['blog']);
+		$learn = array('name' => 'Навчання та гайди', 'href' => $links['learn']);
+		// «Навчання» і «Блог» — одна сторінка, поки в налаштуваннях теми не вказано окрему (тоді в списках показуються обидва)
+		$tc['learn_separate'] = $links['learn'] !== $links['blog'];
+
+		$tc['nav_buyers'] = array_merge($pick(array('delivery', 'returns', 'loyalty')), array($voucher), $pick(array('offer')));
+		$tc['nav_about'] = array_merge($pick(array('about')), array($blog_item), $tc['learn_separate'] ? array($learn) : array(), array($contact));
+		$tc['drawer_info'] = array_merge($tc['learn_separate'] ? array($blog_item) : array(), $pick(array('about', 'delivery', 'returns', 'loyalty')), array($contact), $pick(array('offer')));
 		$tc['foot_buyers'] = array_merge($pick(array('loyalty', 'delivery', 'returns', 'faq')), array($blog));
 		$tc['foot_masters'] = array_merge($pick(array('masters')), array(
 			array('name' => 'Реєстрація майстра', 'href' => $links['register']),
@@ -99,15 +107,39 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$categories = $m->categories();
 		$tc['categories'] = $categories;
 
-		$per_col = max(1, (int)ceil(count($categories) / 3));
-		$tc['mega'] = $categories ? array_chunk($categories, $per_col) : array();
+		// «Каталог товарів» — усі розділи, крім «Для майстрів» (у нього своє меню)
+		$masters_root = $m->mastersRoot();
+		$tc['catalog'] = array();
+
+		foreach ($categories as $category) {
+			if ($category['category_id'] != $masters_root) {
+				$tc['catalog'][] = $category;
+			}
+		}
+
+		$tc['mega'] = $m->columns($tc['catalog']);
 
 		$tc['nav'] = array();
 
-		foreach ($categories as $category) {
+		foreach ($tc['catalog'] as $category) {
 			if ($category['top']) {
 				$tc['nav'][] = $category;
 			}
+		}
+
+		// «Для майстрів»: групи з картинкою категорії або іконкою теми (колба, ножиці, фартух, мисочка)
+		$tc['masters'] = $m->masters();
+
+		if ($tc['masters']) {
+			$icons = array('flask', 'scissors', 'apron', 'bowl');
+
+			foreach ($tc['masters']['groups'] as $i => &$group) {
+				$group['icon'] = 'm-' . $icons[$i % 4];
+				$group['tint'] = $i % 3 + 1;
+			}
+
+			unset($group);
+			$tc['masters']['columns'] = $m->columns($tc['masters']['groups']);
 		}
 
 		$tc['foot_catalog'] = array();
@@ -119,14 +151,43 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$tc['foot_catalog'][] = array('name' => 'Новинки', 'href' => $links['latest']);
 		$tc['foot_catalog'][] = array('name' => 'Акції', 'href' => $links['special']);
 
+		// «Готові рішення»: пункти з групами (колонки меню); група без назви — пункти без заголовка
 		$tc['ready'] = array();
+		$groups = array();
+		$meta = array();
+
+		foreach ((array)$m->get('ready_groups') as $group) {
+			$meta[$group['name']] = $group;
+		}
 
 		foreach ((array)$m->get('ready') as $item) {
 			if (!empty($item['name'])) {
 				$href = !empty($item['tag']) ? $this->url->link('product/search', 'tag=' . urlencode($item['tag'])) : (!empty($item['href']) ? $item['href'] : $links['hits']);
-				$tc['ready'][] = array('name' => $item['name'], 'href' => $href);
+				$row = array('name' => $item['name'], 'href' => $href);
+				$tc['ready'][] = $row;
+				$groups[$item['group']][] = $row;
 			}
 		}
+
+		$this->load->model('tool/image');
+		$tc['ready_groups'] = array();
+		$icons = array('waves', 'drop', 'sparkle');
+
+		foreach ($groups as $name => $items) {
+			$i = count($tc['ready_groups']);
+			$image = isset($meta[$name]) ? $meta[$name]['image'] : '';
+
+			$tc['ready_groups'][] = array(
+				'name'     => (string)$name,
+				'href'     => isset($meta[$name]) && $meta[$name]['href'] !== '' ? $meta[$name]['href'] : '',
+				'image'    => $image && is_file(DIR_IMAGE . $image) ? $this->model_tool_image->resize($image, 80, 80) : '',
+				'icon'     => 'm-' . $icons[$i % 3],
+				'tint'     => $i % 3 + 1,
+				'children' => $items
+			);
+		}
+
+		$tc['ready_columns'] = $m->columns($tc['ready_groups']);
 
 		$tc['brands'] = array();
 
@@ -139,22 +200,36 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			);
 		}
 
-		// банери у великому меню каталогу (налаштування теми → «Каталог і меню»): фон + HTML-текст
-		$tc['menu_promos'] = array();
-		$fallback = array($tc['ready'] ? $tc['ready'][0]['href'] : $links['hits'], $links['special']);
+		// картки праворуч у великих меню (налаштування теми → «Каталог і меню»): фон 332×168 + текст або однотонна картка
+		$fallbacks = array(
+			'menu_promos'    => array($tc['ready'] ? $tc['ready'][0]['href'] : $links['hits'], $links['special']),
+			'ready_promos'   => array($links['hits'], $links['voucher']),
+			'masters_promos' => array($tc['masters'] ? $tc['masters']['href'] : $links['special'], $links['learn'])
+		);
 
-		foreach (array_slice(array_values((array)$m->get('menu_promos')), 0, 2) as $i => $promo) {
-			if ($promo['image'] !== '' || $promo['title'] !== '') {
-				$tc['menu_promos'][] = array(
-					'image'  => $promo['image'] && is_file(DIR_IMAGE . $promo['image']) ? $this->imageUrl($promo['image']) : '',
-					'href'   => !empty($promo['href']) ? $promo['href'] : $fallback[$i],
-					'label'  => $promo['label'],
-					'title'  => TiarecolorSettings::lines($promo['title']),
-					'accent' => $promo['accent'],
-					'button' => $promo['button']
-				);
+		foreach ($fallbacks as $key => $fallback) {
+			$tc[$key] = array();
+
+			foreach (array_slice(array_values((array)$m->get($key)), 0, 2) as $i => $promo) {
+				if ($promo['image'] !== '' || $promo['title'] !== '' || $promo['label'] !== '') {
+					$tc[$key][] = array(
+						'image'  => $promo['image'] && is_file(DIR_IMAGE . $promo['image']) ? $this->imageUrl($promo['image']) : '',
+						'href'   => !empty($promo['href']) ? $promo['href'] : $fallback[$i],
+						'label'  => $promo['label'],
+						'title'  => TiarecolorSettings::lines($promo['title']),
+						'accent' => $promo['accent'],
+						'button' => $promo['button'],
+						'tone'   => $i + 1
+					);
+				}
 			}
 		}
+
+		// смуга «Ціни для майстрів» у меню «Для майстрів»: гостю — реєстрація (вікно з роллю «майстер»), покупцю — умови для майстрів
+		$tc['masters_cta'] = $tc['is_master'] ? null : array(
+			'href' => $tc['logged'] ? (isset($tc['info']['masters']) ? $tc['info']['masters']['href'] : $links['account']) : $links['register'],
+			'auth' => !$tc['logged']
+		);
 
 		$this->registry->set('tiarecolor_common', $tc);
 

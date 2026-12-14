@@ -1,0 +1,39 @@
+{{ header }}
+  <main id="main" class="info-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+    </div>
+    <div class="info">
+      <header class="info-head">
+        <h1 class="info-head__title">{{ heading_title }}</h1>
+        <p class="info-head__sub">{{ text_description }}</p>
+      </header>
+      <div class="info__body voucher">
+        {% if error_warning %}<p class="voucher__alert" role="alert">{{ error_warning }}</p>{% endif %}
+        <form class="voucher-form" action="{{ action }}" method="post">
+          <div class="form-grid">
+            <label class="field"><span class="field__label">Кому (ім’я отримувача) <i>*</i></span><input type="text" name="to_name" value="{{ to_name }}" autocomplete="off" maxlength="96" required{% if error_to_name %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_to_name %}<span class="field__error">{{ error_to_name }}</span>{% endif %}</label>
+            <label class="field"><span class="field__label">Email отримувача <i>*</i></span><input type="email" name="to_email" value="{{ to_email }}" autocomplete="off" maxlength="96" required{% if error_to_email %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_to_email %}<span class="field__error">{{ error_to_email }}</span>{% endif %}</label>
+            <label class="field"><span class="field__label">Від кого (ваше ім’я) <i>*</i></span><input type="text" name="from_name" value="{{ from_name }}" autocomplete="name" maxlength="96" required{% if error_from_name %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_from_name %}<span class="field__error">{{ error_from_name }}</span>{% endif %}</label>
+            <label class="field"><span class="field__label">Ваш email <i>*</i></span><input type="email" name="from_email" value="{{ from_email }}" autocomplete="email" maxlength="96" required{% if error_from_email %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_from_email %}<span class="field__error">{{ error_from_email }}</span>{% endif %}</label>
+          </div>
+          {% if voucher_themes|length > 1 %}<fieldset class="voucher-form__group">
+            <legend class="field__label">Привід <i>*</i></legend>
+            <div class="voucher-form__pills">{% for theme in voucher_themes %}<label class="pill"><input type="radio" name="voucher_theme_id" value="{{ theme.voucher_theme_id }}"{% if theme.voucher_theme_id == voucher_theme_id or (not voucher_theme_id and loop.first) %} checked{% endif %}><span>{{ theme.name }}</span></label>{% endfor %}</div>
+            {% if error_theme %}<span class="field__error">{{ error_theme }}</span>{% endif %}
+          </fieldset>{% elseif voucher_themes %}<input type="hidden" name="voucher_theme_id" value="{{ voucher_themes[0].voucher_theme_id }}">{% endif %}
+          <label class="field voucher-form__group"><span class="field__label">Побажання <small>(не обов’язково)</small></span><textarea name="message" rows="4" maxlength="1000">{{ message }}</textarea></label>
+          <label class="field voucher-form__group voucher-form__amount"><span class="field__label">Сума сертифіката, ₴ <i>*</i></span>
+            <input type="number" name="amount" value="{{ amount }}" inputmode="numeric" min="1" step="1" required{% if error_amount %} class="is-invalid" aria-invalid="true"{% endif %}>
+            {% if error_amount %}<span class="field__error">{{ error_amount }}</span>{% else %}<span class="field__hint">{{ help_amount }}</span>{% endif %}</label>
+          <label class="check voucher-form__agree"><input type="checkbox" name="agree" value="1"{% if agree %} checked{% endif %} required><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">{{ text_agree }}</span></label>
+          <button class="btn btn--dark btn--lg voucher-form__btn" type="submit">Додати в кошик</button>
+        </form>
+      </div>
+    </div>
+{{ footer }}

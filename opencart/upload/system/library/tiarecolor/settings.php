@@ -24,8 +24,13 @@ class TiarecolorSettings {
 			'free_shipping' => 2000,
 			'new_days'      => 60,
 			'hits'          => array(),
-			'ready'         => array(),
+			'ready'         => self::readyDefault(),
+			'ready_groups'  => self::readyGroupsDefault(),
+			'ready_promos'  => self::readyPromosDefault(),
 			'menu_promos'   => self::menuPromosDefault(),
+			'masters_category' => 0,
+			'masters_promos' => self::mastersPromosDefault(),
+			'learn_href'    => '',
 			'brand_sizes'   => array(),
 			'info'          => array('about' => 1, 'delivery' => 2, 'returns' => 3, 'faq' => 4, 'loyalty' => 5, 'masters' => 6, 'offer' => 7, 'privacy' => 8),
 			'master_group_id' => 2,
@@ -86,6 +91,63 @@ class TiarecolorSettings {
 		return array(
 			array('image' => 'catalog/tiarecolor/menu/banner-hair-type-bg.webp', 'label' => 'Готові рішення', 'title' => 'Підбір за типом волосся', 'accent' => '', 'button' => 'Обрати', 'href' => ''),
 			array('image' => 'catalog/tiarecolor/menu/banner-sale-bg.webp', 'label' => 'Акції тижня', 'title' => 'Знижки до', 'accent' => '40%', 'button' => '', 'href' => '')
+		);
+	}
+
+	/* «Готові рішення» (меню з макета 14.12): пункт = група (колонка меню) + назва + тег товарів або посилання */
+	public static function readyDefault() {
+		$rows = array(
+			array('За типом волосся', 'Для сухого волосся', 'сухе волосся'),
+			array('За типом волосся', 'Для пошкодженого волосся', 'пошкоджене волосся'),
+			array('За типом волосся', 'Для фарбованого волосся', 'фарбоване волосся'),
+			array('За типом волосся', 'Для блонду', 'освітлене волосся'),
+			array('За типом волосся', 'Для кучерявого волосся', 'кучеряве волосся'),
+			array('За типом волосся', 'Після кератину', 'після кератину'),
+			array('За типом волосся', 'Для тонкого волосся', 'тонке волосся'),
+			array('За типом волосся', "Для об'єму", "об'єм"),
+			array('За станом шкіри голови', 'Для жирної шкіри голови', 'жирна шкіра голови'),
+			array('За станом шкіри голови', 'Проти лупи', 'проти лупи'),
+			array('За станом шкіри голови', 'Проти випадіння', 'проти випадіння'),
+			array('За станом шкіри голови', 'Для чутливої шкіри голови', 'чутлива шкіра голови'),
+			array('Спеціальний догляд', 'Хелатне миття та глибоке очищення', 'глибоке очищення'),
+			array('Спеціальний догляд', 'Антижовтий догляд', 'антижовтий'),
+			array('Спеціальний догляд', 'Підтримка холодних шоколадних відтінків', 'холодні відтінки'),
+			array('Спеціальний догляд', 'Захист кольору', 'захист кольору'),
+			array('Спеціальний догляд', 'Відновлення після освітлення', 'відновлення')
+		);
+		$out = array();
+
+		foreach ($rows as $row) {
+			$out[] = array('group' => $row[0], 'name' => $row[1], 'tag' => $row[2], 'href' => '');
+		}
+
+		return $out;
+	}
+
+	/** Групи «Готових рішень»: картинка (без неї — іконка теми) і необов'язкове посилання заголовка */
+	public static function readyGroupsDefault() {
+		return array(
+			array('name' => 'За типом волосся', 'image' => '', 'href' => ''),
+			array('name' => 'За станом шкіри голови', 'image' => '', 'href' => ''),
+			array('name' => 'Спеціальний догляд', 'image' => '', 'href' => '')
+		);
+	}
+
+	/* Список «Готових рішень» з install.sql до 15.12 — його замінюємо новим із групами; змінений клієнтом лишається */
+	private static $readyOld = array('Для фарбованого волосся', 'Для освітленого волосся', 'Для сухого й пошкодженого', 'Блиск і сяйво', 'Проти мідних відтінків', 'Хіти продажу');
+
+	/* Картки праворуч у меню «Готові рішення» і «Для майстрів»: без фону — однотонні (беж / рожева) */
+	public static function readyPromosDefault() {
+		return array(
+			array('image' => '', 'label' => 'Бестселери', 'title' => 'Хіти продажу цього місяця', 'accent' => '', 'button' => 'Дивитись', 'href' => ''),
+			array('image' => '', 'label' => 'Подарункові сертифікати', 'title' => 'Подарунок для майстра', 'accent' => '', 'button' => 'Обрати', 'href' => '')
+		);
+	}
+
+	public static function mastersPromosDefault() {
+		return array(
+			array('image' => '', 'label' => "Великі об'єми", 'title' => 'Шампуні та кондиціонери', 'accent' => '5–10 л', 'button' => '', 'href' => ''),
+			array('image' => '', 'label' => 'Навчання', 'title' => 'Курси та гайди для майстрів', 'accent' => '', 'button' => 'Детальніше', 'href' => '')
 		);
 	}
 
@@ -151,6 +213,46 @@ class TiarecolorSettings {
 		}
 
 		$s['menu_promos'] = $menu;
+
+		foreach (array('ready_promos', 'masters_promos') as $key) {
+			$cards = array();
+
+			foreach (array_slice(array_values((array)$s[$key]), 0, 2) as $item) {
+				$cards[] = array_replace(array('image' => '', 'label' => '', 'title' => '', 'accent' => '', 'button' => '', 'href' => ''), (array)$item);
+			}
+
+			$s[$key] = $cards;
+		}
+
+		// «Готові рішення»: 15.12 пункти отримали групи (колонки меню). Стандартний список з install.sql → новий з макета, свій — лишається (без групи)
+		$ready = array_values((array)$s['ready']);
+		$grouped = false;
+		$names = array();
+
+		foreach ($ready as $item) {
+			$item = (array)$item;
+			$grouped = $grouped || array_key_exists('group', $item);
+			$names[] = isset($item['name']) ? (string)$item['name'] : '';
+		}
+
+		if ($ready && !$grouped && $names === self::$readyOld) {
+			$ready = self::readyDefault();
+		}
+
+		$s['ready'] = array();
+
+		foreach ($ready as $item) {
+			$s['ready'][] = array_replace(array('group' => '', 'name' => '', 'tag' => '', 'href' => ''), (array)$item);
+		}
+
+		$groups = array();
+
+		foreach ((array)$s['ready_groups'] as $group) {
+			$groups[] = array_replace(array('name' => '', 'image' => '', 'href' => ''), (array)$group);
+		}
+
+		$s['ready_groups'] = $groups;
+		$s['masters_category'] = (int)$s['masters_category'];
 
 		// банер акцій: додалась надпис-«печатка»
 		$promo = array_replace(array('image' => '', 'href' => '', 'alt' => ''), (array)$s['promo']);

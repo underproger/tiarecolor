@@ -3561,3 +3561,101 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .post-noimg { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; background: var(--c-beige); }
 .post-noimg--wide { aspect-ratio: 16 / 11; }
 .post-noimg .icon { width: 42%; height: auto; aspect-ratio: 4.6 / 1; color: #d8cdc6; }
+
+/* ==========================================================================
+   Меню з макета 14.12: «Готові рішення» і «Для майстрів» — такі самі великі панелі, як каталог;
+   групи з картинкою 64×64 або іконкою теми, однотонні картки, смуга «Ціни для майстрів», бургер з «Корисною інформацією»
+   ========================================================================== */
+/* у рядку 7 пунктів + 2 сервісні (макет 14.12): кнопка каталогу ліворуч, сервісні праворуч, пункти між ними — рівномірно */
+.nav { --nav-gap: 24px; justify-content: space-between; gap: var(--nav-gap); }
+.nav__catalog { flex: none; white-space: nowrap; }
+.nav__list { flex: 1; justify-content: space-evenly; gap: var(--nav-gap); }
+.nav__list--service { flex: none; gap: 34px; padding-left: 34px; }
+@media (max-width: 1360px) { .nav { --nav-gap: 20px; } .nav__list--service { gap: 24px; padding-left: 24px; } }
+@media (max-width: 1180px) { .nav { --nav-gap: 14px; } .nav__list--service { gap: 18px; padding-left: 18px; } }
+.nav__link--mega[aria-expanded="true"] { box-shadow: inset 0 -2px 0 var(--c-pink-300); }
+.nav__link--mega[aria-expanded="true"] .nav__chevron { transform: rotate(180deg); }
+.nav__dropdown-all { margin-top: 6px; border-top: 1px solid var(--c-line); }
+.nav__dropdown .nav__dropdown-all a { display: flex; align-items: center; gap: 8px; padding: 10px 0 0; font-size: 12px; font-weight: 700; letter-spacing: var(--ls-caps); text-transform: uppercase; }
+.nav__dropdown-all .icon { width: 9px; height: 9px; }
+@media (max-width: 1439px) { .nav__item--learn { display: none; } }   /* «Навчання» лишається в бургері й «Про нас» */
+
+.mega__inner { padding-top: 32px; padding-bottom: 60px; }
+.mega__groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; padding-left: 40px; }
+.mega__promos { margin-right: 40px; }
+.mega__col { gap: 36px; }
+.mega__group { gap: 16px; align-items: flex-start; }
+.mega__thumb { width: 64px; height: 64px; flex: none; }
+.mega__body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 6px; }
+.mega__title { margin: 0; line-height: 1.3; }
+span.mega__title:hover { color: inherit; }
+.mega__links { gap: 3px; }
+.mega__links li, .mega__links a { line-height: 1.45; }
+.menu-icon { display: grid; place-items: center; flex: none; border-radius: 10px; color: var(--c-text); }
+.menu-icon--t1 { background: var(--c-pink-50); }
+.menu-icon--t2 { background: var(--c-hero); }
+.menu-icon--t3 { background: var(--c-pink-100); }
+.mega__icon { width: 64px; height: 64px; }
+.mega__icon .icon { width: 30px; height: 30px; stroke-width: 1.3; }
+.mega__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 36px; padding-left: 40px; }
+.mega__main .mega__groups { flex: none; padding-left: 0; }
+
+/* картки без фону: беж / рожева, текст зверху */
+.mega__promo--tone1 { background: var(--c-hero); }
+.mega__promo--tone2 { background: var(--c-pink-50); }
+.mega__promo--plain .mega__promo-body, .mega__promo--plain .mega__promo-body:not(:has(.mega__promo-btn)) { justify-content: flex-start; gap: 6px; padding: 22px 24px; }
+.mega__promo--plain .mega__promo-body:not(:has(.mega__promo-btn)) { gap: 4px; }
+.mega__promo--plain .mega__promo-label { font-size: 11px; font-weight: 400; letter-spacing: .07em; color: #5f6670; }
+.mega__promo--plain .mega__promo-title { max-width: 210px; margin-top: 0; font-size: 22px; line-height: 1.15; }
+.mega__promo--plain .mega__promo-accent { margin-top: 0; font-size: 52px; line-height: 1; }
+.mega__promo--plain .mega__promo-btn { min-width: 0; height: 36px; margin-top: 8px; padding: 0 26px; gap: 8px; font-size: 11.5px; }
+.mega__promo--plain .mega__promo-btn .icon { width: 9px; height: 9px; }
+.mega__promo--tone2:hover .mega__promo-btn { background: var(--c-beige); }
+
+.mega__cta { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 14px 14px 24px; border-radius: var(--radius); background: var(--c-beige); }
+.mega__cta-text { font-size: 14px; line-height: 1.4; }
+.mega__cta-text b { font-size: 12.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.mega__cta-btn { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 22px; border-radius: 18px; background: var(--c-pink-50);
+  font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; transition: background-color .2s; }
+.mega__cta-btn .icon { width: 9px; height: 9px; }
+.mega__cta:hover .mega__cta-btn { background: var(--c-pink-100); }
+@media (max-width: 1360px) {
+  .mega__groups, .mega__main { padding-left: 0; }
+  .mega__promos { margin-right: 0; }
+}
+
+/* бургер: стрілка ↗ — одразу на сторінку, › — наступний рівень */
+.drawer__arrow { flex: none; width: 9px; height: 9px; }
+.drawer__info { padding: 18px 0 14px; border-top: 10px solid var(--c-beige); border-bottom: 10px solid var(--c-beige); }
+.drawer__nav + .drawer__info { margin-top: -1px; }
+.drawer__info-title { margin: 0 0 6px; padding: 0 22px 0 25px; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--c-gray-dark); }
+.drawer__info ul { margin: 0; padding: 0; list-style: none; }
+.drawer__info a { display: block; padding: 6px 22px 6px 25px; font-size: 13.5px; line-height: 1.4; transition: color .2s; }
+.drawer__info a:hover { color: var(--c-pink-300); }
+.drawer__icon { width: 34px; height: 34px; border-radius: 50%; }
+.drawer__icon .icon { width: 18px; height: 18px; stroke-width: 1.5; }
+.drawer__group-links li:first-child a { font-weight: inherit; }
+.drawer__group-links li.drawer__group-all a { font-weight: 700; }
+.drawer__cta { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 20px 22px 24px 25px; border-radius: 22px; background: var(--c-pink-50);
+  font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; transition: background-color .2s; }
+.drawer__cta .icon { width: 9px; height: 9px; }
+.drawer__cta:hover { background: var(--c-pink-100); }
+.drawer__sub .drawer__link:has(> .drawer__arrow) { justify-content: space-between; }
+
+/* ==========================================================================
+   Подарунковий сертифікат (account/voucher)
+   ========================================================================== */
+.voucher { max-width: 760px; margin-top: 40px; font-size: 16px; line-height: 22px; }
+.voucher__alert { margin-bottom: 24px; padding: 14px 18px; border-radius: 14px; background: #fdecee; color: #b3263a; font-size: 15px; }
+.voucher-form .form-grid { margin-top: 0; }
+.voucher-form__group { margin: 24px 0 0; padding: 0; border: 0; }
+.voucher-form__group legend { padding: 0; }
+.voucher-form__pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.voucher-form__amount { max-width: 260px; }
+.voucher-form .field__label small { font-size: 13px; color: var(--c-gray-dark); }
+.voucher-form .field__hint, .voucher-form .field__error { display: block; margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--c-gray-dark); }
+.voucher-form .field__error { color: #e0475a; }
+.voucher-form .is-invalid { box-shadow: inset 0 0 0 1px #e0475a; }
+.voucher-form__agree { margin-top: 26px; font-size: 14px; line-height: 20px; }
+.voucher-form__btn { margin-top: 28px; }
+@media (max-width: 767px) { .voucher { margin-top: 24px; } .voucher-form .form-grid { grid-template-columns: 1fr; } .voucher-form__amount { max-width: none; } .voucher-form__btn { width: 100%; } }

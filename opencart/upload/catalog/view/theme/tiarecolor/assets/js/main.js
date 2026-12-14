@@ -79,20 +79,43 @@
   }
 
   /* ---------- Mega menu ---------- */
-  var megaBtn = $('[data-mega-toggle]');
-  var mega = $('[data-mega]');
+  var megaCur = null;   // кнопка відкритої панелі
+  function megaPanel(b) { return document.getElementById(b.getAttribute('aria-controls')); }
+  function megaHide(b) {
+    b.setAttribute('aria-expanded', 'false');
+    var p = megaPanel(b);
+    if (p) p.hidden = true;
+  }
 
-  function setMega(open) {
-    if (!megaBtn || !mega) return;
-    megaBtn.setAttribute('aria-expanded', String(open));
-    mega.hidden = !open;
-    if (open) { closeDrawer(); showOverlay('mega'); } else if (openLayer === 'mega') { hideOverlay(); }
+  function setMega(open, btn) {
+    if (!open) {
+      if (!megaCur) return;
+      megaHide(megaCur);
+      megaCur = null;
+      if (openLayer === 'mega') hideOverlay();
+      return;
+    }
+    var panel = btn && megaPanel(btn);
+    if (!panel) return;
+    if (megaCur && megaCur !== btn) megaHide(megaCur);
+    btn.setAttribute('aria-expanded', 'true');
+    panel.hidden = false;
+    megaCur = btn;
+    closeDrawer();
+    showOverlay('mega');
   }
-  if (megaBtn) {
-    megaBtn.addEventListener('click', function () {
-      setMega(megaBtn.getAttribute('aria-expanded') !== 'true');
+  var megaHovered = 0;  // панель щойно відкрилась наведенням — клік, що йде слідом, її не закриває
+  $$('[data-mega-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (megaCur === b && Date.now() - megaHovered < 500) return;
+      setMega(megaCur !== b, b);
     });
-  }
+    // коли одна панель уже відкрита — наведення на інший пункт перемикає її, на звичайне випадне меню — закриває
+    b.addEventListener('mouseenter', function () { if (megaCur && megaCur !== b) { setMega(true, b); megaHovered = Date.now(); } });
+  });
+  $$('.nav__item--dropdown').forEach(function (li) {
+    li.addEventListener('mouseenter', function () { if (megaCur) setMega(false); });
+  });
 
   /* ---------- Drawer ---------- */
   var drawer = $('[data-drawer]');
@@ -1750,7 +1773,9 @@
     };
     var openAuth = function (tab) {
       if ($('[data-drawer]') && !$('[data-drawer]').hidden) closeDrawer();
-      setTab(tab === 'register' ? 'register' : 'login');
+      setMega(false);
+      setTab(tab === 'register' || tab === 'register-master' ? 'register' : 'login');
+      if (tab === 'register-master') { var asMaster = $('input[name="role"][value="master"]', auth); if (asMaster && !asMaster.checked) asMaster.click(); }
       document.documentElement.classList.add('has-modal');
       auth.showModal();
       var first = $('.auth__panel:not([hidden]) input', auth);

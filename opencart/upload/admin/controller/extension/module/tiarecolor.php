@@ -206,22 +206,51 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		}
 
 		$data['ready'] = array();
+		$data['ready_group_names'] = array();
 
 		foreach ((array)$s['ready'] as $item) {
-			$data['ready'][] = array_replace(array('name' => '', 'tag' => '', 'href' => ''), (array)$item);
+			$item = array_replace(array('group' => '', 'name' => '', 'tag' => '', 'href' => ''), (array)$item);
+			$data['ready'][] = $item;
+			$data['ready_group_names'][$item['group']] = true;
 		}
 
-		$data['menu_promos'] = array();
+		$data['ready_groups'] = array();
 
-		foreach (array_slice(array_values((array)$s['menu_promos']), 0, 2) as $item) {
-			$item['thumb'] = $this->thumb($item['image']);
-			$item['title'] = TiarecolorSettings::unlines($item['title']);
-			$data['menu_promos'][] = $item;
+		foreach ((array)$s['ready_groups'] as $group) {
+			$group['thumb'] = $this->thumb($group['image']);
+			$data['ready_groups'][] = $group;
+			$data['ready_group_names'][$group['name']] = true;
 		}
 
-		while (count($data['menu_promos']) < 2) {
-			$data['menu_promos'][] = array('image' => '', 'label' => '', 'title' => '', 'accent' => '', 'button' => '', 'href' => '', 'thumb' => $data['placeholder']);
+		unset($data['ready_group_names']['']);
+		$data['ready_group_names'] = array_keys($data['ready_group_names']);
+
+		// картки праворуч у трьох великих меню
+		$panels = array(
+			'menu_promos'    => array('Банери в меню «Каталог товарів»', 'Дві картки праворуч у великому меню каталогу: фон 332×168 (текст ліворуч — лишайте там світле тло) і текст поверх. Будь-яке поле можна лишити порожнім. Посилання порожнє — перша картка веде на перше «Готове рішення», друга — на «Акції».', 'Готові рішення', 'Підбір за типом волосся', '40%', 'Обрати'),
+			'ready_promos'   => array('Картки в меню «Готові рішення»', 'Без фону — однотонні картки (перша бежева, друга рожева), з фоном 332×168 — як у каталозі. Посилання порожнє — перша веде на «Хіти продажу», друга — на подарункові сертифікати.', 'Бестселери', 'Хіти продажу цього місяця', '', 'Дивитись'),
+			'masters_promos' => array('Картки в меню «Для майстрів»', 'Як у «Готових рішеннях». У бургер-меню (телефон) картки стають рядками «надзаголовок · велике число». Посилання порожнє — перша веде в розділ «Для майстрів», друга — на «Навчання».', "Великі об'єми", 'Шампуні та кондиціонери', '5–10 л', 'Детальніше')
+		);
+		$data['promo_panels'] = array();
+
+		foreach ($panels as $key => $info) {
+			$items = array();
+
+			foreach (array_slice(array_values((array)$s[$key]), 0, 2) as $item) {
+				$item['thumb'] = $this->thumb($item['image']);
+				$item['title'] = TiarecolorSettings::unlines($item['title']);
+				$items[] = $item;
+			}
+
+			while (count($items) < 2) {
+				$items[] = array('image' => '', 'label' => '', 'title' => '', 'accent' => '', 'button' => '', 'href' => '', 'thumb' => $data['placeholder']);
+			}
+
+			$data['promo_panels'][] = array('key' => $key, 'legend' => $info[0], 'hint' => $info[1], 'ph' => array_slice($info, 2), 'items' => $items);
 		}
+
+		$data['masters_category'] = $s['masters_category'];
+		$data['learn_href'] = $s['learn_href'];
 
 		$data['brands'] = array();
 
@@ -282,6 +311,13 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$data['customer_groups'] = $this->model_customer_customer_group->getCustomerGroups();
 
 		$data['categories'] = $this->model_catalog_category->getCategories(array('sort' => 'name'));
+		$data['root_categories'] = array();
+
+		foreach ($data['categories'] as $category) {
+			if (strpos($category['name'], '&gt;') === false) {
+				$data['root_categories'][] = $category;
+			}
+		}
 
 		try {
 			$this->model_extension_module_tiarecolor->createTable();
@@ -412,6 +448,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 			if ($name !== '') {
 				$out['ready'][] = array(
+					'group' => isset($item['group']) ? $str($item['group']) : '',
 					'name' => $name,
 					// тег іде в адресу пошуку — без HTML-сутностей
 					'tag'  => isset($item['tag']) ? html_entity_decode($str($item['tag']), ENT_QUOTES, 'UTF-8') : '',
@@ -420,18 +457,34 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			}
 		}
 
-		$out['menu_promos'] = array();
+		foreach (array('menu_promos', 'ready_promos', 'masters_promos') as $key) {
+			$out[$key] = array();
 
-		foreach (array_slice($rows('menu_promos'), 0, 2) as $item) {
-			$item = (array)$item;
-			$row = array();
+			foreach (array_slice($rows($key), 0, 2) as $item) {
+				$item = (array)$item;
+				$row = array();
 
-			foreach (array('image', 'label', 'title', 'accent', 'button', 'href') as $field) {
-				$row[$field] = isset($item[$field]) ? $str($item[$field]) : '';
+				foreach (array('image', 'label', 'title', 'accent', 'button', 'href') as $field) {
+					$row[$field] = isset($item[$field]) ? $str($item[$field]) : '';
+				}
+
+				$out[$key][] = $row;
 			}
-
-			$out['menu_promos'][] = $row;
 		}
+
+		$out['ready_groups'] = array();
+
+		foreach ($rows('ready_groups') as $group) {
+			$group = (array)$group;
+			$name = isset($group['name']) ? $str($group['name']) : '';
+
+			if ($name !== '') {
+				$out['ready_groups'][] = array('name' => $name, 'image' => isset($group['image']) ? $str($group['image']) : '', 'href' => isset($group['href']) ? $str($group['href']) : '');
+			}
+		}
+
+		$out['masters_category'] = isset($p['masters_category']) ? (int)$p['masters_category'] : 0;
+		$out['learn_href'] = isset($p['learn_href']) ? $str($p['learn_href']) : '';
 
 		$out['brand_sizes'] = array();
 
