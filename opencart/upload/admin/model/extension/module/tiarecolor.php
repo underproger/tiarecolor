@@ -30,6 +30,8 @@ class ModelExtensionModuleTiarecolor extends Model {
 
 	/* ---------- Заявки майстрів ---------- */
 	public function createTable() {
+		// рекомендована ціна продажу товару (для майстрів)
+		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_product` (`product_id` int(11) NOT NULL, `rrp` decimal(15,4) NOT NULL DEFAULT '0.0000', PRIMARY KEY (`product_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
 		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_verify` (
 			`customer_id` int(11) NOT NULL,
 			`status` varchar(16) NOT NULL DEFAULT 'wait',
@@ -155,6 +157,11 @@ class ModelExtensionModuleTiarecolor extends Model {
 			$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/model/blog/article/" . $method . "/after', action = 'extension/module/tiarecolor/blogsave', status = '1', sort_order = '0'");
 		}
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/mail/*/after', action = 'extension/tiarecolor/mail/view', status = '1', sort_order = '0'");
+		// рекомендована ціна продажу в товарі
+		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/catalog/product_form/after', action = 'extension/module/tiarecolor/productform', status = '1', sort_order = '0'");
+		foreach (array('addProduct', 'editProduct', 'deleteProduct') as $method) {
+			$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/model/catalog/product/" . $method . "/after', action = 'extension/module/tiarecolor/productsave', status = '1', sort_order = '0'");
+		}
 	}
 
 	public function deleteEvents() {

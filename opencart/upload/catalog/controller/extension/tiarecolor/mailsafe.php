@@ -8,11 +8,18 @@
  */
 class ControllerExtensionTiarecolorMailsafe extends Controller {
 	private function run($action, &$route, &$args, &$output) {
+		// попередження PHP від недоступного поштового сервера (fsockopen) лише в журнал: якщо «Показувати помилки» ввімкнено,
+		// вони інакше потрапляють у відповідь реєстрації / оформлення і ламають її (вікно не закривається, замовлення «висить»)
+		$display = $this->config->get('config_error_display');
+		$this->config->set('config_error_display', 0);
+
 		try {
 			$handler = new Action($action);
 			$handler->execute($this->registry, array(&$route, &$args, &$output));
 		} catch (\Throwable $e) {
 			$this->log->write('Tiarecolor: лист не надіслано (' . $action . '): ' . $e->getMessage() . ' — ' . $this->hint());
+		} finally {
+			$this->config->set('config_error_display', $display);
 		}
 	}
 

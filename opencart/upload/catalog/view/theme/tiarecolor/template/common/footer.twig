@@ -96,7 +96,7 @@
         <label class="pill"><input type="radio" name="role" value="master"><span>Майстер / салон</span></label>
       </fieldset>
       <p class="auth__note" data-role-note="client">Накопичуйте beauty coins за покупки{% if tc.info.loyalty %} — <a href="{{ tc.info.loyalty.href }}">програма лояльності</a>{% endif %}.</p>
-      <p class="auth__note" data-role-note="master" hidden>Після реєстрації ми перевіримо ваш статус майстра — і відкриються <a href="{{ tc.info.masters.href|default('#') }}">спеціальні ціни для майстрів</a>.</p>
+      <p class="auth__note" data-role-note="master" hidden>Після реєстрації надішліть документ (диплом, сертифікат) — щойно ми його перевіримо, відкриються <a href="{{ tc.info.masters.href|default('#') }}">ціни для майстрів</a>. До того діють роздрібні ціни.</p>
       <label class="field"><span class="visually-hidden">Ім’я</span><input type="text" name="firstname" placeholder="Ім’я" autocomplete="given-name" maxlength="32" required></label>
       <label class="field"><span class="visually-hidden">Прізвище</span><input type="text" name="lastname" placeholder="Прізвище" autocomplete="family-name" maxlength="32" required></label>
       <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="telephone" placeholder="Телефон" autocomplete="tel" inputmode="tel" required pattern="[+0-9 \(\)\-]{10,19}" data-phone></label>

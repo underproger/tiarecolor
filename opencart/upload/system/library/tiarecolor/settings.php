@@ -35,6 +35,7 @@ class TiarecolorSettings {
 			'info'          => array('about' => 1, 'delivery' => 2, 'returns' => 3, 'faq' => 4, 'loyalty' => 5, 'masters' => 6, 'offer' => 7, 'privacy' => 8),
 			'master_group_id' => 2,
 			'referral_commission' => 10,
+			'master_min_order' => 3000,   // ціни майстра діють від цієї суми товарів у кошику (за цінами майстра); 0 — завжди
 			// накопичувальна знижка: рівень за сумою оплачених замовлень покупця (окремо роздріб і майстри), діє автоматично в кошику
 			'discount_status'   => 1,
 			'discount_retail'   => array(array(5000, 1), array(10000, 2), array(20000, 3), array(30000, 4), array(40000, 5)),
@@ -56,7 +57,18 @@ class TiarecolorSettings {
 	 * Рівень накопичувальної знижки за сумою оплачених замовлень.
 	 * $levels — [[від суми, %], …]; повертає level (0 — ще немає), percent, next_from, next_percent, left (скільки ще купити), count.
 	 */
-	public static function level($levels, $sum) {
+	/**
+	 * Правило цін майстра для кошика (system/library/cart/cart.php через tiarecolor.ocmod.xml): [група майстрів, мінімальна сума].
+	 * $raw — збережені налаштування теми (config module_tiarecolor_settings). Мінімум 0 — правило не діє.
+	 */
+	public static function masterRule($raw) {
+		$s = self::upgrade(is_array($raw) ? $raw : array());
+
+		return array((int)$s['master_group_id'], (float)$s['master_min_order']);
+	}
+
+	/** Рівні знижки [[від суми, %], …] — лише коректні, за зростанням суми */
+	public static function levelRows($levels) {
 		$rows = array();
 
 		foreach ((array)$levels as $row) {
@@ -70,6 +82,12 @@ class TiarecolorSettings {
 		usort($rows, function ($a, $b) {
 			return $a[0] < $b[0] ? -1 : ($a[0] > $b[0] ? 1 : 0);
 		});
+
+		return $rows;
+	}
+
+	public static function level($levels, $sum) {
+		$rows = self::levelRows($levels);
 
 		$out = array('level' => 0, 'percent' => 0, 'next_from' => 0, 'next_percent' => 0, 'left' => 0, 'count' => count($rows), 'sum' => (float)$sum);
 
@@ -253,6 +271,7 @@ class TiarecolorSettings {
 
 		$s['ready_groups'] = $groups;
 		$s['masters_category'] = (int)$s['masters_category'];
+		$s['master_min_order'] = max(0, (int)$s['master_min_order']);
 
 		// банер акцій: додалась надпис-«печатка»
 		$promo = array_replace(array('image' => '', 'href' => '', 'alt' => ''), (array)$s['promo']);

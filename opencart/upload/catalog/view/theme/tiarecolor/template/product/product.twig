@@ -33,7 +33,7 @@
               <div class="master-cta__title">Ви майстер або студія?</div>
               <div class="master-cta__sub">Зареєструйтесь для спеціальних умов</div>
             </div>
-            <a class="btn btn--white master-cta__btn" href="{{ tc.links.register }}"{% if not p.logged %} data-auth-open="register"{% endif %}>Зареєструватись<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
+            <a class="btn btn--white master-cta__btn" href="{% if p.logged %}{{ tc.links.verify }}{% else %}{{ tc.links.register }}{% endif %}"{% if not p.logged %} data-auth-open="register-master"{% endif %}>{% if p.logged %}Підтвердити статус{% else %}Зареєструватись{% endif %}<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
           </div>{% endif %}
           {% if p.manual %}<a class="btn btn--outline product__manual" href="{{ p.manual }}" download target="_blank" rel="noopener"><svg class="icon icon--download" aria-hidden="true"><use href="#i-download"></use></svg>Завантажити інструкцію</a>{% endif %}
         </div>
@@ -104,6 +104,7 @@
                 <div class="product__current">{{ price }}</div>{% endif %}
               </div>
               {% if p.wholesale %}<div class="wholesale"><b>{{ p.wholesale.price }}</b> від {{ p.wholesale.quantity }} шт.</div>{% endif %}
+              {% if p.is_master %}<div class="master-price">{% if p.master_min %}<p>Ціна майстра — при замовленні від <b>{{ p.master_min }}</b></p>{% endif %}<p>Рекомендована ціна продажу: <b>{{ p.rrp }}</b></p></div>{% endif %}
             </div>{% endif %}
 
             <label class="product__qty-label" for="qty">Кількість, шт:</label>

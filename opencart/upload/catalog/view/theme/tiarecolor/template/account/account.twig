@@ -20,6 +20,13 @@
             <div>
               <h2 class="discount-banner__title">Ваша знижка</h2>
               <p class="discount-banner__text">{{ tc_acc.level.text }}</p>
+              {% if tc_acc.level.steps %}<div class="dprog" role="progressbar" aria-label="Шлях до наступної знижки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ tc_acc.level.progress }}">
+                <p class="dprog__sum">Оплачено замовлень на <b>{{ tc_acc.level.sum }}</b></p>
+                <ol class="dprog__steps">{% for step in tc_acc.level.steps %}<li class="dprog__step{% if step.reached %} is-reached{% endif %}{% if step.next %} is-next{% endif %}">
+                  <span class="dprog__bar"><span class="dprog__fill" style="width:{{ step.fill }}%"></span></span>
+                  <span class="dprog__pct">{{ step.percent }}&nbsp;%</span><span class="dprog__from">від {{ step.from }}</span>
+                </li>{% endfor %}</ol>
+              </div>{% endif %}
               {% if tc_acc.loyalty and not tc_acc.master %}<a class="discount-banner__link" href="{{ tc_acc.loyalty }}">Як працює програма лояльності</a>{% endif %}
             </div>
             <div class="discount-banner__value">{{ tc_acc.level.percent }}&nbsp;%</div>
@@ -29,7 +36,7 @@
             <section class="acc-info">
               <div class="acc-info__label">Ціноутворення</div>
               <h2 class="acc-info__title">Ціна майстра активна</h2>
-              <p class="acc-info__text">Спеціальні ціни показуються в каталозі й у кошику, поки ви в акаунті.</p>
+              {% if tc_acc.master_min %}<p class="acc-info__text">Мінімальна сума замовлення для спец-ціни: <b>{{ tc_acc.master_min }}</b></p>{% else %}<p class="acc-info__text">Спеціальні ціни показуються в каталозі й у кошику, поки ви в акаунті.</p>{% endif %}
               <p class="acc-info__note">Рекомендована ціна продажу вказана в кожній картці товару.</p>
             </section>
             <section class="acc-info">
@@ -78,6 +85,13 @@
             <div>
               <h2 class="discount-banner__title">Ваша знижка</h2>
               <p class="discount-banner__text">{{ tc_acc.level.text }}</p>
+              {% if tc_acc.level.steps %}<div class="dprog" role="progressbar" aria-label="Шлях до наступної знижки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ tc_acc.level.progress }}">
+                <p class="dprog__sum">Оплачено замовлень на <b>{{ tc_acc.level.sum }}</b></p>
+                <ol class="dprog__steps">{% for step in tc_acc.level.steps %}<li class="dprog__step{% if step.reached %} is-reached{% endif %}{% if step.next %} is-next{% endif %}">
+                  <span class="dprog__bar"><span class="dprog__fill" style="width:{{ step.fill }}%"></span></span>
+                  <span class="dprog__pct">{{ step.percent }}&nbsp;%</span><span class="dprog__from">від {{ step.from }}</span>
+                </li>{% endfor %}</ol>
+              </div>{% endif %}
               {% if tc_acc.loyalty and not tc_acc.master %}<a class="discount-banner__link" href="{{ tc_acc.loyalty }}">Як працює програма лояльності</a>{% endif %}
             </div>
             <div class="discount-banner__value">{{ tc_acc.level.percent }}&nbsp;%</div>

@@ -165,6 +165,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$links['account']  = $this->url->link('account/account', '', true);
 		$links['login']    = $this->url->link('account/login', '', true);
 		$links['register'] = $this->url->link('account/register', '', true);
+		$links['verify']   = $this->url->link('extension/tiarecolor/account/verify', '', true);
 		$links['wishlist'] = $this->url->link('account/wishlist', '', true);
 		$links['order']    = $this->url->link('account/order', '', true);
 		$links['reward']   = $this->url->link('account/reward', '', true);
@@ -692,8 +693,46 @@ class ModelExtensionTiarecolorTheme extends Model {
 			'count_text' => $count . ' ' . $this->plural($count, 'товар', 'товари', 'товарів'),
 			'ship_left'  => $free && $actual < $free ? $m->money($free - $actual) : '',
 			'ship_pct'   => $free ? min(100, (int)round($actual * 100 / $free)) : 100,
-			'free'       => $free
+			'free'       => $free,
+			'master_note'=> $this->masterNote()
 		);
+	}
+
+	/**
+	 * Підказка майстру: ціни майстра діють від мінімальної суми товарів у кошику (правило в кошику — tiarecolor.ocmod.xml).
+	 * Порожньо — правило не діє, сума вже набрана або модифікатори ще не оновлені.
+	 */
+	public function masterNote() {
+		$state = isset($this->cart->tcMaster) ? $this->cart->tcMaster : null;
+
+		if (!$state || !empty($state['applied'])) {
+			return '';
+		}
+
+		return 'Ціни майстра діють від ' . $this->grn($state['min']) . ' у кошику, зараз — роздрібні. Додайте товарів ще на ' . $this->grn($state['min'] - $state['subtotal']) . ' (за цінами майстра).';
+	}
+
+	/** Мінімальна сума для цін майстра, текстом («3 000 грн»); порожньо — не діє */
+	public function masterMinText() {
+		$min = (int)$this->get('master_min_order');
+
+		return $min > 0 ? $this->grn($min) : '';
+	}
+
+	// «3 000 грн» (нерозривні пробіли) — для підказок, як у банері знижки
+	private function grn($value) {
+		return number_format(ceil((float)$value), 0, '', "\xc2\xa0") . "\xc2\xa0грн";
+	}
+
+	/** Рекомендована ціна продажу товару (адмінка → товар → «Дані»); 0 — не задана */
+	public function rrp($product_id) {
+		try {
+			$query = $this->db->query("SELECT rrp FROM `" . DB_PREFIX . "tiarecolor_product` WHERE product_id = '" . (int)$product_id . "'");
+
+			return $query->num_rows ? (float)$query->row['rrp'] : 0.0;
+		} catch (Exception $e) {
+			return 0.0;   // таблиці ще немає (не виконано update-11)
+		}
 	}
 
 	/* ---------- Пагінація OpenCart → пагінація макета ---------- */

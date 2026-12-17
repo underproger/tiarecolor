@@ -4,6 +4,7 @@
     <button class="minicart__close" type="button" aria-label="Закрити кошик" data-minicart-close><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
   </div>
   {% if products or vouchers %}
+  {% if tc.master_note %}<p class="summary__master minicart__master" role="status"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span>{{ tc.master_note }}</span></p>{% endif %}
   {% if tc.free %}<div class="minicart__ship" data-minicart-ship>
     <p class="minicart__ship-text">{% if tc.ship_left %}До безкоштовної доставки залишилось <b>{{ tc.ship_left }}</b>{% else %}Вам доступна <b>безкоштовна доставка</b> Новою Поштою{% endif %}</p>
     <div class="minicart__ship-bar"><span style="width: {{ tc.ship_pct }}%"></span></div>

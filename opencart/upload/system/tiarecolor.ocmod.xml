@@ -1,18 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <modification>
-  <name>Tiarecolor — оптова ціна разом з акцією, листи в оформленні сайту</name>
+  <name>Tiarecolor — оптова ціна разом з акцією, мінімальна сума для цін майстра, листи в оформленні сайту</name>
   <code>tiarecolor_cart</code>
-  <version>1.2</version>
+  <version>1.3</version>
   <author>Tiarecolor</author>
   <link></link>
   <!--
     OpenCart: якщо в товару є акційна ціна, вона завжди перекриває оптову («від 10 шт.»), навіть коли оптова нижча.
     Тут акція застосовується, лише якщо вона дешевша за оптову для цієї кількості — покупець отримує меншу з двох цін.
+    Ціни майстра (спецціни групи «Майстер / салон») у кошику діють від мінімальної суми з налаштувань теми; менше — роздрібні.
     Листи: OpenCart надсилає більшість листів як текст. Тема підставляє замість тексту HTML-лист в оформленні сайту,
     а тут він переноситься в HTML-частину листа і додається текстова версія (system/library/tiarecolor/mail.php).
     Після завантаження файлу: Розширення → Модифікатори → «Оновити».
   -->
   <file path="system/library/cart/cart.php">
+    <operation>
+      <search><![CDATA[class Cart {]]></search>
+      <add position="after"><![CDATA[	public $tcMaster = null;   // Tiarecolor: стан правила цін майстра після getProducts() — для підказки в кошику]]></add>
+    </operation>
+    <operation>
+      <search><![CDATA[public function getProducts() {]]></search>
+      <add position="replace"><![CDATA[/* Tiarecolor: ціни майстра — лише коли товарів у кошику на мінімальну суму (налаштування теми); менше — роздрібні ціни */
+	public function getProducts() {
+		$products = $this->tcGetProducts();
+		$this->tcMaster = null;
+
+		if (!$products || !is_file(DIR_SYSTEM . 'library/tiarecolor/settings.php')) {
+			return $products;
+		}
+
+		require_once(DIR_SYSTEM . 'library/tiarecolor/settings.php');
+
+		$raw = $this->config->get('module_tiarecolor_settings');
+		$rule = \TiarecolorSettings::masterRule(is_string($raw) ? json_decode($raw, true) : $raw);
+		$group = (int)$this->config->get('config_customer_group_id');
+
+		if (!$rule[0] || $group != $rule[0] || $rule[1] <= 0) {
+			return $products;
+		}
+
+		$subtotal = 0;
+
+		foreach ($products as $product) {
+			$subtotal += $product['total'];
+		}
+
+		$this->tcMaster = array('min' => $rule[1], 'subtotal' => $subtotal, 'applied' => $subtotal + 0.005 >= $rule[1]);
+
+		if (!$this->tcMaster['applied']) {
+			static $retail = null;
+
+			if ($retail === null) {
+				$query = $this->db->query("SELECT value FROM " . DB_PREFIX . "setting WHERE store_id = '0' AND `key` = 'config_customer_group_id'");
+				$retail = $query->num_rows ? (int)$query->row['value'] : 1;
+			}
+
+			$this->config->set('config_customer_group_id', $retail);
+			$products = $this->tcGetProducts();
+			$this->config->set('config_customer_group_id', $group);
+		}
+
+		return $products;
+	}
+
+	private function tcGetProducts() {]]></add>
+    </operation>
     <operation>
       <search><![CDATA[if ($product_special_query->num_rows) {]]></search>
       <add position="replace"><![CDATA[if ($product_special_query->num_rows && (!$product_discount_query->num_rows || (float)$product_special_query->row['price'] < (float)$price)) {]]></add>

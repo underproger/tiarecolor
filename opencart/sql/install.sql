@@ -114,7 +114,7 @@ INSERT INTO oc_setting (store_id, code, `key`, value, serialized) VALUES (0, 'co
 DELETE FROM oc_setting WHERE store_id=0 AND `key`='config_affiliate_commission';
 INSERT INTO oc_setting (store_id, code, `key`, value, serialized) VALUES (0, 'config', 'config_affiliate_commission', '10', 0);
 DELETE FROM oc_setting WHERE store_id=0 AND `key`='config_affiliate_auto';
-INSERT INTO oc_setting (store_id, code, `key`, value, serialized) VALUES (0, 'config', 'config_affiliate_auto', '1', 0);
+INSERT INTO oc_setting (store_id, code, `key`, value, serialized) VALUES (0, 'config', 'config_affiliate_auto', '0', 0);
 DELETE FROM oc_setting WHERE store_id=0 AND `key`='config_affiliate_approval';
 INSERT INTO oc_setting (store_id, code, `key`, value, serialized) VALUES (0, 'config', 'config_affiliate_approval', '0', 0);
 DELETE FROM oc_setting WHERE store_id=0 AND `key`='config_seo_pro';
@@ -132,7 +132,7 @@ INSERT INTO oc_setting (store_id, code, `key`, value, serialized) VALUES (0, 'co
 DELETE FROM oc_setting WHERE store_id=0 AND `key`='config_valide_params';
 INSERT INTO oc_setting (store_id, code, `key`, value, serialized) VALUES (0, 'config', 'config_valide_params', 'block\ngclid\nfbclid\nttclid\ngad_source\nsrsltid\nmsclkid\nkeyword\nsource\ntracking\ntype\nutm_source\nutm_medium\nutm_campaign\nutm_term\nutm_content\nutm_referrer', 0);
 DELETE FROM oc_setting WHERE store_id=0 AND `key`='config_customer_group_display';
-INSERT INTO oc_setting (store_id, code, `key`, value, serialized) VALUES (0,'config','config_customer_group_display','["1","2"]',1);
+INSERT INTO oc_setting (store_id, code, `key`, value, serialized) VALUES (0,'config','config_customer_group_display','["1"]',1);
 DELETE FROM oc_currency;
 INSERT INTO oc_currency (currency_id,title,code,symbol_left,symbol_right,decimal_place,value,status,date_modified) VALUES (1,'Гривня','UAH','',' грн','0',1.00000000,1,'2026-12-10 10:00:00');
 UPDATE oc_stock_status SET name='В наявності' WHERE stock_status_id=7 AND language_id=1;
@@ -1075,6 +1075,7 @@ INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecol
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/controller/blog/latest/before','extension/tiarecolor/event/noindexfix',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/controller/checkout/success/before','extension/tiarecolor/event/successbefore',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/model/checkout/order/addOrderHistory/after','extension/tiarecolor/event/coins',1,0);
+INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/model/checkout/order/addOrderHistory/after','extension/tiarecolor/event/referral',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/view/mail/*/after','extension/tiarecolor/mail/view',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/view/blog/latest/before','extension/tiarecolor/event/blog',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor','catalog/view/blog/category/before','extension/tiarecolor/event/blog',1,0);
@@ -1120,9 +1121,14 @@ INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecol
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/model/blog/article/editArticle/after','extension/module/tiarecolor/blogsave',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/model/blog/article/deleteArticle/after','extension/module/tiarecolor/blogsave',1,0);
 INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/view/mail/*/after','extension/tiarecolor/mail/view',1,0);
+INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/view/catalog/product_form/after','extension/module/tiarecolor/productform',1,0);
+INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/model/catalog/product/addProduct/after','extension/module/tiarecolor/productsave',1,0);
+INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/model/catalog/product/editProduct/after','extension/module/tiarecolor/productsave',1,0);
+INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('tiarecolor_admin','admin/model/catalog/product/deleteProduct/after','extension/module/tiarecolor/productsave',1,0);
 CREATE TABLE IF NOT EXISTS `oc_tiarecolor_verify` (`customer_id` int(11) NOT NULL, `status` varchar(16) NOT NULL DEFAULT 'wait', `data` mediumtext NOT NULL, `reason` text NOT NULL, `date_added` datetime NOT NULL, `date_modified` datetime NOT NULL, PRIMARY KEY (`customer_id`), KEY `status` (`status`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 CREATE TABLE IF NOT EXISTS `oc_tiarecolor_page` (`page_key` varchar(32) NOT NULL, `data` mediumtext NOT NULL, `date_modified` datetime NOT NULL, PRIMARY KEY (`page_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 CREATE TABLE IF NOT EXISTS `oc_tiarecolor_article` (`article_id` int(11) NOT NULL, `language_id` int(11) NOT NULL, `lead` text NOT NULL, `tags` varchar(500) NOT NULL DEFAULT '', `cta_text` varchar(255) NOT NULL DEFAULT '', `cta_link` varchar(500) NOT NULL DEFAULT '', PRIMARY KEY (`article_id`,`language_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE IF NOT EXISTS `oc_tiarecolor_product` (`product_id` int(11) NOT NULL, `rrp` decimal(15,4) NOT NULL DEFAULT '0.0000', PRIMARY KEY (`product_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 UPDATE oc_event SET action='extension/tiarecolor/mailsafe/order' WHERE code='mail_order_add' AND action='mail/order';
 UPDATE oc_event SET action='extension/tiarecolor/mailsafe/orderalert' WHERE code='mail_order_alert' AND action='mail/order/alert';
 UPDATE oc_event SET action='extension/tiarecolor/mailsafe/register' WHERE code='mail_customer_add' AND action='mail/register';

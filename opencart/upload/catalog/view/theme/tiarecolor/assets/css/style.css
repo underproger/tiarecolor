@@ -3659,3 +3659,37 @@ span.mega__title:hover { color: inherit; }
 .voucher-form__agree { margin-top: 26px; font-size: 14px; line-height: 20px; }
 .voucher-form__btn { margin-top: 28px; }
 @media (max-width: 767px) { .voucher { margin-top: 24px; } .voucher-form .form-grid { grid-template-columns: 1fr; } .voucher-form__amount { max-width: none; } .voucher-form__btn { width: 100%; } }
+
+/* ==========================================================================
+   Кабінет: шкала накопичувальної знижки (відрізок на кожен рівень, заповнення — сума оплачених замовлень)
+   ========================================================================== */
+.discount-banner:has(.dprog) { align-items: flex-start; padding-top: 28px; padding-bottom: 28px; }
+.discount-banner:has(.dprog) .discount-banner__value { align-self: center; }
+.discount-banner > div:first-child { flex: 1; min-width: 0; max-width: 560px; }
+.dprog { margin-top: 18px; }
+.dprog__sum { font-size: 14px; line-height: 18px; color: var(--c-gray-dark); }
+.dprog__sum b { font-weight: 700; color: var(--c-text); white-space: nowrap; }
+.dprog__steps { display: flex; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; }
+.dprog__step { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dprog__bar { display: block; height: 8px; border-radius: 4px; background: #fff; overflow: hidden; }
+.dprog__fill { display: block; height: 100%; border-radius: inherit; background: var(--c-pink-300); transition: width .4s var(--ease); }
+.dprog__pct { margin-top: 8px; text-align: right; font-size: 14px; line-height: 16px; font-weight: 700; color: var(--c-gray-dark); }
+.dprog__from { text-align: right; font-size: 11px; line-height: 14px; color: var(--c-gray-dark); white-space: nowrap; }
+.dprog__step.is-reached .dprog__pct, .dprog__step.is-next .dprog__pct { color: var(--c-text); }
+.dprog__step.is-next .dprog__pct { color: var(--c-pink-300); }
+@media (max-width: 767px) {
+  .discount-banner > div:first-child { flex: 1 1 100%; max-width: none; }
+  .discount-banner:has(.dprog) .discount-banner__value { align-self: flex-start; }
+  .discount-banner:has(.dprog) { padding-top: 22px; padding-bottom: 22px; }
+  .dprog__from { display: none; }
+  .dprog__pct { font-size: 12px; }
+}
+
+/* ==========================================================================
+   Майстру: ціни майстра — від мінімальної суми; рекомендована ціна продажу в картці товару
+   ========================================================================== */
+.summary__master { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #fff4e5; color: #7a4b00; font-size: 14px; line-height: 19px; }
+.summary__master .icon { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; color: #e08a00; }
+.minicart__master { margin: 0 20px 12px; }
+.master-price { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--c-beige); font-size: 14px; line-height: 20px; }
+.master-price b { font-weight: 700; white-space: nowrap; }

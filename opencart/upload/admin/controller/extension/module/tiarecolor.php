@@ -308,6 +308,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 		$data['master_group_id'] = (int)$s['master_group_id'];
 		$data['referral_commission'] = $s['referral_commission'];
+		$data['master_min_order'] = $s['master_min_order'];
 		$data['customer_groups'] = $this->model_customer_customer_group->getCustomerGroups();
 
 		$data['categories'] = $this->model_catalog_category->getCategories(array('sort' => 'name'));
@@ -550,6 +551,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		// майстри
 		$out['master_group_id'] = isset($p['master_group_id']) ? (int)$p['master_group_id'] : 2;
 		$out['referral_commission'] = isset($p['referral_commission']) ? round((float)str_replace(',', '.', $p['referral_commission']), 2) : 10;
+		$out['master_min_order'] = isset($p['master_min_order']) ? max(0, (int)preg_replace('/[^\d]/', '', $p['master_min_order'])) : 3000;
 
 		return $out;
 	}
@@ -883,6 +885,65 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 	}
 
 	/* Поля теми у формі статті: «Підзаголовок» під назвою; «Теги» й «Кнопка під статтею» під текстом */
+	/* ====================================================================== Товар: рекомендована ціна продажу (для майстрів) */
+	public function productTable() {
+		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_product` (`product_id` int(11) NOT NULL, `rrp` decimal(15,4) NOT NULL DEFAULT '0.0000', PRIMARY KEY (`product_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+	}
+
+	// view/catalog/product_form/after — поле у вкладці «Дані» одразу під «Ціна»
+	public function productform(&$route, &$args, &$output) {
+		$anchor = strpos($output, 'id="input-price"');
+
+		if ($anchor === false) {
+			return;
+		}
+
+		$product_id = isset($this->request->get['product_id']) ? (int)$this->request->get['product_id'] : 0;
+		$value = '';
+
+		if (isset($this->request->post['tc_rrp'])) {
+			$value = (string)$this->request->post['tc_rrp'];
+		} elseif ($product_id) {
+			$this->productTable();
+			$row = $this->db->query("SELECT rrp FROM `" . DB_PREFIX . "tiarecolor_product` WHERE product_id = '" . $product_id . "'")->row;
+			$value = $row && (float)$row['rrp'] > 0 ? rtrim(rtrim($row['rrp'], '0'), '.') : '';
+		}
+
+		$field = '<div class="form-group"><label class="col-sm-2 control-label" for="input-tc-rrp">Рекомендована ціна продажу</label><div class="col-sm-10">'
+			. '<input type="text" name="tc_rrp" value="' . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '" placeholder="порожньо — роздрібна ціна" id="input-tc-rrp" class="form-control"/>'
+			. '<p class="help-block">Тема Tiarecolor: бачать лише майстри в картці товару — «Рекомендована ціна продажу». Порожньо — показується звичайна (роздрібна) ціна товару.</p></div></div>';
+
+		// після кінця групи поля «Ціна»: </div> колонки і </div> групи
+		$pos = strpos($output, '</div>', $anchor);
+		$pos = $pos === false ? false : strpos($output, '</div>', $pos + 6);
+
+		if ($pos !== false) {
+			$output = substr($output, 0, $pos + 6) . $field . substr($output, $pos + 6);
+		}
+	}
+
+	// model/catalog/product/{add,edit,delete}Product/after
+	public function productsave(&$route, &$args, &$output) {
+		$this->productTable();
+
+		if (strpos($route, 'deleteProduct') !== false) {
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "tiarecolor_product` WHERE product_id = '" . (int)$args[0] . "'");
+
+			return;
+		}
+
+		if (!isset($this->request->post['tc_rrp'])) {
+			return;   // збереження не з форми товару (наприклад, імпорт з Excel пише сам)
+		}
+
+		$product_id = strpos($route, 'addProduct') !== false ? (int)$output : (int)$args[0];
+		$rrp = max(0, (float)str_replace(array(',', ' ', "\xc2\xa0"), array('.', '', ''), (string)$this->request->post['tc_rrp']));
+
+		if ($product_id) {
+			$this->db->query("REPLACE INTO `" . DB_PREFIX . "tiarecolor_product` SET product_id = '" . $product_id . "', rrp = '" . $rrp . "'");
+		}
+	}
+
 	private function articleFields($output) {
 		$saved = array();
 		$article_id = isset($this->request->get['article_id']) ? (int)$this->request->get['article_id'] : 0;
@@ -1005,6 +1066,101 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		}
 
 		return $exists;
+	}
+
+	/* ====================================================================== Каталог → «Товари в Excel» */
+	public function excel() {
+		$this->load->language('extension/module/tiarecolor');
+		$this->document->setTitle('Товари в Excel');
+
+		require_once(DIR_SYSTEM . 'library/tiarecolor/xlsx.php');
+
+		$data['report'] = null;
+		$data['error'] = '';
+		$data['zip'] = TiarecolorXlsx::available();
+
+		if ($this->request->server['REQUEST_METHOD'] == 'POST') {
+			$file = isset($this->request->files['file']) ? $this->request->files['file'] : null;
+			$name = $file ? (string)$file['name'] : '';
+			$ext = utf8_strtolower(pathinfo($name, PATHINFO_EXTENSION));
+
+			if (!$this->user->hasPermission('modify', 'extension/module/tiarecolor')) {
+				$data['error'] = 'Немає прав на зміну товарів (Система → Користувачі → Групи користувачів → «extension/module/tiarecolor»).';
+			} elseif (!$file || $file['error'] == UPLOAD_ERR_NO_FILE) {
+				$data['error'] = 'Виберіть файл.';
+			} elseif ($file['error'] != UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+				$data['error'] = 'Файл не завантажився (код ' . (int)$file['error'] . '). Можливо, він завеликий для налаштувань хостингу.';
+			} elseif (!in_array($ext, array('xlsx', 'csv'), true)) {
+				$data['error'] = 'Потрібен файл .xlsx (Excel) або .csv. Старий формат .xls збережіть як «Книга Excel (*.xlsx)».';
+			} elseif ($ext == 'xlsx' && !$data['zip']) {
+				$data['error'] = 'На хостингу немає PHP-розширення zip — збережіть таблицю як CSV (UTF-8) або попросіть хостинг увімкнути zip.';
+			} else {
+				try {
+					@set_time_limit(300);
+					$rows = $ext == 'csv' ? TiarecolorXlsx::readCsv($file['tmp_name']) : TiarecolorXlsx::read($file['tmp_name']);
+					$this->load->model('extension/module/tiarecolor_excel');
+					$data['report'] = $this->model_extension_module_tiarecolor_excel->import($rows, !empty($this->request->post['dry']));
+					$data['report']['file'] = $name;
+					$data['report']['more'] = max(0, count($data['report']['errors']) + count($data['report']['warnings']) - 300);
+					$data['report']['errors'] = array_slice($data['report']['errors'], 0, 150);
+					$data['report']['warnings'] = array_slice($data['report']['warnings'], 0, 150);
+				} catch (Exception $e) {
+					$data['error'] = $e->getMessage();
+				}
+			}
+		}
+
+		$this->load->model('extension/module/tiarecolor_excel');
+		$data['columns'] = array();
+
+		foreach (ModelExtensionModuleTiarecolorExcel::$columns as $key => $column) {
+			$data['columns'][$key] = $column[0];
+		}
+
+		$data['total'] = (int)$this->db->query("SELECT COUNT(*) AS total FROM `" . DB_PREFIX . "product`")->row['total'];
+		$data['export'] = $this->link('extension/module/tiarecolor/excelexport');
+		$data['action'] = $this->link('extension/module/tiarecolor/excel');
+		$data['products'] = $this->link('catalog/product');
+		$data['can_modify'] = $this->user->hasPermission('modify', 'extension/module/tiarecolor');
+
+		$data['breadcrumbs'] = array(
+			array('text' => $this->language->get('text_home'), 'href' => $this->link('common/dashboard')),
+			array('text' => 'Товари в Excel', 'href' => $this->link('extension/module/tiarecolor/excel'))
+		);
+
+		$data['header'] = $this->load->controller('common/header');
+		$data['column_left'] = $this->load->controller('common/column_left');
+		$data['footer'] = $this->load->controller('common/footer');
+
+		$this->response->setOutput($this->load->view('extension/module/tiarecolor_excel', $data));
+	}
+
+	public function excelexport() {
+		require_once(DIR_SYSTEM . 'library/tiarecolor/xlsx.php');
+
+		if (!TiarecolorXlsx::available()) {
+			$this->response->redirect($this->link('extension/module/tiarecolor/excel'));
+
+			return;
+		}
+
+		$this->load->model('extension/module/tiarecolor_excel');
+
+		$file = tempnam(DIR_CACHE, 'tcx');
+
+		try {
+			@set_time_limit(300);
+			$this->model_extension_module_tiarecolor_excel->export($file);
+			$content = file_get_contents($file);
+		} finally {
+			@unlink($file);
+		}
+
+		$this->response->addHeader('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+		$this->response->addHeader('Content-Disposition: attachment; filename="tiarecolor-tovary-' . date('Y-m-d') . '.xlsx"');
+		$this->response->addHeader('Content-Length: ' . strlen($content));
+		$this->response->addHeader('Cache-Control: no-store');
+		$this->response->setOutput($content);
 	}
 
 	/* ====================================================================== Заявки майстрів */
@@ -1224,6 +1380,10 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		}
 
 		foreach ($data['menus'] as &$menu) {
+			if ($menu['id'] == 'menu-catalog') {
+				$menu['children'][] = array('name' => 'Товари в Excel', 'href' => $this->link('extension/module/tiarecolor/excel'), 'children' => array());
+			}
+
 			if ($menu['id'] == 'menu-design') {
 				array_unshift($menu['children'], array('name' => 'Тема Tiarecolor', 'href' => $this->link('extension/module/tiarecolor'), 'children' => array()));
 			}

@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026121501';
+		$tc['ver'] = '2026121701';
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
 		$tc['topbar'] = $m->get('topbar');
@@ -225,9 +225,9 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			}
 		}
 
-		// смуга «Ціни для майстрів» у меню «Для майстрів»: гостю — реєстрація (вікно з роллю «майстер»), покупцю — умови для майстрів
+		// смуга «Ціни для майстрів» у меню «Для майстрів»: гостю — реєстрація (вікно з роллю «майстер»), покупцю — заявка з документами
 		$tc['masters_cta'] = $tc['is_master'] ? null : array(
-			'href' => $tc['logged'] ? (isset($tc['info']['masters']) ? $tc['info']['masters']['href'] : $links['account']) : $links['register'],
+			'href' => $tc['logged'] ? $links['verify'] : $links['register'],
 			'auth' => !$tc['logged']
 		);
 
@@ -343,7 +343,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'ship_left'  => $free > $subtotal ? $m->money($free - $subtotal) : '',
 			'ship_pct'   => $free ? min(100, round($subtotal / $free * 100)) : 100,
 			'free'       => $free > 0,
-			'catalog'    => $m->links()['latest']
+			'catalog'    => $m->links()['latest'],
+			'master_note'=> $m->masterNote()
 		);
 	}
 
@@ -656,6 +657,13 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$p['flags'] = $m->flags($info);
 		$p['is_master'] = $m->isMaster();
 		$p['logged'] = $this->customer->isLogged();
+
+		// майстру: від якої суми діє ціна майстра і рекомендована ціна продажу (своя з товару або роздрібна)
+		if ($p['is_master']) {
+			$rrp = $m->rrp($product_id);
+			$p['master_min'] = $m->masterMinText();
+			$p['rrp'] = $this->currency->format($this->tax->calculate($rrp > 0 ? $rrp : (float)$info['price'], $info['tax_class_id'], $this->config->get('config_tax')), $this->session->data['currency']);
+		}
 		$p['discount'] = ((float)$info['special'] > 0 && (float)$info['special'] < (float)$info['price']) ? (int)round((1 - $info['special'] / $info['price']) * 100) : 0;
 		$p['wholesale'] = !empty($data['discounts']) ? $data['discounts'][0] : null;
 		$p['free_shipping'] = (int)$m->get('free_shipping') > 0 ? $m->money((int)$m->get('free_shipping')) : '';
@@ -1109,6 +1117,41 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 	}
 
+	/**
+	 * model/checkout/order/addOrderHistory/after — реферальний кешбек майстра (партнерська програма OpenCart, поле commission замовлення).
+	 * Нараховується, лише коли замовлення оплачене (ті самі статуси, що для накопичувальної знижки в налаштуваннях теми),
+	 * а якщо його потім скасують чи повернуть — знімається. «Автоматичну комісію» OpenCart (вона спрацьовує вже на «Очікує оплати»)
+	 * update-11 вимикає; якщо її ввімкнуть знову, тут сума вирівнюється до правильної.
+	 */
+	public function referral(&$route, &$args, &$output = null) {
+		$order_id = isset($args[0]) ? (int)$args[0] : 0;
+		$status_id = isset($args[1]) ? (int)$args[1] : 0;
+
+		if (!$order_id) {
+			return;
+		}
+
+		$order = $this->db->query("SELECT o.affiliate_id, o.commission FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "customer c ON c.customer_id = o.affiliate_id WHERE o.order_id = '" . $order_id . "'")->row;
+
+		if (!$order || !(int)$order['affiliate_id']) {
+			return;
+		}
+
+		$this->load->model('extension/tiarecolor/theme');
+
+		$affiliate_id = (int)$order['affiliate_id'];
+		$paid = in_array($status_id, $this->model_extension_tiarecolor_theme->paidStatuses());
+		$target = $paid ? round((float)$order['commission'], 2) : 0;
+		$current = (float)$this->db->query("SELECT SUM(amount) AS total FROM " . DB_PREFIX . "customer_transaction WHERE customer_id = '" . $affiliate_id . "' AND order_id = '" . $order_id . "'")->row['total'];
+		$diff = round($target - $current, 2);
+
+		if (abs($diff) >= 0.01) {
+			$this->load->model('account/customer');
+			// через модель — щоб майстру пішов лист про нарахування / списання (оформлений темою)
+			$this->model_account_customer->addTransaction($affiliate_id, ($diff > 0 ? 'Реферальний кешбек за замовлення №' : 'Скасування кешбеку за замовлення №') . $order_id, $diff, $order_id);
+		}
+	}
+
 	/* ---------- Накопичувальна знижка: тексти для кабінету й кошика ---------- */
 	private function grn($value) {
 		return number_format(ceil((float)$value), 0, '', "\xc2\xa0") . "\xc2\xa0грн";
@@ -1134,11 +1177,33 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$text = 'Знижка ' . $m->pct($level['next_percent']) . $nb . '% — після оплачених покупок на ' . $this->grn($level['next_from']) . '. Залишилось ' . $this->grn($level['left']) . '.';
 		}
 
+		// шкала: відрізок на кожен рівень (від порогу попереднього до свого), заповнення — сума оплачених замовлень
+		$steps = array();
+		$prev = 0;
+		$rows = TiarecolorSettings::levelRows($m->get($level['master'] ? 'discount_master' : 'discount_retail', array()));
+
+		foreach ($rows as $i => $row) {
+			$span = max(0.01, $row[0] - $prev);
+			$fill = $level['sum'] >= $row[0] ? 100 : max(0, min(100, ($level['sum'] - $prev) / $span * 100));
+			$steps[] = array(
+				'from'    => $this->grn($row[0]),
+				'percent' => $m->pct($row[1]),
+				'fill'    => round($fill, 1),
+				'reached' => $level['sum'] + 0.005 >= $row[0],
+				'next'    => $i == $level['level']
+			);
+			$prev = $row[0];
+		}
+
 		return array(
 			'percent' => $m->pct($level['percent']),
 			'level'   => $level['level'],
 			'count'   => $level['count'],
-			'text'    => $text
+			'text'    => $text,
+			'sum'     => $this->grn($level['sum']),
+			'steps'   => $steps,
+			// для aria: скільки пройдено до наступного рівня
+			'progress' => $level['next_from'] ? (int)round(max(0, min(100, ($level['sum'] - ($level['level'] ? $rows[$level['level'] - 1][0] : 0)) / max(0.01, $level['next_from'] - ($level['level'] ? $rows[$level['level'] - 1][0] : 0)) * 100))) : 100
 		);
 	}
 
@@ -1484,6 +1549,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 					$tc_acc['tx'] = array('plus' => $amount($tx['plus']), 'minus' => $amount($tx['minus']), 'balance' => $amount($tx['balance']));
 					$tc_acc['commission'] = rtrim(rtrim(number_format((float)$affiliate['commission'], 2, '.', ''), '0'), '.');
 					$tc_acc['link'] = $acc->referralLink($affiliate['tracking']);
+					$tc_acc['master_min'] = $m->masterMinText();
 				}
 				break;
 

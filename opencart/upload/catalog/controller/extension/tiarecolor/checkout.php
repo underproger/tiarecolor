@@ -33,8 +33,12 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			array('text' => 'Оформлення замовлення', 'href' => $this->url->link('extension/tiarecolor/checkout', '', true))
 		);
 
+		// сторінка з особистими даними: браузер і проміжні кеші її не зберігають
+		$this->response->addHeader('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+		$this->response->addHeader('Pragma: no-cache');
+
 		// контакти: збережене з попередньої спроби → дані покупця
-		$saved = isset($this->session->data['tc_checkout']) ? (array)$this->session->data['tc_checkout'] : array();
+		$saved = $this->savedForm();
 		$customer = array('firstname' => '', 'lastname' => '', 'telephone' => '', 'email' => '', 'city' => '', 'branch' => '', 'locker' => '', 'address' => '', 'comment' => '', 'shipping' => '', 'payment' => '');
 
 		if ($this->customer->isLogged()) {
@@ -125,7 +129,8 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			'locker' => $p('locker'), 'address' => $p('address'), 'comment' => $p('comment')
 		);
 
-		$this->session->data['tc_checkout'] = $form;
+		// введене зберігається лише на випадок невдалої спроби (помилка, оплата не пройшла) — для цього ж покупця і цього ж незавершеного замовлення
+		$this->session->data['tc_checkout'] = $form + array('customer_id' => (int)$this->customer->getId(), 'order_id' => 0);
 
 		if (utf8_strlen($form['firstname']) < 1 || utf8_strlen($form['firstname']) > 32) {
 			$json['error']['firstname'] = 'Вкажіть ім’я.';
@@ -234,6 +239,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 			$order_id = $this->addOrder($form);
 			$this->session->data['order_id'] = $order_id;
+			$this->session->data['tc_checkout']['order_id'] = $order_id;
 
 			// форма / кнопка розширення оплати (bank_transfer, LiqPay, WayForPay…)
 			$json['payment'] = $this->load->controller('extension/payment/' . $this->session->data['payment_method']['code']);
@@ -244,6 +250,34 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 	}
 
 	/* ---------- Допоміжне ---------- */
+	/**
+	 * Дані форми з попередньої спроби. Не показуються, якщо в браузері вже інший покупець (вихід / вхід в інший акаунт),
+	 * якщо замовлення з ними вже оформлене (має статус) або збережені старим кодом без прив'язки — щоб наступний відвідувач
+	 * не побачив чужі ім'я, телефон і e-mail.
+	 */
+	private function savedForm() {
+		$saved = isset($this->session->data['tc_checkout']) ? (array)$this->session->data['tc_checkout'] : array();
+
+		if (!$saved) {
+			return array();
+		}
+
+		$stale = !isset($saved['customer_id']) || (int)$saved['customer_id'] !== (int)$this->customer->getId();
+
+		if (!$stale && !empty($saved['order_id'])) {
+			$query = $this->db->query("SELECT order_status_id FROM `" . DB_PREFIX . "order` WHERE order_id = '" . (int)$saved['order_id'] . "'");
+			$stale = !$query->num_rows || (int)$query->row['order_status_id'] > 0;
+		}
+
+		if ($stale) {
+			unset($this->session->data['tc_checkout']);
+
+			return array();
+		}
+
+		return $saved;
+	}
+
 	private function json($json) {
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));

@@ -1,0 +1,95 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="pull-right"><a href="{{ products }}" class="btn btn-default"><i class="fa fa-list"></i> Товари</a></div>
+      <h1>Товари в Excel</h1>
+      <ul class="breadcrumb">
+        {% for breadcrumb in breadcrumbs %}<li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    {% if error %}<div class="alert alert-danger"><i class="fa fa-exclamation-circle"></i> {{ error }}</div>{% endif %}
+    {% if not zip %}<div class="alert alert-warning"><i class="fa fa-exclamation-triangle"></i> На хостингу вимкнене PHP-розширення <b>zip</b>: файли .xlsx недоступні, працює лише завантаження CSV. Попросіть хостинг увімкнути zip.</div>{% endif %}
+
+    {% if report %}
+    <div class="panel panel-{% if report.errors %}warning{% else %}success{% endif %}">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-check"></i> {% if report.dry %}Перевірка файлу (нічого не змінено){% else %}Завантажено{% endif %}: {{ report.file }}</h3></div>
+      <div class="panel-body">
+        <p style="font-size:15px">Рядків з товарами: <b>{{ report.rows }}</b> ·
+          {% if report.dry %}буде оновлено{% else %}оновлено{% endif %}: <b>{{ report.updated }}</b> ·
+          {% if report.dry %}буде створено{% else %}створено{% endif %}: <b>{{ report.created }}</b> ·
+          без змін: <b>{{ report.unchanged }}</b>{% if report.skipped %} · пропущено через помилки: <b class="text-danger">{{ report.skipped }}</b>{% endif %}</p>
+        {% if report.dry and (report.updated or report.created) %}<p>Усе гаразд? Завантажте той самий файл ще раз без галочки «Лише перевірити».</p>{% endif %}
+        {% if report.errors %}<h4 class="text-danger">Помилки — ці рядки не завантажено</h4>
+        <ul>{% for item in report.errors %}<li>{% if item.row %}Рядок {{ item.row }}: {% endif %}{{ item.text }}</li>{% endfor %}</ul>{% endif %}
+        {% if report.warnings %}<h4>Зауваження</h4>
+        <ul>{% for item in report.warnings %}<li>{% if item.row %}Рядок {{ item.row }}: {% endif %}{{ item.text }}</li>{% endfor %}</ul>{% endif %}
+        {% if report.more %}<p class="text-muted">…і ще {{ report.more }} повідомлень.</p>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="row">
+      <div class="col-md-6">
+        <div class="panel panel-default">
+          <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-download"></i> Вивантажити товари</h3></div>
+          <div class="panel-body">
+            <p>Усі товари магазину ({{ total }}) одним файлом Excel: ціни, ціни майстра, акції, залишки, категорії, теги, фото, опис.</p>
+            <p>Правте ціни й залишки прямо в ньому або додавайте нові рядки — і завантажуйте назад праворуч.</p>
+            {% if zip %}<a href="{{ export }}" class="btn btn-primary btn-lg"><i class="fa fa-file-excel-o"></i> Завантажити .xlsx</a>{% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="panel panel-default">
+          <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-upload"></i> Завантажити зміни</h3></div>
+          <div class="panel-body">
+            {% if can_modify %}
+            <form action="{{ action }}" method="post" enctype="multipart/form-data">
+              <div class="form-group">
+                <input type="file" name="file" accept=".xlsx,.csv" class="form-control" required />
+                <p class="help-block">Файл .xlsx (Excel, Google Таблиці → «Завантажити → Microsoft Excel») або .csv.</p>
+              </div>
+              <div class="checkbox"><label><input type="checkbox" name="dry" value="1" checked /> Лише перевірити — показати, що зміниться, нічого не записуючи</label></div>
+              <button type="submit" class="btn btn-success btn-lg"><i class="fa fa-upload"></i> Завантажити</button>
+            </form>
+            {% else %}<p class="text-danger">Немає прав на зміну.</p>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-info-circle"></i> Як заповнювати</h3></div>
+      <div class="panel-body">
+        <ul>
+          <li>Перший рядок — заголовки колонок (як у вивантаженому файлі). Порядок колонок можна міняти, зайві — видаляти: завантажуються лише ті, що є.</li>
+          <li><b>Порожня клітинка — значення не змінюється.</b> Змінюється тільки те, що відрізняється від сайту.</li>
+          <li>Товар шукається за <b>{{ columns.id }}</b>; без ID — за <b>{{ columns.model }}</b>. Не знайдено — створюється <b>новий товар</b> (потрібні назва, модель або артикул і ціна; ID лишіть порожнім).</li>
+        </ul>
+        <table class="table table-bordered table-condensed" style="margin-top:12px">
+          <thead><tr><td style="width:190px">Колонка</td><td>Що означає</td></tr></thead>
+          <tbody>
+            <tr><td>{{ columns.id }}</td><td>Номер товару на сайті. Не змінюйте його; для нового товару — порожньо.</td></tr>
+            <tr><td>{{ columns.model }}, {{ columns.sku }}</td><td>«Модель» — обов'язкове поле OpenCart; на сайті як «Артикул» показується SKU, а якщо його немає — модель.</td></tr>
+            <tr><td>{{ columns.name }}, {{ columns.brand }}</td><td>Назва товару. Бренд — за назвою; нового бренду ще немає — він створюється.</td></tr>
+            <tr><td>{{ columns.categories }}</td><td>Через «;», шляхом: <code>Догляд &gt; Шампуні; Фарбування &gt; Окисники</code>. Перша — головна (з неї хлібні крихти). Унікальну назву можна без шляху. Нові категорії тут не створюються.</td></tr>
+            <tr><td>{{ columns.price }}</td><td>Роздрібна ціна, грн.</td></tr>
+            <tr><td>{{ columns.master }}</td><td>Ціна для групи «Майстер / салон». <b>0</b> — прибрати ціну майстра.</td></tr>
+            <tr><td>{{ columns.special }}</td><td>Акційна ціна для роздробу (безстрокова). <b>0</b> — прибрати акцію. Акція з датами, заведена в адмінці, лишається, якщо ціну в файлі не міняли.</td></tr>
+            <tr><td>{{ columns.rrp }}</td><td>Рекомендована ціна продажу — бачать майстри в картці товару. Порожньо на сайті — показується роздрібна ціна.</td></tr>
+            <tr><td>{{ columns.quantity }}, {{ columns.status }}</td><td>Залишок, шт. Статус: <b>1</b> — показувати, <b>0</b> — приховати.</td></tr>
+            <tr><td>{{ columns.tags }}</td><td>Через кому. За тегами працюють «Готові рішення» в меню (наприклад, «сухе волосся», «проти лупи»).</td></tr>
+            <tr><td>{{ columns.image }}</td><td>Шлях до головного фото в папці image/, наприклад <code>catalog/tiarecolor/products/shampoo.webp</code>. Фото спершу завантажте в менеджер зображень.</td></tr>
+            <tr><td>{{ columns.seo }}</td><td>Адреса сторінки латиницею (<code>shampun-fanola-350</code>). Для нового товару без неї — з назви автоматично.</td></tr>
+            <tr><td>{{ columns.description }}</td><td>Опис (HTML, як у редакторі товару).</td></tr>
+          </tbody>
+        </table>
+        <p class="text-muted">Опції (відтінки), характеристики, оптові ціни, додаткові фото й мета-теги — у картці товару в адмінці.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{{ footer }}

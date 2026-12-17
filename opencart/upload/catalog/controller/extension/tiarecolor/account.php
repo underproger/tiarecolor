@@ -69,6 +69,9 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 
 		$data['state'] = $state;
 		$data['request'] = $request;
+		// щойно зареєструвався з роллю «Майстер / салон»
+		$data['welcome'] = !empty($this->session->data['tc_master_welcome']) && $state == 'form';
+		unset($this->session->data['tc_master_welcome']);
 		$data['reason'] = $state == 'rejected' && !empty($request['reason']) ? $request['reason'] : '';
 		// після відмови форма заповнена даними попередньої заявки
 		$data['customer'] = array(

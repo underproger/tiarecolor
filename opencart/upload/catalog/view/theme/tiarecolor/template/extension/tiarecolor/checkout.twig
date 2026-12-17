@@ -78,9 +78,10 @@
             <div><dt>Доставка</dt><dd>{{ summary.shipping }}</dd></div>
           </dl>
           <div class="summary__total"><span>До сплати</span><span>{{ summary.total }}</span></div>
+          {% if summary.master_note %}<p class="summary__master" role="status"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span>{{ summary.master_note }}</span></p>{% endif %}
           <p class="product__error co-summary__error" role="alert" hidden data-checkout-error></p>
           <button class="btn summary__btn co-summary__btn" type="submit" form="checkout-form" data-checkout-submit data-bottom-bar-target>Підтвердити замовлення<span class="co-summary__sep">|</span>{{ summary.total }}</button>
-          {% if agree %}<label class="check co-summary__agree"><input type="checkbox" name="agree" value="1" form="checkout-form" required checked><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Підтверджуючи замовлення, я погоджуюся з <a href="{{ agree }}" target="_blank" rel="noopener">публічною офертою</a>{% if returns %} та <a href="{{ returns }}" target="_blank" rel="noopener">умовами повернення</a>{% endif %}</span></label>{% endif %}
+          {% if agree %}<label class="check co-summary__agree"><input type="checkbox" name="agree" value="1" form="checkout-form" required><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Підтверджуючи замовлення, я погоджуюся з <a href="{{ agree }}" target="_blank" rel="noopener">публічною офертою</a>{% if returns %} та <a href="{{ returns }}" target="_blank" rel="noopener">умовами повернення</a>{% endif %}</span></label>{% endif %}
           <div class="co-payment" data-checkout-payment hidden></div>
         </aside>
       </div>

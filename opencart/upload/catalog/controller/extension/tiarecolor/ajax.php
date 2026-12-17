@@ -220,12 +220,10 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		$telephone = trim((string)$this->post('telephone'));
 		$password = (string)$this->post('password');
 
-		$group_id = $this->post('role') == 'master' ? (int)$this->model_extension_tiarecolor_theme->get('master_group_id') : (int)$this->config->get('config_customer_group_id');
-		$display = (array)$this->config->get('config_customer_group_display');
-
-		if (!in_array($group_id, array_map('intval', $display))) {
-			$group_id = (int)$this->config->get('config_customer_group_id');
-		}
+		// «Майстер / салон» — теж роздрібна група: ціни майстра відкриваються лише після перевірки документів
+		// (кабінет → «Статус і верифікація» → адмін підтверджує в Покупці → «Заявки майстрів»)
+		$as_master = $this->post('role') == 'master';
+		$group_id = (int)$this->config->get('config_customer_group_id');
 
 		if (!$this->isPost()) {
 			$json['error'] = 'Некоректний запит.';
@@ -276,11 +274,18 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 			$group = $this->model_account_customer_group->getCustomerGroup($group_id);
 
 			if ($group && $group['approval']) {
-				$json['message'] = 'Дякуємо! Акаунт створено — після перевірки статусу майстра ми надішлемо лист на ' . $email . ', і ви зможете увійти.';
+				$json['message'] = 'Дякуємо! Акаунт створено — після перевірки ми надішлемо лист на ' . $email . ', і ви зможете увійти.' . ($as_master ? ' Документи майстра можна буде надіслати з кабінету.' : '');
 			} else {
 				$this->customer->login($email, $password);
 				$this->afterLogin();
-				$json['redirect'] = $this->url->link('account/account', '', true);
+
+				if ($as_master) {
+					// одразу до форми з документами; до підтвердження — роздрібні ціни
+					$this->session->data['tc_master_welcome'] = true;
+					$json['redirect'] = $this->url->link('extension/tiarecolor/account/verify', '', true);
+				} else {
+					$json['redirect'] = $this->url->link('account/account', '', true);
+				}
 			}
 		}
 
