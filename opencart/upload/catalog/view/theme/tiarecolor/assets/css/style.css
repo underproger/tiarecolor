@@ -3690,6 +3690,7 @@ span.mega__title:hover { color: inherit; }
    ========================================================================== */
 .summary__master { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #fff4e5; color: #7a4b00; font-size: 14px; line-height: 19px; }
 .summary__master .icon { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; color: #e08a00; }
-.minicart__master { margin: 0 20px 12px; }
+.minicart__master { flex: none; margin: 16px 28px; }   /* по краях — як заголовок, товари й смуга доставки */
+@media (max-width: 767px) { .minicart__master { margin: 14px 20px; } }
 .master-price { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--c-beige); font-size: 14px; line-height: 20px; }
 .master-price b { font-weight: 700; white-space: nowrap; }
