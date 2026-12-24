@@ -43,7 +43,7 @@
 
         <div class="product__info">
           <div class="product__top">
-            <span class="product__sku">Артикул: <span data-sku>{{ p.sku }}</span></span>
+            <span class="product__sku">{% if p.sku %}Артикул: <span data-sku>{{ p.sku }}</span>{% endif %}</span>
             <button class="product__share" type="button" data-share><svg class="icon icon--share" aria-hidden="true"><use href="#i-share"></use></svg><span data-share-label>Поділитися</span></button>
           </div>
           <h1 class="product__title">{{ heading_title }}</h1>

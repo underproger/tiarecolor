@@ -443,6 +443,16 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return (bool)$this->db->query("SELECT product_special_id FROM " . DB_PREFIX . "product_special WHERE product_id = '" . (int)$product_id . "' AND customer_group_id = '" . $this->retailGroup() . "' AND (date_start = '0000-00-00' OR date_start < NOW()) AND (date_end = '0000-00-00' OR date_end > NOW()) LIMIT 1")->num_rows;
 	}
 
+	/* Модель без штрихкоду імпорт складає з назви (NABIR-DLIA-SUKHOHO-VOLOSSIA…) — покупцю такий «артикул» не показуємо */
+	public function autoCode($model, $name) {
+		require_once(DIR_SYSTEM . 'library/tiarecolor/prose.php');
+
+		$code = strtoupper(trim(substr(TiarecolorProse::slug(html_entity_decode((string)$name, ENT_QUOTES, 'UTF-8')), 0, 56), '-'));
+		$model = preg_replace('/-\d+$/', '', (string)$model);
+
+		return strlen($model) > 11 && ($model === $code || strpos($code, $model) === 0);
+	}
+
 	/* Напис замість «В наявності», коли залишок 0: статус з товару («Очікується», «Передзамовлення»…). «В наявності» там лишається випадково */
 	public function outOfStock($status) {
 		$status = trim((string)$status);

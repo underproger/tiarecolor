@@ -698,7 +698,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$info = $this->model_catalog_product->getProduct($product_id);
 
 		$p = array();
-		$p['sku'] = $info['sku'] ? $info['sku'] : $info['model'];
+		$p['sku'] = $info['sku'] ? $info['sku'] : ($m->autoCode($info['model'], $info['name']) ? '' : $info['model']);
 		$p['brand'] = $info['manufacturer'];
 		$p['in_stock'] = (int)$info['quantity'] > 0;
 		$p['stock'] = $p['in_stock'] ? 'В наявності' : $m->outOfStock($info['stock_status']);
@@ -767,7 +767,9 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$shade_codes = count(array_filter($units, function ($unit) { return $unit['ean'] !== ''; })) > 0 && !isset($units[0]);
 
 		if (!$shade_codes) {
-			$specs[] = array('name' => 'Артикул', 'text' => $p['sku']);
+			if ($p['sku'] !== '') {
+				$specs[] = array('name' => 'Артикул', 'text' => $p['sku']);
+			}
 		}
 
 		$half = (int)ceil(count($specs) / 2);
