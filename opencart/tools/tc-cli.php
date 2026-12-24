@@ -103,6 +103,7 @@ if ($command === 'import') {
 		}
 	}
 } elseif ($command === 'photos') {
+	require_once(DIR_SYSTEM . 'library/tiarecolor/units.php');
 	$units = new TiarecolorUnits($registry);
 	$ok = 0;
 	$list = array();
