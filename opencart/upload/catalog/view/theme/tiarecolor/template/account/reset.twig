@@ -18,8 +18,8 @@
           {% if error_password %}<p class="product__error" role="alert">{{ error_password }}</p>{% endif %}
           {% if error_confirm %}<p class="product__error" role="alert">{{ error_confirm }}</p>{% endif %}
           <div class="form-grid">
-            <label class="field"><span class="field__label">Новий пароль</span><input type="password" name="password" value="{{ password }}" autocomplete="new-password" minlength="4" maxlength="40" required></label>
-            <label class="field"><span class="field__label">Повторіть пароль</span><input type="password" name="confirm" value="{{ confirm }}" autocomplete="new-password" minlength="4" maxlength="40" required></label>
+            <div class="field field--eye"><label class="field__label" for="reset-password">Новий пароль</label><span class="field__wrap"><input type="password" id="reset-password" name="password" placeholder="Від 8 символів" autocomplete="new-password" minlength="8" maxlength="40" required><button class="field__eye" type="button" aria-label="Показати пароль" aria-pressed="false" data-eye><svg class="icon icon--eye" aria-hidden="true"><use href="#i-eye"></use></svg><svg class="icon icon--eye-off" aria-hidden="true"><use href="#i-eye-off"></use></svg></button></span></div>
+            <div class="field field--eye"><label class="field__label" for="reset-confirm">Повторіть пароль</label><span class="field__wrap"><input type="password" id="reset-confirm" name="confirm" placeholder="Ще раз той самий" autocomplete="new-password" minlength="8" maxlength="40" required><button class="field__eye" type="button" aria-label="Показати пароль" aria-pressed="false" data-eye><svg class="icon icon--eye" aria-hidden="true"><use href="#i-eye"></use></svg><svg class="icon icon--eye-off" aria-hidden="true"><use href="#i-eye-off"></use></svg></button></span></div>
             <button class="btn btn--soft btn--block acc-form__btn" type="submit">Зберегти пароль</button>
           </div>
         </form>

@@ -12,7 +12,7 @@
       </header>
 
       <div class="blog">
-        {% if tc_blog.rubrics %}<nav class="filter-pills blog__pills" aria-label="Рубрики"><a class="filter-pill{% if tc_blog.all_active %} is-active{% endif %}" href="{{ tc_blog.all }}"{% if tc_blog.all_active %} aria-current="page"{% endif %}>Усі</a>{% for r in tc_blog.rubrics %}<a class="filter-pill{% if r.active %} is-active{% endif %}" href="{{ r.href }}"{% if r.active %} aria-current="page"{% endif %}>{{ r.name }}</a>{% endfor %}</nav>{% endif %}
+        {% if tc_blog.rubrics or tc_blog.sections %}<nav class="filter-pills blog__pills" aria-label="Рубрики"><a class="filter-pill{% if tc_blog.all_active %} is-active{% endif %}" href="{{ tc_blog.all }}"{% if tc_blog.all_active %} aria-current="page"{% endif %}>Усі</a>{% for r in tc_blog.rubrics %}<a class="filter-pill{% if r.active %} is-active{% endif %}" href="{{ r.href }}"{% if r.active %} aria-current="page"{% endif %}>{{ r.name }}</a>{% endfor %}{% for s in tc_blog.sections %}<a class="filter-pill filter-pill--video{% if s.active %} is-active{% endif %}" href="{{ s.href }}"{% if s.active %} aria-current="page"{% endif %}><svg class="icon icon--play" aria-hidden="true"><use href="#i-play"></use></svg>{{ s.name }}</a>{% endfor %}</nav>{% endif %}
 
         {% if tc_blog.featured %}{% set f = tc_blog.featured %}
         <article class="post-featured">
@@ -42,10 +42,26 @@
         {% if tc_blog.pager.pages|length > 1 %}
         <nav class="pager pager--lg blog__pager" aria-label="Сторінки блогу">
           {% if tc_blog.pager.prev %}<a class="pager__btn pager__btn--arrow" href="{{ tc_blog.pager.prev }}" aria-label="Попередня сторінка"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></a>{% else %}<span class="pager__btn pager__btn--arrow is-disabled" aria-hidden="true"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></span>{% endif %}
-          {% for page in tc_blog.pager.pages %}{% if page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
+          {% for page in tc_blog.pager.pages %}{% if page.gap %}<span class="pager__gap" aria-hidden="true">…</span>{% elseif page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
           {% if tc_blog.pager.next %}<a class="pager__btn pager__btn--arrow" href="{{ tc_blog.pager.next }}" aria-label="Наступна сторінка"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></a>{% else %}<span class="pager__btn pager__btn--arrow is-disabled" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></span>{% endif %}
         </nav>
         {% endif %}
+
+        {% for s in tc_blog.videos %}
+        <section class="blog__videos" aria-label="{{ s.name }}">
+          <div class="section-head"><h2 class="section-title">{{ s.name }}</h2>{% if s.count > s.items|length %}<a class="link-more" href="{{ s.href }}">Усі відео<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>{% endif %}</div>
+          <div class="video-grid{% if s.type == 'review' %} video-grid--tall{% endif %}">{% for v in s.items %}
+          <article class="video-card{% if v.tall %} video-card--tall{% endif %}">
+            <a class="video-card__media" href="{{ v.href }}" target="_blank" rel="noopener" data-video{% if v.file %} data-file="{{ v.file }}"{% else %} data-embed="{{ v.embed }}"{% endif %}{% if v.frame_tall or (v.file and v.tall) %} data-tall{% endif %} aria-label="Дивитись відео: {{ v.title }}">
+              {% if v.poster %}<img src="{{ v.poster }}" alt="" width="{% if v.tall %}270{% else %}480{% endif %}" height="{% if v.tall %}480{% else %}270{% endif %}" loading="lazy">{% else %}<span class="post-noimg"><svg class="icon icon--logo" aria-hidden="true"><use href="#i-logo"></use></svg></span>{% endif %}
+              <span class="video-card__play"><svg class="icon icon--play" aria-hidden="true"><use href="#i-play"></use></svg></span>{% if v.time %}<span class="video-card__time">{{ v.time }}</span>{% endif %}
+            </a>
+            <h3 class="video-card__title">{{ v.title }}</h3>
+            {% if v.author %}<p class="video-card__author">{{ v.author }}</p>{% endif %}
+            {% if v.text %}<p class="video-card__text">{{ v.text }}</p>{% endif %}
+          </article>{% endfor %}
+          </div>
+        </section>{% endfor %}
       </div>
     </div>
     {{ content_bottom }}

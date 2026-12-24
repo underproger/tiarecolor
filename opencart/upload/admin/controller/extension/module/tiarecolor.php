@@ -9,6 +9,8 @@
  *   extension/module/tiarecolor/reject   — POST: відхилити з причиною + лист покупцю
  *   extension/module/tiarecolor/delete   — POST: видалити заявку
  *   extension/module/tiarecolor/page     — вміст інформаційної сторінки з вёрстки (поля замість HTML), &key=about|delivery|…
+ *   extension/module/tiarecolor/videos, video, videoupload, videodelete — відео на сайті (admin/controller/extension/tiarecolor/video.php)
+ *   extension/module/tiarecolor/referrals, subscribers, document — зведення рефералів, підписники, перегляд документів майстра (…/people.php)
  *   extension/module/tiarecolor/menu     — подія admin/view/common/column_left/before: пункти меню
  *   extension/module/tiarecolor/infonotice — подія admin/view/catalog/information_form/after: підказка, де редагувати вміст
  */
@@ -48,7 +50,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			$old = isset($saved['referral_commission']) ? (float)$saved['referral_commission'] : null;
 
 			if ($old === null || $old != (float)$settings['referral_commission']) {
-				$m->updateMasterCommission($settings['master_group_id'], $settings['referral_commission']);
+				$m->updateCommission($settings['referral_commission']);
 			}
 
 			$this->session->data['success'] = $this->language->get('text_success');
@@ -147,9 +149,25 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 		$data['socials'] = array();
 
-		foreach (array('instagram' => 'Instagram', 'facebook' => 'Facebook', 'tiktok' => 'TikTok', 'youtube' => 'YouTube', 'telegram' => 'Telegram-канал') as $key => $label) {
+		foreach (array('facebook' => 'Facebook', 'tiktok' => 'TikTok', 'youtube' => 'YouTube', 'telegram' => 'Telegram-канал') as $key => $label) {
 			$data['socials'][] = array('key' => $key, 'label' => $label, 'value' => isset($s['socials'][$key]) ? $s['socials'][$key] : '');
 		}
+
+		// сторінки Instagram: нік + посилання, завжди є порожній рядок для ще однієї
+		$data['instagram_pages'] = array_merge(array_values((array)$s['instagram_pages']), array(array('tag' => '', 'href' => '')));
+
+		// кнопка зв'язку (часті питання + месенджери)
+		foreach (array('chat_status', 'chat_title', 'chat_greeting', 'chat_from', 'chat_to') as $key) {
+			$data[$key] = $s[$key];
+		}
+
+		$data['chat_days'] = array();
+
+		foreach (array(1 => 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд') as $day => $label) {
+			$data['chat_days'][] = array('day' => $day, 'label' => $label, 'on' => in_array($day, (array)$s['chat_days']));
+		}
+
+		$data['faq_edit'] = $this->link('extension/module/tiarecolor/page', 'key=faq');
 
 		// головна
 		$data['hero'] = array();
@@ -181,11 +199,17 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$verify['text'] = TiarecolorSettings::unlines($verify['text']);
 		$data['verify'] = $verify;
 
-		$data['instagram_tag'] = $s['instagram_tag'];
 		$data['instagram'] = array();
 
-		foreach ((array)$s['instagram'] as $image) {
-			$data['instagram'][] = array('image' => $image, 'thumb' => $this->thumb($image));
+		foreach ((array)$s['instagram'] as $photo) {
+			$photo['thumb'] = $this->thumb($photo['image']);
+			$data['instagram'][] = $photo;
+		}
+
+		$data['instagram_names'] = array();
+
+		foreach (array_values((array)$s['instagram_pages']) as $i => $page) {
+			$data['instagram_names'][$i] = $page['tag'] !== '' ? $page['tag'] : 'Сторінка ' . ($i + 1);
 		}
 
 		$data['home_seo_title'] = $s['home_seo_title'];
@@ -193,7 +217,12 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 		// каталог і меню
 		$data['free_shipping'] = $s['free_shipping'];
+		$data['free_shipping_master'] = $s['free_shipping_master'];
 		$data['new_days'] = $s['new_days'];
+		$data['hide_empty'] = (int)$s['hide_empty'];
+		$data['volumes_one'] = (int)$s['volumes_one'];
+		$data['search_synonyms'] = $s['search_synonyms'];
+		$data['reviews_buyers'] = (int)$s['reviews_buyers'];
 
 		$data['hits'] = array();
 
@@ -269,7 +298,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		// сторінки
 		$labels = array(
 			'about' => 'Про компанію', 'delivery' => 'Доставка і оплата', 'returns' => 'Обмін і повернення', 'faq' => 'Часті питання',
-			'loyalty' => 'Програма лояльності', 'masters' => 'Для майстрів', 'offer' => 'Публічна оферта', 'privacy' => 'Політика конфіденційності'
+			'loyalty' => 'Система лояльності', 'masters' => 'Для майстрів', 'offer' => 'Публічна оферта', 'privacy' => 'Політика конфіденційності'
 		);
 
 		$data['info'] = array();
@@ -288,8 +317,8 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		foreach (array('discount_retail', 'discount_master') as $key) {
 			$data[$key] = array();
 
-			foreach (array_pad(array_values((array)$s[$key]), 6, array('', '')) as $level) {
-				$data[$key][] = array('from' => isset($level[0]) ? $level[0] : '', 'percent' => isset($level[1]) ? $level[1] : '');
+			foreach (array_pad(array_values((array)$s[$key]), 6, array('', '', '')) as $level) {
+				$data[$key][] = array('from' => isset($level[0]) ? $level[0] : '', 'percent' => isset($level[1]) ? $level[1] : '', 'name' => isset($level[2]) ? $level[2] : '');
 			}
 		}
 
@@ -299,15 +328,10 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$data['level_total_link'] = $this->link('marketplace/extension', 'type=total');
 
 		// майстри
-		$data['coins_status'] = (int)$s['coins_status'];
-		$data['coins_levels'] = array();
-
-		foreach (array_pad(array_values((array)$s['coins_levels']), 6, array('', '')) as $level) {
-			$data['coins_levels'][] = array('from' => isset($level[0]) ? $level[0] : '', 'percent' => isset($level[1]) ? $level[1] : '');
-		}
-
 		$data['master_group_id'] = (int)$s['master_group_id'];
 		$data['referral_commission'] = $s['referral_commission'];
+		$data['referral_for'] = $s['referral_for'];
+		$data['referrals'] = $this->link('extension/module/tiarecolor/referrals');
 		$data['master_min_order'] = $s['master_min_order'];
 		$data['customer_groups'] = $this->model_customer_customer_group->getCustomerGroups();
 
@@ -372,15 +396,46 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			$out['messengers'][] = array('key' => $key, 'label' => $label, 'value' => $value, 'href' => $href);
 		}
 
-		$out['socials'] = array();
+		$out['instagram_pages'] = array();
 
-		foreach (array('instagram', 'facebook', 'tiktok', 'youtube', 'telegram') as $key) {
+		foreach ($rows('instagram_pages') as $page) {
+			$page = (array)$page;
+			$tag = isset($page['tag']) ? $str($page['tag']) : '';
+			$href = isset($page['href']) ? $str($page['href']) : '';
+
+			// досить чогось одного: з ніка складається посилання, з посилання — нік
+			if ($href === '' && preg_match('/^@?([A-Za-z0-9._]{2,30})$/', $tag, $m)) {
+				$href = 'https://www.instagram.com/' . $m[1] . '/';
+			} elseif ($tag === '' && preg_match('#instagram\.com/([A-Za-z0-9._]{2,30})#', $href, $m)) {
+				$tag = '@' . $m[1];
+			}
+
+			if ($href !== '' && !preg_match('#^https?://#i', $href)) {
+				$href = 'https://' . ltrim($href, '/');
+			}
+
+			if ($href !== '') {
+				$out['instagram_pages'][] = array('tag' => $tag, 'href' => $href);
+			}
+		}
+
+		$out['socials'] = $out['instagram_pages'] ? array('instagram' => $out['instagram_pages'][0]['href']) : array();
+
+		foreach (array('facebook', 'tiktok', 'youtube', 'telegram') as $key) {
 			$value = isset($p['socials'][$key]) ? $str($p['socials'][$key]) : '';
 
 			if ($value !== '') {
 				$out['socials'][$key] = $value;
 			}
 		}
+
+		// кнопка зв'язку
+		$out['chat_status'] = !empty($p['chat_status']) ? 1 : 0;
+		$out['chat_title'] = isset($p['chat_title']) ? $str($p['chat_title']) : '';
+		$out['chat_greeting'] = isset($p['chat_greeting']) ? $str($p['chat_greeting']) : '';
+		$out['chat_from'] = isset($p['chat_from']) ? $str($p['chat_from']) : '';
+		$out['chat_to'] = isset($p['chat_to']) ? $str($p['chat_to']) : '';
+		$out['chat_days'] = isset($p['chat_days']) && is_array($p['chat_days']) ? array_map('intval', $p['chat_days']) : array();
 
 		// головна
 		$out['hero'] = array();
@@ -431,13 +486,27 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		foreach (array('image', 'title', 'text', 'button', 'href') as $field) {
 			$out['verify'][$field] = isset($verify[$field]) ? $str($verify[$field]) : '';
 		}
-		$out['instagram_tag'] = isset($p['instagram_tag']) ? $str($p['instagram_tag']) : '';
-		$out['instagram'] = array_values(array_filter(array_map($str, $rows('instagram')), 'strlen'));
+		$out['instagram'] = array();
+
+		foreach ($rows('instagram') as $photo) {
+			$photo = (array)$photo;
+			$image = isset($photo['image']) ? $str($photo['image']) : '';
+
+			if ($image !== '') {
+				$out['instagram'][] = array('image' => $image, 'page' => isset($photo['page']) ? (int)$photo['page'] : 0, 'href' => isset($photo['href']) ? $str($photo['href']) : '');
+			}
+		}
+
 		$out['home_seo_title'] = isset($p['home_seo_title']) ? $str($p['home_seo_title']) : '';
 		$out['home_seo_text'] = isset($p['home_seo_text']) ? $str($p['home_seo_text']) : '';
 
 		// каталог і меню
 		$out['free_shipping'] = isset($p['free_shipping']) ? (int)$p['free_shipping'] : 0;
+		$out['free_shipping_master'] = isset($p['free_shipping_master']) ? (int)$p['free_shipping_master'] : 0;
+		$out['hide_empty'] = !empty($p['hide_empty']) ? 1 : 0;
+		$out['volumes_one'] = !empty($p['volumes_one']) ? 1 : 0;
+		$out['reviews_buyers'] = !empty($p['reviews_buyers']) ? 1 : 0;
+		$out['search_synonyms'] = isset($p['search_synonyms']) ? $str($p['search_synonyms']) : '';
 		$out['new_days'] = isset($p['new_days']) ? (int)$p['new_days'] : 0;
 		$out['hits'] = array_values(array_unique(array_filter(array_map('intval', $rows('hits')))));
 
@@ -511,7 +580,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			}
 		}
 
-		// рівні: [[від суми, %], …] за зростанням суми; порожні рядки й 0 % відкидаються
+		// рівні: [[від суми, %, назва], …] за зростанням суми; порожні рядки й 0 % відкидаються
 		$levels = function ($key) use ($rows) {
 			$out = array();
 
@@ -519,8 +588,10 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 				$from = isset($level['from']) ? (float)str_replace(array(' ', "\xc2\xa0", ','), array('', '', '.'), $level['from']) : 0;
 				$percent = isset($level['percent']) ? (float)str_replace(',', '.', $level['percent']) : 0;
 
+				$name = isset($level['name']) ? utf8_substr(trim((string)$level['name']), 0, 40) : '';
+
 				if ($percent > 0 && isset($level['from']) && trim($level['from']) !== '') {
-					$out[] = array($from, min(100, $percent));
+					$out[] = $name !== '' ? array($from, min(100, $percent), $name) : array($from, min(100, $percent));
 				}
 			}
 
@@ -544,13 +615,10 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			}
 		}
 
-		// beauty coins
-		$out['coins_status'] = !empty($p['coins_status']) ? 1 : 0;
-		$out['coins_levels'] = $levels('coins_levels');
-
 		// майстри
 		$out['master_group_id'] = isset($p['master_group_id']) ? (int)$p['master_group_id'] : 2;
 		$out['referral_commission'] = isset($p['referral_commission']) ? round((float)str_replace(',', '.', $p['referral_commission']), 2) : 10;
+		$out['referral_for'] = isset($p['referral_for']) && $p['referral_for'] == 'all' ? 'all' : 'masters';
 		$out['master_min_order'] = isset($p['master_min_order']) ? max(0, (int)preg_replace('/[^\d]/', '', $p['master_min_order'])) : 3000;
 
 		return $out;
@@ -573,6 +641,16 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 		if (isset($p['free_shipping']) && (!is_numeric($p['free_shipping']) || $p['free_shipping'] < 0)) {
 			$this->error['free_shipping'] = $this->language->get('error_number');
+		}
+
+		if (isset($p['free_shipping_master']) && (!is_numeric($p['free_shipping_master']) || $p['free_shipping_master'] < 0)) {
+			$this->error['free_shipping_master'] = $this->language->get('error_number');
+		}
+
+		foreach (array('chat_from', 'chat_to') as $key) {
+			if (isset($p[$key]) && !preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', trim((string)$p[$key]))) {
+				$this->error['chat_time'] = 'Час — у форматі 09:00.';
+			}
 		}
 
 		if (isset($p['new_days']) && (!is_numeric($p['new_days']) || $p['new_days'] < 0 || $p['new_days'] > 3650)) {
@@ -697,7 +775,8 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$data['sprite'] = $this->pageSprite();
 		$data['placeholder'] = $this->model_tool_image->resize('no_image.png', 100, 100);
 		$data['summernote'] = $this->language->get('summernote');
-		$data['coins'] = $key == 'loyalty' ? $this->link('extension/module/tiarecolor', 'tab=tab-masters') : '';
+		$data['levels'] = $key == 'loyalty' ? $this->link('extension/module/tiarecolor', 'tab=tab-masters') : '';
+		$data['tokens'] = in_array($key, array('about', 'delivery', 'faq', 'loyalty', 'masters', 'returns'));
 
 		$data['breadcrumbs'] = array(
 			array('text' => $this->language->get('text_home'), 'href' => $this->link('common/dashboard')),
@@ -884,66 +963,138 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		}
 	}
 
-	/* Поля теми у формі статті: «Підзаголовок» під назвою; «Теги» й «Кнопка під статтею» під текстом */
-	/* ====================================================================== Товар: рекомендована ціна продажу (для майстрів) */
-	public function productTable() {
-		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_product` (`product_id` int(11) NOT NULL, `rrp` decimal(15,4) NOT NULL DEFAULT '0.0000', PRIMARY KEY (`product_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+	/* ====================================================================== Великі форми: понад max_input_vars полів (admin/view/javascript/tiarecolor/forms.js) */
+	// view/common/header/before
+	public function adminhead(&$route, &$data) {
+		$file = 'view/javascript/tiarecolor/forms.js';
+		$data['scripts'][] = $file . '?v=' . (int)@filemtime(DIR_APPLICATION . $file);
 	}
 
-	// view/catalog/product_form/after — поле у вкладці «Дані» одразу під «Ціна»
+	// controller/*/before — поле tc_packed (JSON з пар «назва, значення») → звичайний POST
+	public function unpack(&$route, &$args) {
+		if (!isset($this->request->post['tc_packed'])) {
+			return null;
+		}
+
+		$pairs = json_decode(htmlspecialchars_decode((string)$this->request->post['tc_packed'], ENT_COMPAT), true);
+		unset($this->request->post['tc_packed']);
+
+		if (!is_array($pairs)) {
+			return null;
+		}
+
+		$post = array();
+
+		foreach ($pairs as $pair) {
+			if (!is_array($pair) || count($pair) != 2 || !is_string($pair[0]) || !preg_match('/^([^\[]+)((?:\[[^\]]*\])*)$/', $pair[0], $m)) {
+				continue;
+			}
+
+			preg_match_all('/\[([^\]]*)\]/', $m[2], $keys);
+			$name = strtr($m[1], '. ', '__');
+
+			if (!isset($post[$name])) {
+				$post[$name] = null;
+			}
+
+			$ref = &$post[$name];
+
+			foreach ($keys[1] as $key) {
+				if (!is_array($ref)) {
+					$ref = array();
+				}
+
+				if ($key === '') {
+					$ref[] = null;
+					end($ref);
+					$key = key($ref);
+				} elseif (!isset($ref[$key])) {
+					$ref[$key] = null;
+				}
+
+				$ref = &$ref[$key];
+			}
+
+			$ref = (string)$pair[1];
+			unset($ref);
+		}
+
+		$this->request->post = array_merge($this->request->post, $this->request->clean($post));
+
+		return null;
+	}
+
+	/* ====================================================================== Товар: поля теми (admin/controller/extension/tiarecolor/product.php) */
+	// view/catalog/product_form/before
+	public function productformbefore(&$route, &$data) {
+		$this->sub('product', 'before', array(&$route, &$data));
+	}
+
+	// view/catalog/product_form/after
 	public function productform(&$route, &$args, &$output) {
-		$anchor = strpos($output, 'id="input-price"');
-
-		if ($anchor === false) {
-			return;
-		}
-
-		$product_id = isset($this->request->get['product_id']) ? (int)$this->request->get['product_id'] : 0;
-		$value = '';
-
-		if (isset($this->request->post['tc_rrp'])) {
-			$value = (string)$this->request->post['tc_rrp'];
-		} elseif ($product_id) {
-			$this->productTable();
-			$row = $this->db->query("SELECT rrp FROM `" . DB_PREFIX . "tiarecolor_product` WHERE product_id = '" . $product_id . "'")->row;
-			$value = $row && (float)$row['rrp'] > 0 ? rtrim(rtrim($row['rrp'], '0'), '.') : '';
-		}
-
-		$field = '<div class="form-group"><label class="col-sm-2 control-label" for="input-tc-rrp">Рекомендована ціна продажу</label><div class="col-sm-10">'
-			. '<input type="text" name="tc_rrp" value="' . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '" placeholder="порожньо — роздрібна ціна" id="input-tc-rrp" class="form-control"/>'
-			. '<p class="help-block">Тема Tiarecolor: бачать лише майстри в картці товару — «Рекомендована ціна продажу». Порожньо — показується звичайна (роздрібна) ціна товару.</p></div></div>';
-
-		// після кінця групи поля «Ціна»: </div> колонки і </div> групи
-		$pos = strpos($output, '</div>', $anchor);
-		$pos = $pos === false ? false : strpos($output, '</div>', $pos + 6);
-
-		if ($pos !== false) {
-			$output = substr($output, 0, $pos + 6) . $field . substr($output, $pos + 6);
-		}
+		$this->sub('product', 'form', array(&$route, &$args, &$output));
 	}
 
 	// model/catalog/product/{add,edit,delete}Product/after
 	public function productsave(&$route, &$args, &$output) {
-		$this->productTable();
-
-		if (strpos($route, 'deleteProduct') !== false) {
-			$this->db->query("DELETE FROM `" . DB_PREFIX . "tiarecolor_product` WHERE product_id = '" . (int)$args[0] . "'");
-
-			return;
-		}
-
-		if (!isset($this->request->post['tc_rrp'])) {
-			return;   // збереження не з форми товару (наприклад, імпорт з Excel пише сам)
-		}
-
-		$product_id = strpos($route, 'addProduct') !== false ? (int)$output : (int)$args[0];
-		$rrp = max(0, (float)str_replace(array(',', ' ', "\xc2\xa0"), array('.', '', ''), (string)$this->request->post['tc_rrp']));
-
-		if ($product_id) {
-			$this->db->query("REPLACE INTO `" . DB_PREFIX . "tiarecolor_product` SET product_id = '" . $product_id . "', rrp = '" . $rrp . "'");
-		}
+		$this->sub('product', 'save', array(&$route, &$args, &$output));
 	}
 
+	/* ====================================================================== Окремі сторінки: відео, реферали, підписники, документи майстрів */
+	public function videos() {
+		$this->sub('video', 'index');
+	}
+
+	public function excelprices() {
+		$this->sub('goods', 'prices');
+	}
+
+	public function excelrate() {
+		$this->sub('goods', 'rate');
+	}
+
+	public function excelphotos() {
+		$this->sub('goods', 'photos');
+	}
+
+	public function video() {
+		$this->sub('video', 'form');
+	}
+
+	public function videoupload() {
+		$this->sub('video', 'upload');
+	}
+
+	public function videodelete() {
+		$this->sub('video', 'delete');
+	}
+
+	public function referrals() {
+		$this->sub('people', 'referrals');
+	}
+
+	public function subscribers() {
+		$this->sub('people', 'subscribers');
+	}
+
+	public function document() {
+		$this->sub('people', 'document');
+	}
+
+	// ці контролери — частини модуля: права перевіряються за маршрутом extension/module/tiarecolor
+	private function sub($name, $method, $args = array()) {
+		static $loaded = array();
+
+		if (!isset($loaded[$name])) {
+			require_once(DIR_APPLICATION . 'controller/extension/tiarecolor/' . $name . '.php');
+			$class = 'ControllerExtensionTiarecolor' . ucfirst($name);
+			$loaded[$name] = new $class($this->registry);
+		}
+
+		return call_user_func_array(array($loaded[$name], $method), $args);
+	}
+
+	/* Поля теми у формі статті: «Підзаголовок» під назвою; «Теги» й «Кнопка під статтею» під текстом */
 	private function articleFields($output) {
 		$saved = array();
 		$article_id = isset($this->request->get['article_id']) ? (int)$this->request->get['article_id'] : 0;
@@ -1099,8 +1250,18 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 					@set_time_limit(300);
 					$rows = $ext == 'csv' ? TiarecolorXlsx::readCsv($file['tmp_name']) : TiarecolorXlsx::read($file['tmp_name']);
 					$this->load->model('extension/module/tiarecolor_excel');
-					$data['report'] = $this->model_extension_module_tiarecolor_excel->import($rows, !empty($this->request->post['dry']));
+					$data['report'] = $this->model_extension_module_tiarecolor_excel->import($rows, !empty($this->request->post['dry']), array(
+						'quantity' => isset($this->request->post['quantity']) ? max(0, (int)$this->request->post['quantity']) : 0,
+						'fresh'    => !empty($this->request->post['fresh'])
+					));
 					$data['report']['file'] = $name;
+					$data['report']['new_more'] = max(0, count($data['report']['new']) - 60);
+
+					foreach (array_slice($data['report']['new'], 0, 60) as $i => $row) {
+						$data['report']['new'][$i]['href'] = $this->link('catalog/product/edit', 'product_id=' . $row['product_id']);
+					}
+
+					$data['report']['new'] = array_slice($data['report']['new'], 0, 60);
 					$data['report']['more'] = max(0, count($data['report']['errors']) + count($data['report']['warnings']) - 300);
 					$data['report']['errors'] = array_slice($data['report']['errors'], 0, 150);
 					$data['report']['warnings'] = array_slice($data['report']['warnings'], 0, 150);
@@ -1115,6 +1276,20 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 		foreach (ModelExtensionModuleTiarecolorExcel::$columns as $key => $column) {
 			$data['columns'][$key] = $column[0];
+		}
+
+		$data['goods'] = $this->sub('goods', 'data');
+		$data['post'] = array('quantity' => isset($this->request->post['quantity']) ? (int)$this->request->post['quantity'] : 100, 'fresh' => !empty($this->request->post['fresh']), 'dry' => $this->request->server['REQUEST_METHOD'] != 'POST' || !empty($this->request->post['dry']));
+		$data['prices_url'] = str_replace('&amp;', '&', $this->link('extension/module/tiarecolor/excelprices'));
+		$data['rate_url'] = str_replace('&amp;', '&', $this->link('extension/module/tiarecolor/excelrate'));
+		$data['photos_url'] = str_replace('&amp;', '&', $this->link('extension/module/tiarecolor/excelphotos'));
+		$data['chunk'] = 1048576;
+
+		// частина файлу має пролазити в обмеження хостингу
+		foreach (array('upload_max_filesize', 'post_max_size') as $limit) {
+			if (preg_match('/^(\d+)\s*([kmg]?)/i', (string)ini_get($limit), $m) && $m[1] > 0) {
+				$data['chunk'] = min($data['chunk'], max(131072, (int)($m[1] * array('' => 1, 'k' => 1024, 'm' => 1048576, 'g' => 1073741824)[strtolower($m[2])] * 0.8)));
+			}
 		}
 
 		$data['total'] = (int)$this->db->query("SELECT COUNT(*) AS total FROM `" . DB_PREFIX . "product`")->row['total'];
@@ -1203,7 +1378,12 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 			foreach (isset($request['files']) ? (array)$request['files'] : array() as $file) {
 				if (!empty($file['code'])) {
-					$files[] = array('name' => $file['name'], 'href' => $this->link('tool/upload/download', 'code=' . urlencode($file['code'])));
+					$files[] = array(
+						'name'     => $file['name'],
+						'image'    => (bool)preg_match('/\.(jpe?g|png)$/i', html_entity_decode($file['name'], ENT_QUOTES, 'UTF-8')),
+						'href'     => $this->link('extension/module/tiarecolor/document', 'code=' . urlencode($file['code'])),
+						'download' => $this->link('tool/upload/download', 'code=' . urlencode($file['code']))
+					);
 				}
 			}
 
@@ -1382,6 +1562,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		foreach ($data['menus'] as &$menu) {
 			if ($menu['id'] == 'menu-catalog') {
 				$menu['children'][] = array('name' => 'Товари в Excel', 'href' => $this->link('extension/module/tiarecolor/excel'), 'children' => array());
+				$menu['children'][] = array('name' => 'Відео', 'href' => $this->link('extension/module/tiarecolor/videos'), 'children' => array());
 			}
 
 			if ($menu['id'] == 'menu-design') {
@@ -1394,6 +1575,8 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 					'href' => $this->link('extension/module/tiarecolor/masters'),
 					'children' => array()
 				);
+				$menu['children'][] = array('name' => 'Реферальна програма', 'href' => $this->link('extension/module/tiarecolor/referrals'), 'children' => array());
+				$menu['children'][] = array('name' => 'Підписники розсилки', 'href' => $this->link('extension/module/tiarecolor/subscribers'), 'children' => array());
 			}
 		}
 

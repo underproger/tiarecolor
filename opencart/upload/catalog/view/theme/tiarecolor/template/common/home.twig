@@ -166,9 +166,9 @@
     <section class="section insta">
       <div class="container insta__head">
         <h2 class="section-title">Слідкуйте за нами</h2>
-        {% if home.instagram_href %}<a class="insta__tag" href="{{ home.instagram_href }}" target="_blank" rel="noopener">{{ home.instagram_tag }}</a>{% endif %}
+        {% if tc.instagram %}<div class="insta__tags">{% for page in tc.instagram %}<a class="insta__tag" href="{{ page.href }}" target="_blank" rel="noopener">{{ page.tag }}</a>{% endfor %}</div>{% endif %}
       </div>
-      <div class="insta__grid">{% for image in home.instagram %}<a class="insta__item" href="{{ home.instagram_href }}" target="_blank" rel="noopener"><img src="{{ image }}" alt="Пост {{ home.instagram_tag }} в Instagram" width="202" height="252" loading="lazy"></a>{% endfor %}</div>
+      <div class="insta__grid">{% for photo in home.instagram %}{% if photo.href %}<a class="insta__item" href="{{ photo.href }}" target="_blank" rel="noopener"><img src="{{ photo.src }}" alt="Пост {{ photo.tag }} в Instagram" width="202" height="252" loading="lazy"></a>{% else %}<span class="insta__item"><img src="{{ photo.src }}" alt="" width="202" height="252" loading="lazy"></span>{% endif %}{% endfor %}</div>
     </section>
     {% endif %}
 

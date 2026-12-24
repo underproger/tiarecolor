@@ -75,7 +75,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 
 		foreach ($this->model_checkout_order->getOrderProducts($order_id) as $row) {
 			$product = $this->model_catalog_product->getProduct($row['product_id']);
-			$image = $product && $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $product['image'] : 'placeholder.png';
+			$image = $product && $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $product['image'] : (is_file(DIR_IMAGE . 'catalog/tiarecolor/no-photo.png') ? 'catalog/tiarecolor/no-photo.png' : 'placeholder.png');
 			$options = array();
 
 			foreach ($this->model_checkout_order->getOrderOptions($order_id, $row['order_product_id']) as $option) {
@@ -117,7 +117,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			} elseif ($row['code'] == 'shipping') {
 				// спосіб уже є в картці «Доставка»; 0 грн — це «за тарифами перевізника» або «безкоштовно», як у кошику
 				$title = 'Доставка';
-				$text = $value > 0 ? $text : $this->model_extension_tiarecolor_theme->shippingText($goods);
+				$text = $value > 0 ? $text : $this->model_extension_tiarecolor_theme->shippingText($goods, $info['customer_group_id']);
 			}
 
 			$totals[] = array(
@@ -214,8 +214,8 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			}
 		}
 
-		if ($m->get('coins_status')) {
-			$perks[] = 'Beauty coins за покупки — ними можна сплатити частину наступного замовлення';
+		if ($m->get('referral_for') == 'all') {
+			$perks[] = 'Реферальна програма: ' . $m->pct($m->get('referral_commission')) . "\u{00A0}% від покупок друзів — бонусами tiare bonus";
 		}
 
 		$perks[] = 'Історія та статуси замовлень';
@@ -244,6 +244,13 @@ class ControllerExtensionTiarecolorMail extends Controller {
 	}
 
 	private function dataTransaction($data) {
-		return array('tc_minus' => strpos(html_entity_decode(strip_tags($data['amount']), ENT_QUOTES, 'UTF-8'), '-') !== false, 'tc_title' => 'Зміна балансу', 'tc_preheader' => strip_tags($data['amount']));
+		$minus = strpos(html_entity_decode(strip_tags($data['amount']), ENT_QUOTES, 'UTF-8'), '-') !== false;
+
+		return array(
+			'tc_minus'     => $minus,
+			'tc_bonus'     => $this->url->link('account/transaction', '', true),
+			'tc_title'     => $minus ? 'Tiare bonus: списання' : 'Tiare bonus: нарахування',
+			'tc_preheader' => ($minus ? 'Списано ' : 'Нараховано ') . str_replace('-', '', strip_tags($data['amount'])) . ', баланс — ' . strip_tags($data['total']) . '.'
+		);
 	}
 }

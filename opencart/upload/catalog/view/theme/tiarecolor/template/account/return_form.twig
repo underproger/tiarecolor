@@ -1,0 +1,55 @@
+{{ header }}
+  <main id="main" class="info-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+    </div>
+    <div class="info">
+      <header class="info-head info-head--center">
+        <h1 class="info-head__title">Заявка на повернення</h1>
+        <p class="info-head__sub">Заповніть форму — менеджер зв’яжеться з вами й підкаже, як надіслати товар.</p>
+      </header>
+      <form class="acc-card acc-form return-form" action="{{ action }}" method="post" novalidate data-return-form>
+        {% if error_warning %}<p class="auth__error" role="alert">{{ error_warning }}</p>{% endif %}
+        <h2 class="acc-card__subtitle">Замовлення і товар</h2>
+        <div class="form-grid">
+          {% if tc_products %}<label class="field return-form__wide"><span class="field__label">Товар із замовлення</span>
+            <select class="field__select" data-return-product>
+              <option value="">Оберіть товар</option>{% for r in tc_products %}
+              <option value="{{ r.product_id }}" data-order="{{ r.order_id }}" data-date="{{ r.date }}" data-name="{{ r.name }}" data-model="{{ r.model }}" data-qty="{{ r.quantity }}"{% if r.active and r.order_id == order_id %} selected{% endif %}>№{{ r.order_id }} — {{ r.name }}</option>{% endfor %}
+            </select></label>{% endif %}
+          <label class="field"><span class="field__label">Номер замовлення <i>*</i></span><input type="text" name="order_id" value="{{ order_id }}" inputmode="numeric" required{% if error_order_id %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_order_id %}<span class="field__error">{{ error_order_id }}</span>{% endif %}</label>
+          <label class="field"><span class="field__label">Кількість</span><input type="number" name="quantity" value="{{ quantity|default(1) }}" min="1" inputmode="numeric"></label>
+          <label class="field return-form__wide"><span class="field__label">Назва товару <i>*</i></span><input type="text" name="product" value="{{ product }}" required{% if error_product %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_product %}<span class="field__error">{{ error_product }}</span>{% endif %}</label>
+          <input type="hidden" name="product_id" value="{{ product_id }}"><input type="hidden" name="date_ordered" value="{{ date_ordered }}">
+          <label class="field return-form__wide"><span class="field__label">Артикул або код товару <i>*</i></span><input type="text" name="model" value="{{ model }}" required{% if error_model %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_model %}<span class="field__error">{{ error_model }}</span>{% endif %}</label>
+        </div>
+        <fieldset class="return-form__group"><legend class="field__label">Причина повернення <i>*</i></legend>
+          {% for r in return_reasons %}<label class="return-form__radio"><input class="radio radio--lg" type="radio" name="return_reason_id" value="{{ r.return_reason_id }}"{% if r.return_reason_id == return_reason_id %} checked{% endif %}><span>{{ r.name }}</span></label>{% endfor %}
+          {% if error_reason %}<span class="field__error">{{ error_reason }}</span>{% endif %}
+        </fieldset>
+        <fieldset class="return-form__group"><legend class="field__label">Упаковку відкрито?</legend>
+          <label class="return-form__radio"><input class="radio radio--lg" type="radio" name="opened" value="0"{% if not opened %} checked{% endif %}><span>Ні</span></label>
+          <label class="return-form__radio"><input class="radio radio--lg" type="radio" name="opened" value="1"{% if opened %} checked{% endif %}><span>Так</span></label>
+        </fieldset>
+        <label class="field"><span class="field__label">Коментар</span><textarea name="comment" rows="4" maxlength="1000">{{ comment }}</textarea></label>
+        <h2 class="acc-card__subtitle">Ваші контакти</h2>
+        <div class="form-grid">
+          <label class="field"><span class="field__label">Ім’я <i>*</i></span><input type="text" name="firstname" value="{{ firstname }}" autocomplete="given-name" maxlength="32" required{% if error_firstname %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_firstname %}<span class="field__error">{{ error_firstname }}</span>{% endif %}</label>
+          <label class="field"><span class="field__label">Прізвище <i>*</i></span><input type="text" name="lastname" value="{{ lastname }}" autocomplete="family-name" maxlength="32" required{% if error_lastname %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_lastname %}<span class="field__error">{{ error_lastname }}</span>{% endif %}</label>
+          <label class="field"><span class="field__label">Телефон <i>*</i></span><input type="tel" name="telephone" value="{{ telephone }}" autocomplete="tel" inputmode="tel" data-phone required{% if error_telephone %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_telephone %}<span class="field__error">{{ error_telephone }}</span>{% endif %}</label>
+          <label class="field"><span class="field__label">E-mail <i>*</i></span><input type="email" name="email" value="{{ email }}" autocomplete="email" required{% if error_email %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_email %}<span class="field__error">{{ error_email }}</span>{% endif %}</label>
+        </div>
+        {{ captcha }}
+        {% if text_agree %}<label class="check"><input type="checkbox" name="agree" value="1"{% if agree %} checked{% endif %} required><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">{{ text_agree }}</span></label>{% endif %}
+        <div class="return-form__foot">
+          <button class="btn btn--dark btn--lg" type="submit">Надіслати заявку</button>
+          {% if tc.info.returns %}<a class="link-underline" href="{{ tc.info.returns.href }}">Умови повернення</a>{% endif %}
+        </div>
+      </form>
+    </div>
+{{ footer }}

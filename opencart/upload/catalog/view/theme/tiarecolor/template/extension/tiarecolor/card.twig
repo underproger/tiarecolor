@@ -9,10 +9,11 @@
   <div class="product-card__body">
     <div class="product-card__brand">{{ brand }}</div>
     <h3 class="product-card__title"><a href="{{ href }}" title="{{ name }}">{{ title }}</a></h3>
+    {% if volumes %}<div class="product-card__vols">{% for v in volumes %}{% if v.active %}<span class="vol is-active">{{ v.text }}</span>{% else %}<a class="vol" href="{{ v.href }}" aria-label="{{ title }}, {{ v.text }}">{{ v.text }}</a>{% endif %}{% endfor %}{% if shades %}<span class="product-card__shades">{{ shades }}</span>{% endif %}</div>{% elseif shades %}<div class="product-card__vols"><span class="product-card__shades">{{ shades }}</span></div>{% endif %}
     <div class="rating"><span class="rating__stars" role="img" aria-label="Рейтинг {{ rating }} з 5">{% for i in 1..5 %}<svg class="icon icon--star{% if i <= rating %} is-active{% endif %}" aria-hidden="true"><use href="#i-star"></use></svg>{% endfor %}</span>{% if reviews %}<span class="rating__count">({{ reviews }})</span>{% endif %}</div>
     <div class="product-card__footer">
-      {% if price %}<div class="price{% if special %} price--sale{% endif %}"><span class="price__current">{% if special %}{{ special }}{% else %}{{ price }}{% endif %}</span>{% if special %}<s class="price__old">{{ price }}</s>{% endif %}</div>{% endif %}
-      {% if in_stock %}<button class="btn-buy" type="button"><svg class="icon icon--bag" aria-hidden="true"><use href="#i-bag"></use></svg><span>купити</span></button>{% else %}<span class="product-card__out">{{ stock }}</span>{% endif %}
+      {% if price %}<div class="price{% if special %} price--sale{% endif %}{% if master %} price--master{% endif %}">{% if master %}<span class="price__label">ціна майстра</span>{% endif %}<span class="price__current">{% if from %}<small>від</small> {% endif %}{% if special %}{{ special }}{% else %}{{ price }}{% endif %}</span>{% if special %}<s class="price__old">{{ price }}</s>{% endif %}</div>{% elseif no_price %}<div class="price price--ask">Ціна за запитом</div>{% endif %}
+      {% if no_price %}<a class="btn-buy btn-buy--more" href="{{ href }}">детальніше</a>{% elseif in_stock %}<button class="btn-buy" type="button"><svg class="icon icon--bag" aria-hidden="true"><use href="#i-bag"></use></svg><span>купити</span></button>{% else %}<span class="product-card__out">{{ stock }}</span>{% endif %}
     </div>
   </div>
 </article>

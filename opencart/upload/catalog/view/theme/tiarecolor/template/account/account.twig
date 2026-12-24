@@ -15,23 +15,23 @@
       {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
       <div class="account">{{ tc_acc.nav }}
         <div class="account__main">
-          {% if tc_acc.master %}
           {% if tc_acc.level %}<section class="discount-banner">
             <div>
-              <h2 class="discount-banner__title">Ваша знижка</h2>
+              <h2 class="discount-banner__title">Ваша знижка{% if tc_acc.level.name %} <small>{{ tc_acc.level.name }}</small>{% endif %}</h2>
               <p class="discount-banner__text">{{ tc_acc.level.text }}</p>
               {% if tc_acc.level.steps %}<div class="dprog" role="progressbar" aria-label="Шлях до наступної знижки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ tc_acc.level.progress }}">
                 <p class="dprog__sum">Оплачено замовлень на <b>{{ tc_acc.level.sum }}</b></p>
                 <ol class="dprog__steps">{% for step in tc_acc.level.steps %}<li class="dprog__step{% if step.reached %} is-reached{% endif %}{% if step.next %} is-next{% endif %}">
                   <span class="dprog__bar"><span class="dprog__fill" style="width:{{ step.fill }}%"></span></span>
-                  <span class="dprog__pct">{{ step.percent }}&nbsp;%</span><span class="dprog__from">від {{ step.from }}</span>
+                  <span class="dprog__pct">{{ step.percent }}&nbsp;%</span>{% if step.name %}<span class="dprog__name">{{ step.name }}</span>{% endif %}<span class="dprog__from">від {{ step.from }}</span>
                 </li>{% endfor %}</ol>
               </div>{% endif %}
-              {% if tc_acc.loyalty and not tc_acc.master %}<a class="discount-banner__link" href="{{ tc_acc.loyalty }}">Як працює програма лояльності</a>{% endif %}
+              {% if tc_acc.loyalty %}<a class="discount-banner__link" href="{{ tc_acc.loyalty }}#levels">Як працює система лояльності</a>{% endif %}
             </div>
             <div class="discount-banner__value">{{ tc_acc.level.percent }}&nbsp;%</div>
             <img class="discount-banner__coin" src="{{ tc.assets }}img/account/coin.webp" alt="" width="119" height="125">
           </section>{% endif %}
+          {% if tc_acc.master %}
           <div class="acc-info-grid">
             <section class="acc-info">
               <div class="acc-info__label">Ціноутворення</div>
@@ -40,9 +40,9 @@
               <p class="acc-info__note">Рекомендована ціна продажу вказана в кожній картці товару.</p>
             </section>
             <section class="acc-info">
-              <div class="acc-info__label">Реферальний кешбек</div>
-              <h2 class="acc-info__title">{{ tc_acc.commission }}% з покупок рефералів</h2>
-              {% if tc_acc.masters %}<a class="link-underline acc-info__link" href="{{ tc_acc.masters }}">Умови програми</a>{% endif %}
+              <div class="acc-info__label">Реферальна програма</div>
+              <h2 class="acc-info__title">{{ tc_acc.commission }}% бонусами з покупок запрошених</h2>
+              {% if tc_acc.loyalty %}<a class="link-underline acc-info__link" href="{{ tc_acc.loyalty }}#referral">Умови програми</a>{% endif %}
             </section>
           </div>
           <div class="acc-stats">
@@ -50,21 +50,21 @@
               <span class="acc-stat__icon"><svg class="icon icon--cab-piggy" aria-hidden="true"><use href="#i-cab-piggy"></use></svg></span>
               <div>
                 <div class="acc-stat__label">Накопичено</div>
-                <div class="acc-stat__value">{{ tc_acc.tx.plus }}<small>грн</small></div>
+                <div class="acc-stat__value">{{ tc_acc.tx.plus }}<small>tiare bonus</small></div>
               </div>
             </div>
             <div class="acc-stat">
               <span class="acc-stat__icon"><svg class="icon icon--cab-receipt" aria-hidden="true"><use href="#i-cab-receipt"></use></svg></span>
               <div>
                 <div class="acc-stat__label">Використано</div>
-                <div class="acc-stat__value">{{ tc_acc.tx.minus }}<small>грн</small></div>
+                <div class="acc-stat__value">{{ tc_acc.tx.minus }}<small>tiare bonus</small></div>
               </div>
             </div>
             <div class="acc-stat acc-stat--accent">
               <span class="acc-stat__icon"><svg class="icon icon--cab-wallet" aria-hidden="true"><use href="#i-cab-wallet"></use></svg></span>
               <div>
                 <div class="acc-stat__label">Залишок</div>
-                <div class="acc-stat__value">{{ tc_acc.tx.balance }}<small>грн</small></div>
+                <div class="acc-stat__value">{{ tc_acc.tx.balance }}<small>tiare bonus</small></div>
               </div>
             </div>
           </div>
@@ -74,37 +74,13 @@
               <input class="ref-link__input" type="text" value="{{ tc_acc.link }}" readonly aria-label="Реферальне посилання" data-copy-src>
               <button class="btn btn--dark ref-link__btn" type="button" data-copy>Копіювати</button>
             </div>
-            <p class="ref-card__note">Клієнт переходить за посиланням і робить покупку → вам нараховується кешбек.</p>
+            <p class="ref-card__note">Запрошений переходить за посиланням і оплачує замовлення → вам нараховується {{ tc_acc.commission }}% бонусами. 1 tiare bonus = 1 грн, ними можна оплатити до 100% покупки.{% if tc_acc.loyalty %} <a href="{{ tc_acc.loyalty }}#referral">Як працює реферальна програма</a>{% endif %}</p>
           </section>
           <div class="acc-actions">
             <a class="btn btn--soft btn--block" href="{{ tc.links.cart }}">Оплатити бонусами в кошику</a>
-            {% if tc_acc.phone %}<a class="btn btn--outline btn--block" href="tel:{{ tc_acc.phone.tel }}">Зв'язатися з менеджером</a>{% endif %}
+            {% if tc_acc.manager %}<a class="btn btn--outline btn--block" href="{{ tc_acc.manager.href }}"{% if tc_acc.manager.blank %} target="_blank" rel="noopener"{% endif %}><svg class="icon acc-actions__icon" aria-hidden="true"><use href="#i-{{ tc_acc.manager.key }}"></use></svg>Зв'язатися з менеджером</a>{% elseif tc_acc.phone %}<a class="btn btn--outline btn--block" href="tel:{{ tc_acc.phone.tel }}">Зв'язатися з менеджером</a>{% endif %}
           </div>
           {% else %}
-          {% if tc_acc.level %}<section class="discount-banner">
-            <div>
-              <h2 class="discount-banner__title">Ваша знижка</h2>
-              <p class="discount-banner__text">{{ tc_acc.level.text }}</p>
-              {% if tc_acc.level.steps %}<div class="dprog" role="progressbar" aria-label="Шлях до наступної знижки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ tc_acc.level.progress }}">
-                <p class="dprog__sum">Оплачено замовлень на <b>{{ tc_acc.level.sum }}</b></p>
-                <ol class="dprog__steps">{% for step in tc_acc.level.steps %}<li class="dprog__step{% if step.reached %} is-reached{% endif %}{% if step.next %} is-next{% endif %}">
-                  <span class="dprog__bar"><span class="dprog__fill" style="width:{{ step.fill }}%"></span></span>
-                  <span class="dprog__pct">{{ step.percent }}&nbsp;%</span><span class="dprog__from">від {{ step.from }}</span>
-                </li>{% endfor %}</ol>
-              </div>{% endif %}
-              {% if tc_acc.loyalty and not tc_acc.master %}<a class="discount-banner__link" href="{{ tc_acc.loyalty }}">Як працює програма лояльності</a>{% endif %}
-            </div>
-            <div class="discount-banner__value">{{ tc_acc.level.percent }}&nbsp;%</div>
-            <img class="discount-banner__coin" src="{{ tc.assets }}img/account/coin.webp" alt="" width="119" height="125">
-          </section>{% elseif tc_acc.coins_on %}<section class="discount-banner">
-            <div>
-              <h2 class="discount-banner__title">Ваші beauty coins</h2>
-              <p class="discount-banner__text">Нараховуємо за кожну покупку. Слідкуйте за балансом і акціями з подвійними бонусами.</p>
-              {% if tc_acc.loyalty %}<a class="discount-banner__link" href="{{ tc_acc.loyalty }}">Як працює програма лояльності</a>{% endif %}
-            </div>
-            <div class="discount-banner__value">{{ tc_acc.coins }}</div>
-            <img class="discount-banner__coin" src="{{ tc.assets }}img/account/coin.webp" alt="" width="119" height="125">
-          </section>{% endif %}
           <div class="acc-stats">
             <div class="acc-stat">
               <span class="acc-stat__icon"><svg class="icon icon--cab-bag" aria-hidden="true"><use href="#i-cab-bag"></use></svg></span>
@@ -135,6 +111,38 @@
               </div>
             </div>{% endif %}
           </div>
+          {% if tc_acc.referral %}
+          <div class="acc-stats">
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-piggy" aria-hidden="true"><use href="#i-cab-piggy"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Накопичено</div>
+                <div class="acc-stat__value">{{ tc_acc.tx.plus }}<small>tiare bonus</small></div>
+              </div>
+            </div>
+            <div class="acc-stat">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-receipt" aria-hidden="true"><use href="#i-cab-receipt"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Використано</div>
+                <div class="acc-stat__value">{{ tc_acc.tx.minus }}<small>tiare bonus</small></div>
+              </div>
+            </div>
+            <div class="acc-stat acc-stat--accent">
+              <span class="acc-stat__icon"><svg class="icon icon--cab-wallet" aria-hidden="true"><use href="#i-cab-wallet"></use></svg></span>
+              <div>
+                <div class="acc-stat__label">Залишок</div>
+                <div class="acc-stat__value">{{ tc_acc.tx.balance }}<small>tiare bonus</small></div>
+              </div>
+            </div>
+          </div>
+          <section class="acc-card ref-card">
+            <h2 class="acc-card__title">Персональне реферальне посилання</h2>
+            <div class="ref-link">
+              <input class="ref-link__input" type="text" value="{{ tc_acc.link }}" readonly aria-label="Реферальне посилання" data-copy-src>
+              <button class="btn btn--dark ref-link__btn" type="button" data-copy>Копіювати</button>
+            </div>
+            <p class="ref-card__note">Запрошений переходить за посиланням і оплачує замовлення → вам нараховується {{ tc_acc.commission }}% бонусами. 1 tiare bonus = 1 грн, ними можна оплатити до 100% покупки.{% if tc_acc.loyalty %} <a href="{{ tc_acc.loyalty }}#referral">Як працює реферальна програма</a>{% endif %}</p>
+          </section>{% endif %}
           <section class="acc-card acc-card--table">
             <h2 class="acc-card__title">Останні замовлення</h2>
             {% if tc_acc.orders %}

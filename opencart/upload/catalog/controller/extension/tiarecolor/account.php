@@ -6,6 +6,12 @@
  *   extension/tiarecolor/account/send       — POST: заявка на верифікацію (лист адміністратору з документами)
  */
 class ControllerExtensionTiarecolorAccount extends Controller {
+	public function __construct($registry) {
+		parent::__construct($registry);
+		// попередження PHP (наприклад, коли поштовий сервер не відповідає) — лише в журнал: у відповіді на форму вони зламали б JSON
+		$this->config->set('config_error_display', 0);
+	}
+
 
 	private function guard($route) {
 		if (!$this->customer->isLogged()) {
@@ -246,7 +252,8 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 
 		$m = $this->model_extension_tiarecolor_account;
 
-		if (!$m->isMaster()) {
+		// програма лише для майстрів (налаштування теми) — решту ведемо на заявку
+		if (!$this->model_extension_tiarecolor_theme->hasReferral()) {
 			$this->response->redirect($this->url->link('extension/tiarecolor/account/verify', '', true));
 
 			return;
@@ -272,6 +279,8 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 			);
 		}
 
-		$this->render('extension/tiarecolor/referrals', 'Реферали', $data);
+		$data['for_all'] = $this->model_extension_tiarecolor_theme->get('referral_for') == 'all';
+
+		$this->render('extension/tiarecolor/referrals', 'Реферальна програма', $data);
 	}
 }

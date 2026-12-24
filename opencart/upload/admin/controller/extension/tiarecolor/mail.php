@@ -24,7 +24,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			$data = (array)$args;
 			$data['m'] = TiarecolorMail::styles();
 			$data['brand'] = $brand;
-			$data['tc_reward'] = $brand['url'] . 'index.php?route=account/reward';
+			$data['tc_bonus'] = $brand['url'] . 'index.php?route=account/transaction';
 
 			if (is_file(DIR_TEMPLATE . 'extension/tiarecolor/mail/' . $name . '.twig')) {
 				$body = $this->load->view('extension/tiarecolor/mail/' . $name, $data);
@@ -36,7 +36,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 
 			$subjects = array(
 				'reward'           => 'Бонусні бали оновлено',
-				'transaction'      => 'Зміна балансу',
+				'transaction'      => 'Tiare bonus: баланс змінено',
 				'return'           => 'Повернення' . (isset($data['return_id']) ? ' №' . $data['return_id'] : '') . ': статус оновлено',
 				'customer_approve' => 'Ваш акаунт активовано',
 				'customer_deny'    => 'Реєстрацію не підтверджено',

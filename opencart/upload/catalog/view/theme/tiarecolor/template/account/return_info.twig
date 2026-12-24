@@ -1,0 +1,40 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          <div class="order-head">
+            <a class="link-more link-more--back" href="{{ continue }}"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg>Усі заявки</a>
+            <div class="order-head__row"><h2 class="order-head__title">Заявка #{{ return_id }}</h2><span class="order-head__date">від {{ date_added }}</span></div>
+          </div>
+          <section class="acc-card return-info">
+            <dl class="order-total__rows">
+              <div><dt>Замовлення</dt><dd>#{{ order_id }} від {{ date_ordered }}</dd></div>
+              <div><dt>Товар</dt><dd>{{ product }}{% if model %} ({{ model }}){% endif %}</dd></div>
+              <div><dt>Кількість</dt><dd>{{ quantity }}</dd></div>
+              <div><dt>Причина</dt><dd>{{ reason }}</dd></div>
+              <div><dt>Упаковку відкрито</dt><dd>{{ opened }}</dd></div>
+              {% if action %}<div><dt>Рішення</dt><dd>{{ action }}</dd></div>{% endif %}
+            </dl>
+            {% if comment %}<p class="return-info__comment">{{ comment }}</p>{% endif %}
+          </section>
+          {% if histories %}<section>
+            <h2 class="acc-title">Хід розгляду</h2>
+            <ul class="return-info__history">{% for h in histories %}<li><b>{{ h.date_added }} — {{ h.status }}</b>{% if h.comment %}<span>{{ h.comment }}</span>{% endif %}</li>{% endfor %}</ul>
+          </section>{% endif %}
+        </div>
+      </div>
+    </div>
+{{ footer }}

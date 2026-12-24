@@ -41,13 +41,17 @@
       <div class="contacts-aside">
         <section class="contact-card">
           <h2 class="contact-card__label">Доставка</h2>
-          <div class="contact-card__np"><svg class="icon icon--np" aria-hidden="true"><use href="#i-np"></use></svg><p>Нова Пошта по всій Україні — відділення, поштомат, кур'єр</p></div>
+          <div class="contact-card__np"><svg class="icon icon--np" aria-hidden="true"><use href="#i-np"></use></svg><p>Новою поштою по всій Україні: відділення, поштомат, кур'єр</p></div>
         </section>
         {% if tc_contact.messengers %}<section class="contact-card">
           <h2 class="contact-card__label">Месенджери</h2>
           <ul class="messengers">{% for m in tc_contact.messengers %}
             <li><a class="messenger" href="{{ m.href }}"{% if m.blank %} target="_blank" rel="noopener"{% endif %}><svg class="icon icon--ct-{{ m.key }}" aria-hidden="true"><use href="#i-ct-{{ m.key }}"></use></svg><span><b>{{ m.label }}</b>{{ m.value }}</span></a></li>{% endfor %}
           </ul>
+        </section>{% endif %}
+        {% if tc.instagram|length > 1 %}<section class="contact-card">
+          <h2 class="contact-card__label">Наші сторінки в Instagram</h2>
+          <ul class="contact-insta">{% for page in tc.instagram %}<li><a href="{{ page.href }}" target="_blank" rel="noopener"><svg class="icon icon--instagram" aria-hidden="true"><use href="#i-instagram"></use></svg>{{ page.tag }}</a></li>{% endfor %}</ul>
         </section>{% endif %}
       </div>
 
@@ -57,7 +61,7 @@
         <p class="auth__error" role="alert" hidden data-form-error></p>
         <div class="contact-form__grid">
           <label class="field"><span class="visually-hidden">Ім’я</span><input type="text" name="name" value="{{ name }}" placeholder="Ім’я" autocomplete="name" minlength="2" maxlength="32" required></label>
-          <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="phone" placeholder="Телефон" autocomplete="tel" inputmode="tel" required pattern="[+0-9 \(\)\-]{10,19}" data-phone></label>
+          <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="phone" placeholder="Телефон" autocomplete="tel" inputmode="tel" required data-phone></label>
           <label class="field contact-form__wide"><span class="visually-hidden">Повідомлення</span><textarea name="message" placeholder="Повідомлення" rows="3" maxlength="3000"></textarea></label>
           <label class="visually-hidden" aria-hidden="true">Не заповнюйте<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
         </div>
@@ -66,6 +70,6 @@
     </div>
 
     <section class="advantages info-advantages" aria-label="Переваги">
-      <ul class="container advantages__list"><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.delivery.href|default(tc.links.contact) }}"><svg class="icon icon--adv-truck" aria-hidden="true"><use href="#i-adv-truck"></use></svg><span>Безкоштовна<br>доставка від 2000 ₴</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.links.contact }}"><svg class="icon icon--adv-chat" aria-hidden="true"><use href="#i-adv-chat"></use></svg><span>Консультація<br>спеціаліста</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.about.href|default(tc.links.contact) }}"><svg class="icon icon--adv-shield" aria-hidden="true"><use href="#i-adv-shield"></use></svg><span>Тільки оригінальна<br>продукція</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.loyalty.href|default(tc.links.contact) }}"><svg class="icon icon--adv-gift" aria-hidden="true"><use href="#i-adv-gift"></use></svg><span>Бонуси та кешбек<br>за друзів</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.delivery.href|default(tc.links.contact) }}"><svg class="icon icon--adv-card" aria-hidden="true"><use href="#i-adv-card"></use></svg><span>Безпечна<br>онлайн-оплата</span></a></li></ul>
+      <ul class="container advantages__list"><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.delivery.href|default(tc.links.contact) }}"><svg class="icon icon--adv-truck" aria-hidden="true"><use href="#i-adv-truck"></use></svg><span>{% if tc.free_text %}Безкоштовна<br>доставка від {{ tc.free_text }}{% else %}Доставка<br>по всій Україні{% endif %}</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.links.contact }}"><svg class="icon icon--adv-chat" aria-hidden="true"><use href="#i-adv-chat"></use></svg><span>Консультація<br>спеціаліста</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.about.href|default(tc.links.contact) }}"><svg class="icon icon--adv-shield" aria-hidden="true"><use href="#i-adv-shield"></use></svg><span>Тільки оригінальна<br>продукція</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.loyalty.href|default(tc.links.contact) }}"><svg class="icon icon--adv-gift" aria-hidden="true"><use href="#i-adv-gift"></use></svg><span>Бонуси та кешбек<br>за друзів</span></a></li><li class="advantages__item"><a class="advantages__link" href="{{ tc.info.delivery.href|default(tc.links.contact) }}"><svg class="icon icon--adv-card" aria-hidden="true"><use href="#i-adv-card"></use></svg><span>Безпечна<br>онлайн-оплата</span></a></li></ul>
     </section>
 {{ footer }}

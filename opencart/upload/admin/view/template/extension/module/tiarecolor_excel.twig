@@ -17,16 +17,18 @@
     <div class="panel panel-{% if report.errors %}warning{% else %}success{% endif %}">
       <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-check"></i> {% if report.dry %}Перевірка файлу (нічого не змінено){% else %}Завантажено{% endif %}: {{ report.file }}</h3></div>
       <div class="panel-body">
-        <p style="font-size:15px">Рядків з товарами: <b>{{ report.rows }}</b> ·
+        <p style="font-size:15px">Рядків: <b>{{ report.rows }}</b> · товарів: <b>{{ report.products }}</b>{% if report.shades %} (відтінків: <b>{{ report.shades }}</b>){% endif %} ·
           {% if report.dry %}буде оновлено{% else %}оновлено{% endif %}: <b>{{ report.updated }}</b> ·
           {% if report.dry %}буде створено{% else %}створено{% endif %}: <b>{{ report.created }}</b> ·
           без змін: <b>{{ report.unchanged }}</b>{% if report.skipped %} · пропущено через помилки: <b class="text-danger">{{ report.skipped }}</b>{% endif %}</p>
+        {% if report.columns %}<p class="text-muted">Колонки файлу: {{ report.columns|join(' · ') }}.{% if report.unknown %}<br>Не використано: {{ report.unknown|join(', ') }}.{% endif %}</p>{% endif %}
         {% if report.dry and (report.updated or report.created) %}<p>Усе гаразд? Завантажте той самий файл ще раз без галочки «Лише перевірити».</p>{% endif %}
         {% if report.errors %}<h4 class="text-danger">Помилки — ці рядки не завантажено</h4>
         <ul>{% for item in report.errors %}<li>{% if item.row %}Рядок {{ item.row }}: {% endif %}{{ item.text }}</li>{% endfor %}</ul>{% endif %}
         {% if report.warnings %}<h4>Зауваження</h4>
         <ul>{% for item in report.warnings %}<li>{% if item.row %}Рядок {{ item.row }}: {% endif %}{{ item.text }}</li>{% endfor %}</ul>{% endif %}
         {% if report.more %}<p class="text-muted">…і ще {{ report.more }} повідомлень.</p>{% endif %}
+        {% if report.new and not report.dry %}<details><summary style="cursor:pointer;font-weight:600">Створені товари</summary><ul style="margin-top:8px">{% for item in report.new %}<li><a href="{{ item.href }}" target="_blank">{{ item.name }}</a></li>{% endfor %}</ul>{% if report.new_more %}<p class="text-muted">…і ще {{ report.new_more }}.</p>{% endif %}</details>{% endif %}
       </div>
     </div>
     {% endif %}
@@ -52,7 +54,9 @@
                 <input type="file" name="file" accept=".xlsx,.csv" class="form-control" required />
                 <p class="help-block">Файл .xlsx (Excel, Google Таблиці → «Завантажити → Microsoft Excel») або .csv.</p>
               </div>
-              <div class="checkbox"><label><input type="checkbox" name="dry" value="1" checked /> Лише перевірити — показати, що зміниться, нічого не записуючи</label></div>
+              <div class="checkbox"><label><input type="checkbox" name="dry" value="1"{% if post.dry %} checked{% endif %} /> Лише перевірити — показати, що зміниться, нічого не записуючи</label></div>
+              <div class="form-inline" style="margin-bottom:10px"><label for="input-quantity" style="font-weight:400">Залишок нових товарів, якщо в таблиці немає колонки «Кількість»:</label> <input type="number" min="0" name="quantity" value="{{ post.quantity }}" id="input-quantity" class="form-control" style="width:90px" /></div>
+              <div class="checkbox"><label><input type="checkbox" name="fresh" value="1"{% if post.fresh %} checked{% endif %} /> Позначити нові товари як «Новинка» (коли завантажуєте весь каталог — не потрібно)</label></div>
               <button type="submit" class="btn btn-success btn-lg"><i class="fa fa-upload"></i> Завантажити</button>
             </form>
             {% else %}<p class="text-danger">Немає прав на зміну.</p>{% endif %}
@@ -61,13 +65,55 @@
       </div>
     </div>
 
+    {% if can_modify %}<div class="row">
+      <div class="col-md-6">
+        <div class="panel panel-default">
+          <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-eur"></i> Ціни із закупівлі</h3></div>
+          <div class="panel-body">
+            <p>Ціна в гривні = «Ціна закупівлі, EUR» × курс × (1 + націнка), з округленням угору. Товарів із закупівлею: <b>{{ goods.totals.purchase }}</b>, без ціни на сайті: <b data-total="price">{{ goods.totals.price }}</b>.</p>
+            <form id="tc-prices" class="form-horizontal">
+              <div class="form-group"><label class="col-sm-5 control-label" for="tc-rate">Курс, грн за 1 €</label><div class="col-sm-7"><div class="input-group"><input type="text" name="rate" value="{{ goods.rate }}" id="tc-rate" class="form-control" autocomplete="off" /><span class="input-group-btn"><button type="button" class="btn btn-default" id="tc-nbu">Курс НБУ</button></span></div></div></div>
+              <div class="form-group"><label class="col-sm-5 control-label" for="tc-retail">Націнка для роздрібу, %</label><div class="col-sm-7"><input type="text" name="retail" value="{{ goods.retail }}" id="tc-retail" class="form-control" autocomplete="off" /></div></div>
+              <div class="form-group"><label class="col-sm-5 control-label" for="tc-master">Націнка для майстрів, %</label><div class="col-sm-7"><input type="text" name="master" value="{{ goods.master }}" id="tc-master" placeholder="порожньо — ціни майстра не рахуються" class="form-control" autocomplete="off" /></div></div>
+              <div class="form-group"><label class="col-sm-5 control-label" for="tc-round">Округлювати до</label><div class="col-sm-7"><select name="round" id="tc-round" class="form-control">{% for step in [1, 5, 10] %}<option value="{{ step }}"{% if step == goods.round %} selected{% endif %}>{{ step }} грн</option>{% endfor %}</select></div></div>
+              <div class="checkbox" style="margin-bottom:12px"><label><input type="checkbox" name="force" value="1" /> Перерахувати й ціни, які змінювали вручну</label></div>
+              <button type="submit" class="btn btn-primary"><i class="fa fa-refresh"></i> Зберегти й перерахувати</button>
+              <p id="tc-prices-note" style="margin:12px 0 0"></p>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="panel panel-default">
+          <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-picture-o"></i> Фото товарів</h3></div>
+          <div class="panel-body">
+            <p>Архів ZIP або кілька фото одразу. Спершу завантажте таблицю, потім фото. Без фото зараз: <b>{{ goods.totals.photo }}</b> з {{ goods.totals.total }}.</p>
+            <p>Кожне фото саме стає до свого товару, якщо файл названо:</p>
+            <ul>
+              <li>штрихкодом або артикулом: <code>8021694049474.jpg</code> (для фарби — штрихкодом відтінку);</li>
+              <li>так, як у колонці «Файл фото» таблиці;</li>
+              <li>назвою товару з об'ємом, як на сайті.</li>
+            </ul>
+            <p>Друге й наступні фото — з номером у кінці: <code>8021694049474-2.jpg</code>.</p>
+            <input type="file" id="tc-photos" accept=".zip,.jpg,.jpeg,.png,.webp" multiple class="form-control" />
+            <div class="progress" id="tc-photos-bar" style="display:none;margin:12px 0 0"><div class="progress-bar progress-bar-success" style="width:0"></div></div>
+            <p id="tc-photos-note" style="margin:10px 0 0"></p>
+            <div id="tc-photos-bad" style="display:none;max-height:220px;overflow:auto;margin-top:8px"></div>
+          </div>
+        </div>
+      </div>
+    </div>{% endif %}
+
     <div class="panel panel-default">
       <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-info-circle"></i> Як заповнювати</h3></div>
       <div class="panel-body">
         <ul>
-          <li>Перший рядок — заголовки колонок (як у вивантаженому файлі). Порядок колонок можна міняти, зайві — видаляти: завантажуються лише ті, що є.</li>
+          <li>Заголовки колонок — як у вивантаженому файлі. Порядок колонок можна міняти, зайві — видаляти: завантажуються лише ті, що є.</li>
+          <li>Підходить і таблиця постачальника: заголовки шукаються в перших 15 рядках, зрозумілі різні написи («Найменування», «Наименование», «Артикул», «РРЦ», «Склад», «Состав»…). Спершу лишіть галочку «Лише перевірити» — у звіті буде видно, яку колонку як зрозуміли. Колонка «Об'єм» дописується в назву: «Шампунь …, 350 мл».</li>
+          <li><b>Відтінки:</b> рядки з однаковою назвою й різними «Відтінками» стають одним товаром з вибором відтінку. Опис, категорія й фото — досить у першому рядку; штрихкод, закупівля й кількість — у кожного свої.</li>
+          <li><b>Опис по частинах:</b> колонки «Опис», «Основні переваги», «Активні компоненти», «Професійна порада» складаються в одну вкладку «Опис». У перевагах і компонентах — пункт на рядок, «Заголовок — пояснення».</li>
           <li><b>Порожня клітинка — значення не змінюється.</b> Змінюється тільки те, що відрізняється від сайту.</li>
-          <li>Товар шукається за <b>{{ columns.id }}</b>; без ID — за <b>{{ columns.model }}</b>. Не знайдено — створюється <b>новий товар</b> (потрібні назва, модель або артикул і ціна; ID лишіть порожнім).</li>
+          <li>Товар шукається за <b>{{ columns.id }}</b>; без ID — за <b>{{ columns.ean }}</b>, <b>{{ columns.model }}</b> чи артикулом, далі — за назвою й брендом. Не знайдено — створюється <b>новий товар</b> (потрібні назва й ціна або закупівля; ID лишіть порожнім).</li>
         </ul>
         <table class="table table-bordered table-condensed" style="margin-top:12px">
           <thead><tr><td style="width:190px">Колонка</td><td>Що означає</td></tr></thead>
@@ -75,21 +121,106 @@
             <tr><td>{{ columns.id }}</td><td>Номер товару на сайті. Не змінюйте його; для нового товару — порожньо.</td></tr>
             <tr><td>{{ columns.model }}, {{ columns.sku }}</td><td>«Модель» — обов'язкове поле OpenCart; на сайті як «Артикул» показується SKU, а якщо його немає — модель.</td></tr>
             <tr><td>{{ columns.name }}, {{ columns.brand }}</td><td>Назва товару. Бренд — за назвою; нового бренду ще немає — він створюється.</td></tr>
-            <tr><td>{{ columns.categories }}</td><td>Через «;», шляхом: <code>Догляд &gt; Шампуні; Фарбування &gt; Окисники</code>. Перша — головна (з неї хлібні крихти). Унікальну назву можна без шляху. Нові категорії тут не створюються.</td></tr>
+            <tr><td>{{ columns.ean }}, {{ columns.shade }}</td><td>Штрихкод товару або відтінку (13 цифр). «Відтінок» — лише для фарб, тонерів, масок: <code>10/02</code>, <code>GOLD</code>. Для решти — порожньо.</td></tr>
+            <tr><td>{{ columns.line }}</td><td>Серія виробника — характеристика й фільтр каталогу.</td></tr>
+            <tr><td>{{ columns.categories }}</td><td>Через «;», шляхом: <code>Догляд &gt; Шампуні; Фарбування → Окисники</code>. Перша — головна (з неї хлібні крихти). Унікальну назву можна без шляху. Якщо категорія одна, товар видно і в її верхніх розділах. Нові категорії тут не створюються.</td></tr>
             <tr><td>{{ columns.price }}</td><td>Роздрібна ціна, грн.</td></tr>
             <tr><td>{{ columns.master }}</td><td>Ціна для групи «Майстер / салон». <b>0</b> — прибрати ціну майстра.</td></tr>
             <tr><td>{{ columns.special }}</td><td>Акційна ціна для роздробу (безстрокова). <b>0</b> — прибрати акцію. Акція з датами, заведена в адмінці, лишається, якщо ціну в файлі не міняли.</td></tr>
             <tr><td>{{ columns.rrp }}</td><td>Рекомендована ціна продажу — бачать майстри в картці товару. Порожньо на сайті — показується роздрібна ціна.</td></tr>
+            <tr><td>{{ columns.purchase }}</td><td>З неї рахуються ціна і ціна майстра (блок «Ціни із закупівлі»). Якщо в рядку є «{{ columns.price }}» — діє вона. На сайті закупівлю не видно.</td></tr>
             <tr><td>{{ columns.quantity }}, {{ columns.status }}</td><td>Залишок, шт. Статус: <b>1</b> — показувати, <b>0</b> — приховати.</td></tr>
             <tr><td>{{ columns.tags }}</td><td>Через кому. За тегами працюють «Готові рішення» в меню (наприклад, «сухе волосся», «проти лупи»).</td></tr>
-            <tr><td>{{ columns.image }}</td><td>Шлях до головного фото в папці image/, наприклад <code>catalog/tiarecolor/products/shampoo.webp</code>. Фото спершу завантажте в менеджер зображень.</td></tr>
+            <tr><td>{{ columns.image }}</td><td>Шлях у папці image/, наприклад <code>catalog/tiarecolor/products/shampoo.webp</code>, або посилання <code>https://…/foto.jpg</code> — фото завантажиться на сайт (Google Диск — з доступом «Усі, хто має посилання»). Можна вставити картинку прямо в клітинку або вписати назву файлу з архіву фото. Кілька фото — через «;», перше головне.</td></tr>
             <tr><td>{{ columns.seo }}</td><td>Адреса сторінки латиницею (<code>shampun-fanola-350</code>). Для нового товару без неї — з назви автоматично.</td></tr>
             <tr><td>{{ columns.description }}</td><td>Опис (HTML, як у редакторі товару).</td></tr>
+            <tr><td>{{ columns.lead }}, {{ columns.usage }}, {{ columns.ingredients }}</td><td>Текст під назвою товару й вкладки «Спосіб застосування» і «Склад INCI». Кроки застосування — кожен з нового рядка (Alt+Enter у клітинці).</td></tr>
+            <tr><td>{{ columns.variant }}</td><td>Однаковий код — товари стають об'ємами одного товару. Зазвичай не потрібно: однакові назви з різним об'ємом («…, 350 мл») поєднуються самі.</td></tr>
           </tbody>
         </table>
-        <p class="text-muted">Опції (відтінки), характеристики, оптові ціни, додаткові фото й мета-теги — у картці товару в адмінці.</p>
+        <p class="text-muted">Інші характеристики, оптові ціни й мета-теги — у картці товару в адмінці.</p>
       </div>
     </div>
   </div>
 </div>
+<script type="text/javascript"><!--
+(function () {
+  var URL_PRICES = '{{ prices_url }}', URL_RATE = '{{ rate_url }}', URL_PHOTOS = '{{ photos_url }}', CHUNK = {{ chunk }};
+
+  function note($el, text, bad) { $el.text(text).toggleClass('text-danger', !!bad).toggleClass('text-success', !bad && !!text); }
+
+  $('#tc-nbu').on('click', function () {
+    var $b = $(this).prop('disabled', true);
+    $.ajax({ url: URL_RATE, dataType: 'json' }).done(function (json) {
+      if (json['error']) { note($('#tc-prices-note'), json['error'], true); return; }
+      $('#tc-rate').val(json['rate']);
+      note($('#tc-prices-note'), 'Курс НБУ' + (json['date'] ? ' на ' + json['date'] : '') + '. Натисніть «Зберегти й перерахувати».');
+    }).fail(function () { note($('#tc-prices-note'), 'Не вдалося отримати курс — впишіть його вручну.', true); }).always(function () { $b.prop('disabled', false); });
+  });
+
+  $('#tc-prices').on('submit', function (e) {
+    e.preventDefault();
+    var $f = $(this), $b = $f.find('[type=submit]').prop('disabled', true);
+    note($('#tc-prices-note'), 'Рахуємо…');
+    $.ajax({ url: URL_PRICES, type: 'post', data: $f.serialize(), dataType: 'json', timeout: 300000 }).done(function (json) {
+      note($('#tc-prices-note'), json['error'] || json['success'], !!json['error']);
+      if (json['data']) $('[data-total="price"]').text(json['data'].totals.price);
+      $f.find('[name=force]').prop('checked', false);
+    }).fail(function () { note($('#tc-prices-note'), 'Сервер не відповів. Спробуйте ще раз.', true); }).always(function () { $b.prop('disabled', false); });
+  });
+
+  // фото: файли по черзі, кожен частинами; архів сервер розбирає кількома запитами
+  $('#tc-photos').on('change', function () {
+    var files = Array.prototype.slice.call(this.files), $in = $(this), ok = 0, bad = [], n = 0;
+    var $bar = $('#tc-photos-bar').show().find('.progress-bar').css('width', 0).text(''), $note = $('#tc-photos-note');
+    if (!files.length) return;
+    $in.prop('disabled', true);
+    $('#tc-photos-bad').hide().empty();
+
+    function done(error) {
+      $in.prop('disabled', false).val('');
+      $('#tc-photos-bar').hide();
+      note($note, (error ? error + ' ' : '') + 'Поставлено фото: ' + ok + (bad.length ? ', не впізнано: ' + bad.length + '.' : '.'), !!error || (!ok && bad.length));
+      if (bad.length) {
+        var $ul = $('<ul></ul>');
+        bad.slice(0, 300).forEach(function (row) { $('<li></li>').text(row[0] + ' — ' + row[1]).appendTo($ul); });
+        $('#tc-photos-bad').empty().append($ul).show();
+      }
+    }
+    function take(json) { ok += (json['ok'] || []).length; bad = bad.concat(json['bad'] || []); }
+    function post(data, next, tries) {
+      var fd = new FormData();
+      $.each(data, function (k, v) { if (k === 'part') fd.append('part', v, 'part.bin'); else fd.append(k, v); });
+      $.ajax({ url: URL_PHOTOS, type: 'post', data: fd, processData: false, contentType: false, dataType: 'json', timeout: 180000 }).done(function (json) {
+        if (json['error']) { done(json['error']); return; }
+        next(json);
+      }).fail(function () {
+        if ((tries || 0) < 3 && data.index !== 0) { setTimeout(function () { post(data, next, (tries || 0) + 1); }, 1500); return; }
+        done('Зв’язок перервався. Спробуйте ще раз.');
+      });
+    }
+    function file(i) {
+      if (i >= files.length) { done(''); return; }
+      var f = files[i], id = Date.now().toString(36) + Math.random().toString(36).slice(2, 12), total = Math.max(1, Math.ceil(f.size / CHUNK));
+      function unpack(json) {
+        take(json);
+        if (json['done']) { file(i + 1); return; }
+        $bar.css('width', Math.round(json['from'] * 100 / json['total']) + '%').text(json['from'] + ' з ' + json['total']);
+        note($note, 'Розкладаємо фото по товарах…');
+        post({ id: id, name: f.name, from: json['from'] }, unpack);
+      }
+      function send(k) {
+        post({ part: f.slice(k * CHUNK, (k + 1) * CHUNK), id: id, index: k, total: total, name: f.name }, function (json) {
+          var pct = Math.round((files.length > 1 ? (i + (k + 1) / total) / files.length : (k + 1) / total) * 100) + '%';
+          $bar.css('width', pct).text(pct);
+          if (json['next']) send(k + 1); else unpack(json);
+        });
+      }
+      note($note, 'Завантаження' + (files.length > 1 ? ' ' + (i + 1) + ' з ' + files.length : '') + '…');
+      send(0);
+    }
+    file(0);
+  });
+})();
+//--></script>
 {{ footer }}

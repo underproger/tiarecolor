@@ -39,6 +39,115 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 4000);
   }
 
+  /* ---------- Форми: текст помилки під полем (перевірка в браузері й відповідь сервера {errors: {поле: текст}}) ---------- */
+  function fieldBox(f) { return f.closest('.field') || f.closest('.check') || f.parentNode; }
+  function clearFieldError(f) {
+    var w = fieldBox(f);
+    if (!w) return;
+    w.classList.remove('is-invalid');
+    f.removeAttribute('aria-invalid');
+    $$('[data-field-error]', w.classList.contains('check') ? w.parentNode : w).forEach(function (n) { if (n.getAttribute('data-field-error') === f.name) n.remove(); });
+  }
+  function setFieldError(f, text) {
+    clearFieldError(f);
+    var w = fieldBox(f), s = document.createElement('span');
+    w.classList.add('is-invalid');
+    f.setAttribute('aria-invalid', 'true');
+    s.className = 'field__error'; s.setAttribute('data-field-error', f.name); s.textContent = text;
+    if (w.classList.contains('check')) w.insertAdjacentElement('afterend', s); else w.appendChild(s);
+  }
+  var MISSING = { email: 'Вкажіть e-mail', password: 'Вкажіть пароль', password2: 'Повторіть пароль', confirm: 'Повторіть пароль', firstname: 'Вкажіть ім’я', lastname: 'Вкажіть прізвище', name: 'Вкажіть ім’я', telephone: 'Вкажіть телефон', phone: 'Вкажіть телефон', city: 'Вкажіть місто', branch: 'Вкажіть відділення', locker: 'Вкажіть поштомат', address: 'Вкажіть адресу', recipient: 'Вкажіть отримувача', message: 'Напишіть повідомлення', agree: 'Потрібна ваша згода', order_id: 'Вкажіть номер замовлення', product: 'Вкажіть товар', model: 'Вкажіть артикул' };
+  function fieldMessage(f) {
+    var v = f.validity;
+    if (v.valueMissing) return MISSING[f.name] || (f.type === 'checkbox' ? 'Поставте галочку, щоб продовжити' : 'Заповніть це поле');
+    if (v.customError) return f.validationMessage;
+    if (v.typeMismatch) return 'Перевірте e-mail: наприклад, name@gmail.com';
+    if (v.tooShort) return 'Щонайменше ' + f.minLength + ' символів, зараз ' + f.value.length;
+    return f.validationMessage || 'Перевірте це поле';
+  }
+  function showFirst(f) {
+    f.focus({ preventScroll: true });
+    f.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+  // true — усе заповнено; інакше позначає поля й підводить до першого
+  function checkForm(form) {
+    var first = null;
+    $$('[data-field-error]', form).forEach(function (n) { n.remove(); });
+    [].slice.call(form.elements).forEach(function (f) {
+      if (!f.willValidate || f.disabled || f.type === 'submit' || f.type === 'button') return;
+      if (f.validity.valid) { clearFieldError(f); return; }
+      if (f.type === 'radio') { first = first || f; return; }
+      setFieldError(f, fieldMessage(f));
+      first = first || f;
+    });
+    if (first) showFirst(first);
+    return !first;
+  }
+  // відповідь сервера: errors — під полями; повертає загальну помилку, якщо вона є
+  function serverErrors(form, json) {
+    var first = null, common = json.error ? ocError(json) : '';
+    Object.keys(json.errors || {}).forEach(function (k) {
+      var f = [].slice.call(form.elements).filter(function (x) { return (x.name === k || x.name === k + '[]') && !x.disabled && x.type !== 'hidden'; })[0];
+      if (f) { setFieldError(f, json.errors[k]); first = first || f; } else common = common || json.errors[k];
+    });
+    if (first) showFirst(first);
+    return common;
+  }
+  ['input', 'change'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) clearFieldError(e.target); });
+  });
+
+  /* ---------- Телефон: +38 (067) 254-56-45; іноземний номер — з «+» і кодом країни ---------- */
+  function phoneParts(v) {
+    var s = v.trim(), d = s.replace(/\D/g, '');
+    if (s.charAt(0) === '+' && '38'.indexOf(d.slice(0, 2)) !== 0) return { foreign: true, d: d.slice(0, 15) };
+    if (s.charAt(0) === '+' && d.length < 2) return { foreign: true, d: d };
+    if (d.indexOf('38') === 0) d = d.slice(2); else if (d.indexOf('80') === 0 && d.length > 9) d = d.slice(1);
+    d = d.replace(/^0*380?(?=\d{0,9}$)/, function (m) { return m.indexOf('380') > -1 ? '0' : m; }).replace(/^0+/, '0');
+    if (d && d.charAt(0) !== '0') d = '0' + d;
+    return { foreign: false, d: d.slice(0, 10) };
+  }
+  function phoneFormat(v) {
+    var p = phoneParts(v), d = p.d;
+    if (p.foreign) return '+' + d;
+    if (!d) return '';
+    return '+38 (' + d.slice(0, 3) + (d.length > 3 ? ') ' + d.slice(3, 6) : '') + (d.length > 6 ? '-' + d.slice(6, 8) : '') + (d.length > 8 ? '-' + d.slice(8, 10) : '');
+  }
+  function phoneField(i) {
+    var check = function () {
+      var p = phoneParts(i.value), ok = !i.value || (p.foreign ? p.d.length >= 9 : p.d.length === 10);
+      i.setCustomValidity(ok ? '' : 'Вкажіть номер повністю: +38 (0XX) XXX-XX-XX');
+    };
+    if (i.value) i.value = phoneFormat(i.value);
+    check();
+    i.addEventListener('focus', function () { if (!i.value) { i.value = '+38 (0'; setTimeout(function () { if (i.value === '+38 (0') try { i.setSelectionRange(6, 6); } catch (err) { /* */ } }, 0); } });
+    i.addEventListener('blur', function () { if (phoneParts(i.value).d.length < 2) i.value = ''; check(); });
+    i.addEventListener('input', function (e) {
+      var v = i.value, pos = i.selectionStart, after = v.slice(pos).replace(/\D/g, '').length;
+      var out = phoneFormat(v), del = e.inputType && e.inputType.indexOf('delete') === 0;
+      if (del && /^\+?3?8?\s*\(?0?$/.test(v)) out = v.length > 1 && /0$/.test(v) ? v : '';
+      if (out !== v) {
+        i.value = out;
+        // курсор лишається на тому самому місці, навіть якщо правили середину номера
+        for (var k = out.length, n = 0; k > 0 && n < after; k--) if (/\d/.test(out.charAt(k - 1))) n++;
+        try { i.setSelectionRange(k, k); } catch (err) { /* */ }
+      }
+      check();
+    });
+  }
+  setTimeout(function () { $$('[data-phone]').forEach(phoneField); }, 0);
+
+  /* ---------- «Показати пароль» ---------- */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-eye]');
+    if (!b) return;
+    var i = $('input', b.parentNode), on = i.type === 'password';
+    i.type = on ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? 'Приховати пароль' : 'Показати пароль');
+    i.focus({ preventScroll: true });
+  });
+
   /* ---------- Плавна прокрутка колесом (Lenis) ----------
      Лише для миші/тачпада і без «зменшення руху». На тачах — нативна прокрутка.
      Внутрішні прокручувані блоки (меню, модалки, списки) Lenis не чіпає. */
@@ -619,9 +728,18 @@
   if (sub) {
     sub.addEventListener('submit', function (e) {
       e.preventDefault();
-      // розсилка в OpenCart — для зареєстрованих покупців (галочка в кабінеті)
-      if (OC.logged) { location.href = ocUrl('account/newsletter'); return; }
-      location.href = sub.getAttribute('action');
+      var btn = $('button', sub), note = $('[data-subscribe-note]', sub), mail = $('input[type="email"]', sub);
+      var say = function (text, bad) { note.textContent = text; note.hidden = !text; note.classList.toggle('is-error', !!bad); };
+      say('');
+      if (!mail.validity.valid) { say(fieldMessage(mail), true); mail.focus(); return; }
+      btn.disabled = true;
+      ocPost('extension/tiarecolor/ajax/subscribe', new FormData(sub)).then(function (json) {
+        btn.disabled = false;
+        if (json.error) { say(ocError(json), true); return; }
+        sub.classList.add('is-sent');
+        sub.reset();
+        say(json.message || 'Дякуємо! Ви підписалися на розсилку.');
+      });
     });
   }
   /* ==========================================================================
@@ -675,6 +793,65 @@
     });
   });
 
+  /* ---------- Відтінок → його фото головним (мініатюра відтінку в галереї міняється разом із вибором) ---------- */
+  function shadePhoto(o) {
+    var full = o.getAttribute('data-full'), t = $('[data-gallery-shade]'), main = $('[data-gallery-main]');
+    if (!full) return;
+    (new Image()).src = full;
+    if (t) {
+      t.setAttribute('data-full', full);
+      t.setAttribute('aria-label', 'Відтінок ' + o.getAttribute('data-name'));
+      var im = $('img', t); if (im && o.getAttribute('data-img')) im.src = o.getAttribute('data-img');
+      t.classList.remove('is-active');
+      t.click();
+      if (t.scrollIntoView && t.parentNode.scrollWidth > t.parentNode.clientWidth) t.parentNode.scrollTo({ left: t.offsetLeft - 16, behavior: reduceMotion ? 'auto' : 'smooth' });
+    } else if (main) main.src = full;
+    document.dispatchEvent(new Event('gallery:update'));
+  }
+
+  /* ціна й артикул обраного відтінку */
+  function shadeInfo(o) {
+    var now = $('.product__current'), old = $('.product__old s'), sku = $('[data-sku]');
+    if (now && o.getAttribute('data-price-text')) now.textContent = o.getAttribute('data-price-text');
+    if (old && o.getAttribute('data-old')) old.textContent = o.getAttribute('data-old');
+    if (sku && o.getAttribute('data-ean')) sku.textContent = o.getAttribute('data-ean');
+    var rrp = $('[data-rrp]'), full = o.getAttribute('data-old') || o.getAttribute('data-price-text');
+    if (rrp && full) rrp.textContent = full;
+  }
+
+  /* ---------- Відтінки без фото: номери плашками, пошук за номером ---------- */
+  $$('[data-shades]').forEach(function (box) {
+    var list = $('[data-shades-list]', box), find = $('[data-shades-find]', box), empty = $('[data-shades-empty]', box);
+    var norm = function (s) { return s.toLowerCase().replace(/[\/,\-]/g, '.').replace(/\s+/g, ' ').trim(); };
+    list.addEventListener('change', function (e) {
+      var o = e.target;
+      if (!o.hasAttribute('data-name')) return;
+      $$('[data-shade-name]', box).forEach(function (el) { el.textContent = o.getAttribute('data-name'); });
+      shadeInfo(o);
+      shadePhoto(o);
+    });
+    if (find) {
+      var pills = $$('.pill--shade', list).map(function (el) { return { el: el, t: norm($('input', el).getAttribute('data-name')) }; });
+      find.addEventListener('input', function () {
+        var q = norm(find.value), shown = 0;
+        pills.forEach(function (x) {
+          // цифри шукаємо з початку номера («7.4» → 7.4, 7.44), слова — будь-де
+          var on = !q || (/^\d/.test(q) ? x.t.indexOf(q) === 0 : x.t.indexOf(q) > -1);
+          x.el.hidden = !on;
+          if (on) shown++;
+        });
+        empty.hidden = shown > 0;
+        list.scrollTop = 0;
+      });
+      find.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var first = pills.filter(function (x) { return !x.el.hidden; })[0];
+        if (first) { var i = $('input', first.el); i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true })); }
+      });
+    }
+  });
+
   /* ---------- Вибір відтінку (дропдаун + плашки) ---------- */
   $$('[data-shade-select]').forEach(function (box) {
     var form = box.closest('form') || document;
@@ -713,6 +890,8 @@
       $$('[data-shade-name]').forEach(function (el) { el.textContent = o.getAttribute('data-name'); });
       var price = $('[data-shade-price]', box); if (price && o.getAttribute('data-price-text')) price.textContent = o.getAttribute('data-price-text');
       var inp = $('[data-shade-input]', box); if (inp) inp.value = o.getAttribute('data-value');
+      shadeInfo(o);
+      shadePhoto(o);
       var img = $('[data-shade-img]', box); if (img) img.src = o.getAttribute('data-img');
     }
 
@@ -807,7 +986,8 @@
       if (focus) tab.focus();
       // на мобільному підкрутити смугу табів до активного
       var bar = tab.parentNode;
-      if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: tab.offsetLeft - 16, behavior: reduceMotion ? 'auto' : 'smooth' });
+      var bx = bar.getBoundingClientRect(), tx = tab.getBoundingClientRect();
+      if (tx.left < bx.left || tx.right > bx.right) bar.scrollTo({ left: bar.scrollLeft + (tx.left < bx.left ? tx.left - bx.left - 24 : tx.right - bx.right + 24), behavior: reduceMotion ? 'auto' : 'smooth' });
     }
     $$('[data-open-reviews]').forEach(function (a) {
       a.addEventListener('click', function (e) {
@@ -1210,6 +1390,25 @@
     filtersBtn && filtersBtn.focus();
   }
   filtersBtn && filtersBtn.addEventListener('click', openFilters);
+  if (sidebar) {
+    var FKEY = 'tc_filters';
+    var keepFilters = function () {
+      if (!sidebar.classList.contains('is-open')) return;
+      try { sessionStorage.setItem(FKEY, JSON.stringify({ t: Date.now(), y: sidebar.scrollTop })); } catch (err) { /* приватний режим */ }
+    };
+    sidebar.addEventListener('click', function (e) { if (!e.target.closest('[data-filters-close]') && !e.target.closest('.side-promo')) keepFilters(); }, true);
+    sidebar.addEventListener('change', keepFilters, true);
+    try {
+      var kept = JSON.parse(sessionStorage.getItem(FKEY) || 'null');
+      sessionStorage.removeItem(FKEY);
+      if (kept && Date.now() - kept.t < 20000 && window.innerWidth < 1024) {
+        sidebar.classList.add('is-instant');
+        openFilters();
+        sidebar.scrollTop = kept.y;
+        setTimeout(function () { sidebar.classList.remove('is-instant'); }, 50);
+      }
+    } catch (err) { /* */ }
+  }
   $$('[data-filters-close]').forEach(function (b) { b.addEventListener('click', closeFilters); });
   overlay && overlay.addEventListener('click', closeFilters);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeFilters(); });
@@ -1219,6 +1418,18 @@
      КОШИК
      ========================================================================== */
   function money(v) { return v + ' грн'; }
+
+  /* ---------- «Використати tiare bonus»: у кошику — перезавантаження, під час оформлення — оновлюються лише суми й способи оплати ---------- */
+  document.addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-bonus]');
+    if (!cb) return;
+    cb.disabled = true;
+    ocPost('extension/tiarecolor/ajax/bonus', { on: cb.checked ? 1 : 0 }).then(function (json) {
+      if (json.redirect) { location.href = json.redirect; return; }
+      if (json.error) { cb.checked = !cb.checked; cb.disabled = false; toast(ocError(json)); return; }
+      if ($('[data-checkout]')) refreshCheckout(); else location.reload();
+    });
+  });
 
   var cartPage = $('[data-cart]');
   if (cartPage) {
@@ -1245,11 +1456,13 @@
     promo && promo.addEventListener('submit', function (e) {
       e.preventDefault();
       var v = $('input', promo).value.trim();
-      promo.classList.remove('is-error');
+      var pErr = $('[data-promo-error]', promo.parentNode);
+      var promoError = function (text) { promo.classList.toggle('is-error', !!text); if (pErr) { pErr.textContent = text; pErr.hidden = !text; } else if (text) toast(text); };
+      promoError('');
       // порожнє поле при застосованому купоні — скасувати купон
-      if (!v && !promo.classList.contains('is-applied')) { promo.classList.add('is-error'); return; }
+      if (!v && !promo.classList.contains('is-applied')) { promoError('Введіть промокод'); $('input', promo).focus(); return; }
       ocPost('extension/total/coupon/coupon', { coupon: v }).then(function (json) {
-        if (json.error) { promo.classList.add('is-error'); promo.classList.remove('is-applied'); toast(ocError(json)); return; }
+        if (json.error) { promo.classList.remove('is-applied'); promoError(ocError(json)); return; }
         cartReload();
       });
     });
@@ -1511,20 +1724,60 @@
   /* ==========================================================================
      ОФОРМЛЕННЯ ЗАМОВЛЕННЯ
      ========================================================================== */
+  // після галочки бонусів: нові суми, підказки й способи оплати з тієї самої сторінки, заповнені поля не чіпаємо
+  function refreshCheckout() {
+    var pay = $('[data-co-pay]'), was = pay && $('input:checked', pay) ? $('input:checked', pay).value : '';
+    ocGet(location.href).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      if (!$('[data-checkout]', doc)) { location.reload(); return; }
+      ['[data-co-pay]', '[data-co-sums]', '[data-co-total]', '.bottom-bar__sum'].forEach(function (sel) {
+        var a = $(sel), b = $(sel, doc);
+        if (a && b) a.innerHTML = b.innerHTML;
+      });
+      if (pay) {
+        var keep = was && $('input[value="' + was + '"]', pay);
+        if (keep) keep.checked = true;
+        pay.dispatchEvent(new Event('options:sync'));
+      }
+      var c = $('[data-bonus]'); c && c.focus({ preventScroll: true });
+    }, function () { location.reload(); });
+  }
   var checkout = $('[data-checkout]');
   if (checkout) {
     // перемикання варіантів доставки / оплати; поля неактивних варіантів вимикаються
     $$('[data-options]', checkout).forEach(function (group) {
-      var opts = $$('[data-opt]', group);
       function sync() {
-        opts.forEach(function (o) {
+        $$('[data-opt]', group).forEach(function (o) {
           var on = $('.radio', o).checked;
           o.classList.toggle('is-active', on);
           $$('.ship-opt__body input, .ship-opt__body select', o).forEach(function (f) { f.disabled = !on; });
         });
       }
       group.addEventListener('change', function (e) { if (e.target.classList.contains('radio')) sync(); });
+      group.addEventListener('options:sync', sync);
       sync();
+    });
+    // збережені адреси: заповнюють отримувача, спосіб доставки, місто й відділення
+    checkout.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-co-address]');
+      if (!b) return;
+      var d = {};
+      try { d = JSON.parse(b.getAttribute('data-co-address')); } catch (err) { return; }
+      $$('[data-co-address]', checkout).forEach(function (x) { x.classList.toggle('is-active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      var radio = d.shipping && $('input[name="shipping"][value="' + d.shipping + '"]', checkout);
+      if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+      Object.keys(d).forEach(function (k) {
+        if (k === 'shipping') return;
+        $$('[name="' + k + '"]', checkout).forEach(function (f) { f.value = d[k]; clearFieldError(f); f.dispatchEvent(new Event('input', { bubbles: true })); });
+      });
+    });
+    // кнопка внизу екрана веде до підсумку й умов — підтвердження лише там
+    $$('[data-to-summary]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!checkForm(checkout)) return;
+        var s = $('[data-co-summary]');
+        s && s.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+      });
     });
     // швидкий вибір міста
     checkout.addEventListener('click', function (e) {
@@ -1533,55 +1786,20 @@
       var sel = (b.closest('[data-opt]') || checkout).querySelector('[name="' + b.getAttribute('data-city-target') + '"]');
       if (sel) { sel.value = b.getAttribute('data-city'); sel.dispatchEvent(new Event('change', { bubbles: true })); }
     });
-    // телефон: підставляємо код країни
-    $$('[data-phone]', checkout).forEach(function (i) {
-      i.addEventListener('focus', function () { if (!i.value) i.value = '+38 '; });
-      i.addEventListener('blur', function () { if (i.value.trim() === '+38') i.value = ''; });
-      // якщо код країни ввели ще раз або вставили номер з +38 — не дублюємо
-      i.addEventListener('input', function () {
-        var v = i.value.replace(/^\+38\s*\+?38\s*/, '+38 ').replace(/\s{2,}/g, ' ');
-        if (v !== i.value) i.value = v;
-      });
-    });
     checkout.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!checkout.checkValidity()) {
-        $$('.co-step', checkout).forEach(function (s) { s.classList.add('was-validated'); });
-        var bad = checkout.querySelector(':invalid') || document.querySelector('[form="checkout-form"]:invalid');
-        if (bad && bad.customSelect) {
-          // кастомний select: показуємо поле і одразу відкриваємо список
-          bad.customSelect.button.scrollIntoView({ block: 'center', behavior: 'instant' });
-          bad.customSelect.button.focus({ preventScroll: true });
-          bad.customSelect.open();
-        } else if (bad) { bad.focus(); if (bad.reportValidity) bad.reportValidity(); }
-        return;
-      }
+      if (!checkForm(checkout)) return;
       var btns = $$('[data-checkout-submit], .bottom-bar__btn[form="checkout-form"]');
       var cErr = $('[data-checkout-error]');
       var setBusy = function (on) { btns.forEach(function (b) { b.disabled = on; b.classList.toggle('is-loading', on); }); };
-      $$('[data-field-error]').forEach(function (x) { x.remove(); });
-      $$('.field.is-invalid').forEach(function (x) { x.classList.remove('is-invalid'); });
       if (cErr) cErr.hidden = true;
       setBusy(true);
       ocPost(checkout.getAttribute('action'), new FormData(checkout)).then(function (json) {
         if (json.redirect) { location.href = json.redirect; return; }
         if (json.error) {
           setBusy(false);
-          var first = null, common = '';
-          Object.keys(json.error).forEach(function (k) {
-            var f = checkout.querySelector('[name="' + k + '"]:not(:disabled)') || document.querySelector('[form="checkout-form"][name="' + k + '"]');
-            var wrap = f && f.closest('.field');
-            if (wrap) {
-              wrap.classList.add('is-invalid');
-              var p = document.createElement('p');
-              p.className = 'field__error'; p.setAttribute('data-field-error', ''); p.textContent = json.error[k];
-              wrap.appendChild(p);
-              first = first || f;
-            } else common = common || json.error[k];
-          });
-          if (common && cErr) { cErr.textContent = common; cErr.hidden = false; }
-          if (first) { first.focus({ preventScroll: true }); first.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }
-          else if (cErr && common) cErr.scrollIntoView({ block: 'center' });
+          var common = serverErrors(checkout, typeof json.error === 'string' ? json : { errors: json.error });
+          if (common && cErr) { cErr.textContent = common; cErr.hidden = false; if (!$('[aria-invalid]', checkout)) cErr.scrollIntoView({ block: 'center' }); }
           return;
         }
         if (json.payment !== undefined) {
@@ -1643,16 +1861,6 @@
     }
   });
 
-  // телефон у формах кабінету — той самий код країни, що й в оформленні
-  $$('.account-page [data-phone], .contacts-page [data-phone], .verify-page [data-phone]').forEach(function (i) {
-    i.addEventListener('focus', function () { if (!i.value) i.value = '+38 '; });
-    i.addEventListener('blur', function () { if (i.value.trim() === '+38') i.value = ''; });
-    i.addEventListener('input', function () {
-      var v = i.value.replace(/^\+38\s*\+?38\s*/, '+38 ').replace(/\s{2,}/g, ' ');
-      if (v !== i.value) i.value = v;
-    });
-  });
-
   // форми кабінету: перевірка і відгук кнопки
   $$('[data-acc-form]').forEach(function (form) {
     var pw = $('[name="password"]', form), pw2 = $('[name="password2"]', form);
@@ -1663,12 +1871,7 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       samePw();
-      if (!form.checkValidity()) {
-        form.classList.add('was-validated');
-        var bad = $(':invalid', form);
-        if (bad) { bad.focus(); bad.reportValidity(); }
-        return;
-      }
+      if (!checkForm(form)) return;
       var btn = $('button[type="submit"]', form);
       if (!btn) return;
       var formDone = function () {
@@ -1685,8 +1888,9 @@
       btn.disabled = true;
       ocPost(route, new FormData(form)).then(function (json) {
         btn.disabled = false;
-        if (json.error) {
-          var m = ocError(json);
+        if (json.error || json.errors) {
+          var m = serverErrors(form, json);
+          if (!m) return;
           if (fErr) { fErr.textContent = m; fErr.hidden = false; fErr.scrollIntoView({ block: 'nearest' }); } else toast(m);
           return;
         }
@@ -1813,22 +2017,8 @@
         setTab(n.getAttribute('data-auth-tab'), true);
       });
     });
-    // телефон: код країни
-    $$('[data-phone]', auth).forEach(function (i) {
-      i.addEventListener('focus', function () { if (!i.value) i.value = '+38 '; });
-      i.addEventListener('blur', function () { if (i.value.trim() === '+38') i.value = ''; });
-      i.addEventListener('input', function () {
-        var v = i.value.replace(/^\+38\s*\+?38\s*/, '+38 ').replace(/\s{2,}/g, ' ');
-        if (v !== i.value) i.value = v;
-      });
-    });
     // вхід / реєстрація: extension/tiarecolor/ajax/login|register (JSON), після успіху — перезавантаження або кабінет
-    var authValid = function (form) {
-      form.classList.add('was-validated');
-      var bad = $('input:invalid', form);
-      if (bad) { bad.focus(); return false; }
-      return true;
-    };
+    var authValid = checkForm;
     var authError = function (form, msg) {
       var box = $('[data-auth-error]', form);
       if (!box) { toast(msg); return; }
@@ -1847,7 +2037,7 @@
         if (back) afd.append('redirect', back.getAttribute('data-auth-redirect'));
         ocPost('extension/tiarecolor/ajax/' + form.getAttribute('data-auth-form'), afd).then(function (json) {
           btn.disabled = false;
-          if (json.error) { authError(form, ocError(json)); return; }
+          if (json.error || json.errors) { authError(form, serverErrors(form, json)); return; }
           if (json.message) {
             // реєстрація майстра: акаунт чекає підтвердження — показуємо повідомлення, не входимо
             var done = $('[data-auth-register-done]', form);
@@ -1885,7 +2075,7 @@
         btn.disabled = true;
         ocPost('extension/tiarecolor/ajax/forgotten', new FormData(forgot)).then(function (json) {
           btn.disabled = false;
-          if (json.error) { authError(forgot, ocError(json)); return; }
+          if (json.error || json.errors) { authError(forgot, serverErrors(forgot, json)); return; }
           $('[data-auth-forgot-done]', forgot).hidden = false;
         });
       });
@@ -1996,8 +2186,9 @@
       ocPost(vForm.getAttribute('action'), new FormData(vForm)).then(function (json) {
         if (json.redirect) { location.href = json.redirect; return; }
         btn.disabled = false; btn.textContent = btnText;
-        var m = ocError(json) || 'Не вдалося надіслати заявку. Спробуйте ще раз.';
         if (json.error && json.error.documents) { errBox.textContent = json.error.documents; errBox.hidden = false; zone.classList.add('is-invalid'); }
+        var m = json.error && typeof json.error === 'object' ? serverErrors(vForm, { errors: json.error }) : ocError(json) || 'Не вдалося надіслати заявку. Спробуйте ще раз.';
+        if (!m) return;
         if (vErr) { vErr.textContent = m; vErr.hidden = false; vErr.scrollIntoView({ block: 'center' }); } else toast(m);
       });
     });
@@ -2110,7 +2301,9 @@
     var main = $('[data-gallery-main]', g);
     var thumbs = $$('[data-gallery-thumb]', g);
     if (!main || typeof HTMLDialogElement !== 'function') return;
-    var srcs = thumbs.length ? thumbs.map(function (t) { return t.getAttribute('data-full'); }) : [main.getAttribute('src')];
+    var photos = function () { return thumbs.length ? thumbs.map(function (t) { return t.getAttribute('data-full'); }) : [main.getAttribute('src')]; };
+    var srcs = photos();
+    document.addEventListener('gallery:update', function () { srcs = photos(); if (lb && !lb.open) { lb.remove(); lb = null; } });
     var alt = main.getAttribute('alt') || '';
     var lb, img, count, idx = 0, zoomed = false, base = null, ox = 0.5, oy = 0.5, SCALE = 2.2;
     var activeIndex = function () { var i = thumbs.findIndex(function (t) { return t.classList.contains('is-active'); }); return i < 0 ? 0 : i; };
@@ -2232,6 +2425,22 @@
 
   /* ---------- Відгуки: форма «Залишити відгук» і відповідь ---------- */
   var reviewDlg = $('[data-review-dialog]');
+  if (reviewDlg && typeof reviewDlg.showModal === 'function' && !$('[data-review-form]', reviewDlg)) {
+    // писати ще не можна: пояснення з кнопкою «Увійти» або «Зрозуміло»
+    $$('[data-review-open]').forEach(function (b) { b.addEventListener('click', function () { document.documentElement.classList.add('has-modal'); reviewDlg.showModal(); }); });
+    reviewDlg.addEventListener('close', function () { document.documentElement.classList.remove('has-modal'); });
+    reviewDlg.addEventListener('click', function (e) {
+      var r = reviewDlg.getBoundingClientRect();
+      var out = e.target === reviewDlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+      if (e.target.closest('[data-auth-open]')) history.replaceState(null, '', '#review');   // після входу форма відкриється сама
+      if (out || e.target.closest('[data-modal-close]')) reviewDlg.close();
+    }, true);
+  }
+  if (reviewDlg && location.hash === '#review') setTimeout(function () {
+    var o = $('[data-review-open]'), t = $('[data-tab-reviews]');
+    t && t.click();
+    o && o.click();
+  }, 300);
   if (reviewDlg && typeof reviewDlg.showModal === 'function' && $('[data-review-form]', reviewDlg)) {
     var rForm = $('[data-review-form]', reviewDlg), rDone = $('[data-review-done]', reviewDlg);
     var rStars = $('.rate__stars', reviewDlg), rHint = $('[data-rate-hint]', reviewDlg), rBox = $('[data-rate]', reviewDlg);
@@ -2564,6 +2773,196 @@
       b.disabled = false;
       if (json.redirect) { location.href = json.redirect; return; }
       toast(ocError(json) || 'Не вдалося повторити замовлення.');
+    });
+  });
+
+  /* ---------- Кнопка зв’язку: часті питання (відповіді з адмінки) і перехід у месенджер ---------- */
+  var helper = $('[data-helper]');
+  if (helper) {
+    var hBtn = $('[data-helper-toggle]', helper), hPanel = $('[data-helper-panel]', helper), hLog = $('[data-helper-log]', helper);
+    var hForm = $('[data-helper-form]', helper), hStatus = $('[data-helper-status]', helper), hData = null, hNoAnswer = 0;
+    var hScroll = function (el) { hLog.scrollTo({ top: el ? el.offsetTop - 12 : hLog.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' }); };
+    var hMsg = function (html, me) {
+      var m = document.createElement('div');
+      m.className = 'helper__msg' + (me ? ' helper__msg--me' : '');
+      if (me) m.textContent = html; else m.innerHTML = html;
+      hLog.appendChild(m);
+      return m;
+    };
+    var hChips = function (list) {
+      $$('.helper__chips', hLog).forEach(function (x) { x.remove(); });
+      if (!list.length) return;
+      var box = document.createElement('div');
+      box.className = 'helper__chips';
+      list.forEach(function (c) {
+        var b = document.createElement(c.href ? 'a' : 'button');
+        b.className = 'helper__chip' + (c.main ? ' helper__chip--main' : '');
+        b.textContent = c.text;
+        if (c.href) { b.href = c.href; if (/^https?:/.test(c.href)) { b.target = '_blank'; b.rel = 'noopener'; } } else { b.type = 'button'; b.addEventListener('click', c.go); }
+        box.appendChild(b);
+      });
+      hLog.appendChild(box);
+    };
+    var hManager = function (main) { var m = $('.helper__manager', helper) || $('.helper__link', helper); return m ? [{ text: 'Написати менеджеру', href: m.href, main: main }] : []; };
+    var hTopics = function (first) {
+      var list = hData.topics.map(function (t) { return { text: t.name, go: function () { hMsg(t.name, true); hQuestions(t); } }; });
+      hChips(list.length ? list : hData.items.slice(0, 6).map(hQuestion));
+      if (!first) hScroll();
+    };
+    var hQuestion = function (it) { return { text: it.q, go: function () { hAnswer(it); } }; };
+    var hQuestions = function (t) {
+      hMsg('Оберіть питання:');
+      hChips(hData.items.filter(function (it) { return it.t.indexOf(t.slug) > -1; }).map(hQuestion).concat([{ text: '← Інші теми', go: function () { hTopics(); } }]));
+      hScroll();
+    };
+    var hAnswer = function (it) {
+      var me = hMsg(it.q, true);
+      hMsg(it.a);
+      hChips((hData.topics.length ? [{ text: 'Інше питання', go: function () { hTopics(); } }] : hData.items.filter(function (x) { return x !== it; }).slice(0, 4).map(hQuestion)).concat(hManager()));
+      hScroll(me);
+    };
+    // пошук відповіді: спільні корені слів, без «як», «чи», «для» тощо
+    var hWords = function (s) {
+      return s.toLowerCase().replace(/<[^>]+>/g, ' ').replace(/['’ʼ`]/g, '').replace(/[^a-zа-яёіїєґ0-9]+/g, ' ').trim().split(' ')
+        .filter(function (w) { return w.length > 2 && ['для', 'чи', 'або', 'мені', 'мене', 'ваш', 'ваша', 'ваші', 'вас', 'можна', 'можно', 'який', 'яка', 'які', 'яке', 'какой', 'какая', 'какие', 'как', 'что', 'щоб', 'чтобы', 'при', 'під', 'про', 'это', 'цей'].indexOf(w) < 0; })
+        .map(function (w) { return w.length > 6 ? w.slice(0, Math.max(5, w.length - 3)) : w.length > 4 ? w.slice(0, 4) : w; });
+    };
+    var hFind = function (text) {
+      var q = hWords(text);
+      if (!q.length) return [];
+      return hData.items.map(function (it) {
+        var a = hWords(it.q), b = hWords(it.a), s = 0;
+        q.forEach(function (w) {
+          if (a.some(function (x) { return x.indexOf(w) === 0 || w.indexOf(x) === 0; })) s += 3;
+          else if (b.some(function (x) { return x.indexOf(w) === 0; })) s += 1;
+        });
+        return { it: it, s: s / q.length };
+      }).filter(function (x) { return x.s >= 1; }).sort(function (x, y) { return y.s - x.s; }).slice(0, 4);
+    };
+    hForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var inp = $('input', hForm), v = inp.value.trim();
+      if (!v || !hData) { inp.focus(); return; }
+      inp.value = '';
+      var found = hFind(v);
+      if (found.length && (found.length === 1 || found[0].s > found[1].s + 0.9) && found[0].s >= 2) {
+        var me = hMsg(v, true);
+        hMsg('<b>' + found[0].it.q + '</b>' + found[0].it.a);
+        hChips([{ text: 'Інше питання', go: function () { hTopics(); } }].concat(hManager()));
+        hScroll(me);
+        return;
+      }
+      hMsg(v, true);
+      if (found.length) {
+        hMsg('Можливо, ви про це:');
+        hChips(found.map(function (x) { return hQuestion(x.it); }).concat(hManager()));
+      } else {
+        hNoAnswer++;
+        hMsg(hNoAnswer > 1 ? 'Тут краще підкаже менеджер — напишіть йому, будь ласка.' : 'Готової відповіді на це немає. Напишіть менеджеру — він допоможе. ' + (hData.note || ''));
+        hChips(hManager(true).concat([{ text: 'Часті питання', go: function () { hTopics(); } }]));
+      }
+      hScroll();
+    });
+    var hOpen = function (on) {
+      hPanel.hidden = !on;
+      helper.classList.toggle('is-open', on);
+      hBtn.setAttribute('aria-expanded', String(on));
+      if (!on) return;
+      if (!hData) {
+        hLog.innerHTML = '<div class="helper__typing" aria-label="Завантаження"><i></i><i></i><i></i></div>';
+        ocGet(ocUrl('extension/tiarecolor/ajax/chat')).then(function (t) {
+          hLog.innerHTML = '';
+          try { hData = JSON.parse(t); } catch (err) { hData = null; }
+          if (!hData || hData.error) { hData = null; hMsg('Не вдалося завантажити питання. Напишіть менеджеру — він відповість.'); return; }
+          hStatus.textContent = hData.open ? 'На зв’язку зараз' : hData.schedule;
+          hStatus.classList.toggle('is-online', !!hData.open);
+          hMsg(hData.greeting);
+          if (hData.note) hMsg(hData.note);
+          hTopics(true);
+        });
+      }
+      if (window.innerWidth >= 768) setTimeout(function () { $('input', hForm).focus({ preventScroll: true }); }, 60);
+    };
+    hBtn.addEventListener('click', function () { hOpen(hPanel.hidden); });
+    // «Запитати ціну» на сторінці товару: товар (з відтінком і артикулом) копіюється — лишається вставити його в чат менеджеру
+    $$('[data-ask-price]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var shade = $('[data-shade-name]'), sku = $('[data-sku]');
+        var what = b.getAttribute('data-ask-price') + (shade ? ', відтінок ' + shade.textContent.trim() : '') + (sku ? ', артикул ' + sku.textContent.trim() : '');
+        hOpen(true);
+        var ask = function () {
+          var me = hMsg('Яка ціна: ' + what + '?', true);
+          hMsg('Ціну підкаже менеджер. Назву товару вже скопійовано — вставте її в повідомлення. ' + ((hData && hData.note) || ''));
+          hChips(hManager(true));
+          hScroll(me);
+        };
+        if (navigator.clipboard) navigator.clipboard.writeText('Добрий день! Яка ціна: ' + what + '?').catch(function () {});
+        if (hData) ask(); else { var n = 0, t = setInterval(function () { if (hData || ++n > 40) { clearInterval(t); if (hData) ask(); } }, 100); }
+      });
+    });
+    $('[data-helper-close]', helper).addEventListener('click', function () { hOpen(false); hBtn.focus({ preventScroll: true }); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !hPanel.hidden) { hOpen(false); hBtn.focus({ preventScroll: true }); } });
+    document.addEventListener('click', function (e) { if (!hPanel.hidden && window.innerWidth >= 768 && !helper.contains(e.target) && document.contains(e.target)) hOpen(false); });
+  }
+
+  /* ---------- Відео: вікно з плеєром (файл сайту або YouTube / Vimeo / Instagram / TikTok) ---------- */
+  var videoDlg = null;
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-video]');
+    if (!a || e.ctrlKey || e.metaKey || typeof HTMLDialogElement !== 'function') return;
+    e.preventDefault();
+    if (!videoDlg) {
+      videoDlg = document.createElement('dialog');
+      videoDlg.className = 'video-box';
+      videoDlg.innerHTML = '<button class="video-box__close" type="button" aria-label="Закрити"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button><div class="video-box__stage"></div>';
+      document.body.appendChild(videoDlg);
+      videoDlg.addEventListener('click', function (ev) { if (ev.target === videoDlg || ev.target.closest('.video-box__close')) videoDlg.close(); });
+      videoDlg.addEventListener('close', function () { $('.video-box__stage', videoDlg).innerHTML = ''; document.documentElement.classList.remove('has-modal'); });
+    }
+    var stage = $('.video-box__stage', videoDlg), file = a.getAttribute('data-file'), title = a.getAttribute('aria-label') || 'Відео', el;
+    if (file) {
+      el = document.createElement('video');
+      el.controls = true; el.autoplay = true; el.playsInline = true; el.src = file;
+    } else {
+      el = document.createElement('iframe');
+      el.src = a.getAttribute('data-embed');
+      el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      el.allowFullscreen = true;
+      el.referrerPolicy = 'strict-origin-when-cross-origin';
+    }
+    el.title = title;
+    stage.innerHTML = '';
+    stage.appendChild(el);
+    videoDlg.setAttribute('aria-label', title);
+    videoDlg.classList.toggle('is-tall', a.hasAttribute('data-tall'));
+    videoDlg.classList.toggle('is-file', !!file);
+    document.documentElement.classList.add('has-modal');
+    videoDlg.showModal();
+  });
+
+  /* ---------- Повернення: товар зі списку заповнює номер замовлення, назву й артикул ---------- */
+  var retForm = $('[data-return-form]');
+  if (retForm) {
+    var retSel = $('[data-return-product]', retForm);
+    var retFill = function () {
+      var o = retSel.options[retSel.selectedIndex];
+      if (!o || !o.value) return;
+      var set = function (n, v) { var f = retForm.elements[n]; if (f) { f.value = v; clearFieldError(f); } };
+      set('product_id', o.value); set('order_id', o.getAttribute('data-order')); set('date_ordered', o.getAttribute('data-date'));
+      set('product', o.getAttribute('data-name')); set('model', o.getAttribute('data-model'));
+      retForm.elements.quantity.max = o.getAttribute('data-qty');
+      set('quantity', Math.min(+retForm.elements.quantity.value || 1, +o.getAttribute('data-qty') || 1));
+    };
+    if (retSel) { retSel.addEventListener('change', retFill); if (retSel.value && !retForm.elements.product.value) retFill(); }
+    retForm.addEventListener('submit', function (e) { if (!checkForm(retForm)) e.preventDefault(); });
+  }
+  $$('.reset-form').forEach(function (form) {
+    form.noValidate = true;
+    form.addEventListener('submit', function (e) {
+      var a = form.elements.password, b = form.elements.confirm;
+      b.setCustomValidity(b.value && a.value !== b.value ? 'Паролі не збігаються' : '');
+      if (!checkForm(form)) e.preventDefault();
     });
   });
 

@@ -24,7 +24,7 @@
               </div>
             </div>
             <div class="ref-hero__pct">
-              <div class="acc-info__label">Відсоток кешбеку</div>
+              <div class="acc-info__label">Кешбек бонусами</div>
               <div class="ref-hero__value">{{ commission }}&nbsp;%</div>
             </div>
           </section>
@@ -46,16 +46,25 @@
             <div class="acc-stat acc-stat--accent">
               <span class="acc-stat__icon"><svg class="icon icon--cab-flower" aria-hidden="true"><use href="#i-cab-flower"></use></svg></span>
               <div>
-                <div class="acc-stat__label">Нараховано кешбеку</div>
+                <div class="acc-stat__label">Нараховано tiare bonus</div>
                 <div class="acc-stat__value">{{ stats.commission }}</div>
               </div>
             </div>
           </div>
+          <section class="acc-card ref-steps">
+            <h2 class="acc-card__subtitle">Як працює реферальна програма</h2>
+            <ol class="ref-steps__list">
+              <li><b>Запрошуйте</b><span>Надішліть своє посилання{% if tc_acc.master %} клієнтам{% else %} друзям{% endif %}. Покупка зараховується вам, якщо її зроблено за цим посиланням.</span></li>
+              <li><b>Накопичуйте</b><span>Коли замовлення оплачено, вам нараховується {{ commission }}% від суми товарів бонусами tiare bonus.</span></li>
+              <li><b>Оплачуйте</b><span>1 tiare bonus = 1 грн. Поставте галочку в кошику й оплатіть бонусами до 100% замовлення.</span></li>
+            </ol>
+            {% if tc_acc.loyalty %}<a class="link-underline" href="{{ tc_acc.loyalty }}#referral">Повні умови</a>{% endif %}
+          </section>
           <section>
-            <h2 class="acc-title">Реферали</h2>
+            <h2 class="acc-title">Запрошені покупці</h2>
             {% if rows %}
             <table class="otable otable--refs">
-              <caption class="visually-hidden">Реферали</caption>
+              <caption class="visually-hidden">Покупки запрошених</caption>
               <thead><tr><th scope="col">Клієнт</th><th scope="col">Дата покупки</th><th scope="col">Сума</th><th scope="col">Кешбек</th></tr></thead>
               <tbody>{% for row in rows %}
                 <tr>
@@ -66,7 +75,7 @@
                 </tr>{% endfor %}
               </tbody>
             </table>
-            {% else %}<p class="acc-empty-text">Поділіться посиланням з клієнтами — тут з’являться їхні покупки й ваш кешбек.</p>{% endif %}
+            {% else %}<p class="acc-empty-text">Поділіться посиланням — тут з’являться покупки запрошених і ваш кешбек.</p>{% endif %}
           </section>
         </div>
       </div>

@@ -1,10 +1,17 @@
 <?php
 /**
- * Tiarecolor — AJAX-дії теми (відповідь JSON): кошик, обране, вхід / реєстрація / відновлення пароля.
+ * Tiarecolor — AJAX-дії теми (відповідь JSON): кошик, обране, бонуси, підписка, кнопка зв'язку, вхід / реєстрація / відновлення пароля.
+ * Помилки: error — загальна (над формою), errors — {поле: текст} (під полями).
  * Логіка та сама, що в стандартних контролерах OpenCart (account/login, account/register, account/forgotten,
  * checkout/cart), але без перенаправлень — щоб працювати з модальних вікон макета.
  */
 class ControllerExtensionTiarecolorAjax extends Controller {
+	public function __construct($registry) {
+		parent::__construct($registry);
+		// попередження PHP (наприклад, коли поштовий сервер не відповідає) — лише в журнал: у відповіді на форму вони зламали б JSON
+		$this->config->set('config_error_display', 0);
+	}
+
 
 	private function json($json) {
 		$this->response->addHeader('Content-Type: application/json');
@@ -17,6 +24,58 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 	private function isPost() {
 		return $this->request->server['REQUEST_METHOD'] == 'POST';
+	}
+
+	/* Захист від ботів: приховане поле «website» заповнюють лише вони; з однієї адреси — обмежена кількість спроб */
+	private function guard($kind, &$json) {
+		if ($this->post('website') !== '') {
+			$json['error'] = 'Не вдалося надіслати форму. Оновіть сторінку і спробуйте ще раз.';
+
+			return false;
+		}
+
+		$this->load->model('extension/tiarecolor/guard');
+
+		if (!$this->model_extension_tiarecolor_guard->allow($kind)) {
+			$json['error'] = 'Забагато спроб. Спробуйте трохи пізніше.';
+
+			return false;
+		}
+
+		return true;
+	}
+
+	private function theme() {
+		$this->load->model('extension/tiarecolor/theme');
+
+		return $this->model_extension_tiarecolor_theme;
+	}
+
+	private function length($value) {
+		return utf8_strlen(html_entity_decode((string)$value, ENT_QUOTES, 'UTF-8'));
+	}
+
+	/* Пароль: від 8 символів, не з самих однакових знаків */
+	private function passwordError($password) {
+		$plain = html_entity_decode((string)$password, ENT_QUOTES, 'UTF-8');
+
+		if ($plain === '') {
+			return 'Придумайте пароль.';
+		}
+
+		if (utf8_strlen($plain) < 8) {
+			return 'Пароль — від 8 символів, зараз ' . utf8_strlen($plain) . '.';
+		}
+
+		if (utf8_strlen($plain) > 40) {
+			return 'Пароль — до 40 символів.';
+		}
+
+		if (preg_match('/^(.)\1+$/u', $plain) || in_array(utf8_strtolower($plain), array('12345678', '123456789', '1234567890', 'password', 'qwertyui', 'qwerty123'))) {
+			return 'Пароль занадто простий — додайте літери й цифри.';
+		}
+
+		return '';
 	}
 
 	private function resetCheckout() {
@@ -58,6 +117,99 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 			$json['error'] = 'Не вдалося видалити товар.';
 		}
 
+		$this->json($json);
+	}
+
+	/* ---------- Кошик і оформлення: галочка «Використати tiare bonus» ---------- */
+	public function bonus() {
+		$json = array();
+
+		if (!$this->isPost()) {
+			$json['error'] = 'Некоректний запит.';
+		} elseif (!$this->customer->isLogged()) {
+			$json['redirect'] = $this->url->link('account/login', '', true);
+		} else {
+			if ($this->post('on')) {
+				$this->session->data['tc_bonus'] = 1;
+			} else {
+				unset($this->session->data['tc_bonus']);
+			}
+
+			$json['success'] = true;
+		}
+
+		$this->json($json);
+	}
+
+	/* ---------- Підписка на розсилку (підвал): гість — у список підписників, покупець — ще й позначка в кабінеті ---------- */
+	public function subscribe() {
+		$json = array();
+		$email = utf8_strtolower(trim((string)$this->post('email')));
+
+		if (!$this->isPost()) {
+			$json['error'] = 'Некоректний запит.';
+		} elseif ($email === '') {
+			$json['error'] = 'Вкажіть e-mail.';
+		} elseif (utf8_strlen($email) > 96 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+			$json['error'] = 'Перевірте e-mail.';
+		} elseif ($this->guard('subscribe', $json)) {
+			$this->load->model('extension/tiarecolor/subscriber');
+			$this->model_extension_tiarecolor_subscriber->add($email, $this->request->server['REMOTE_ADDR']);
+
+			$json['success'] = true;
+			$json['message'] = 'Дякуємо! Ви підписалися на розсилку.';
+		}
+
+		$this->json($json);
+	}
+
+	/* ---------- Кнопка зв'язку: питання й відповіді зі сторінки «Часті питання» + контакти менеджера ---------- */
+	public function chat() {
+		$m = $this->theme();
+
+		if (!$m->get('chat_status')) {
+			$this->json(array('error' => 'off'));
+
+			return;
+		}
+
+		$hours = $m->workHours();
+		$json = array(
+			'greeting' => nl2br(htmlspecialchars(html_entity_decode((string)$m->get('chat_greeting'), ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8')),
+			'open'     => $hours['open'],
+			'note'     => $hours['note'],
+			'schedule' => trim(html_entity_decode((string)$m->get('schedule'), ENT_QUOTES, 'UTF-8') . ($hours['off'] ? ' · ' . $hours['off'] : ''), ' ·'),
+			'topics'   => array(),
+			'items'    => array(),
+			'contacts' => array()
+		);
+
+		$faq = $m->faq();
+		$json['topics'] = $faq['topics'];
+		$json['items'] = $faq['items'];
+
+		foreach ((array)$m->get('messengers', array()) as $item) {
+			if (!empty($item['key']) && !empty($item['href'])) {
+				$json['contacts'][] = array('key' => $item['key'], 'label' => isset($item['label']) ? $item['label'] : ucfirst($item['key']), 'href' => html_entity_decode($item['href'], ENT_QUOTES, 'UTF-8'));
+			}
+		}
+
+		foreach (array_slice((array)$m->get('instagram_pages'), 0, 1) as $page) {
+			if ($page['href'] !== '') {
+				$json['contacts'][] = array('key' => 'instagram', 'label' => 'Instagram', 'href' => html_entity_decode($page['href'], ENT_QUOTES, 'UTF-8'));
+			}
+		}
+
+		foreach (array_slice(array_filter((array)$m->get('phones'), 'trim'), 0, 1) as $phone) {
+			$json['contacts'][] = array('key' => 'phone', 'label' => 'Подзвонити', 'href' => 'tel:+' . preg_replace('/\D/', '', $phone));
+		}
+
+		// Telegram — основний канал (так просив клієнт)
+		usort($json['contacts'], function ($a, $b) {
+			return ($a['key'] == 'telegram' ? 0 : 1) - ($b['key'] == 'telegram' ? 0 : 1);
+		});
+
+		$this->response->addHeader('X-Robots-Tag: noindex');
 		$this->json($json);
 	}
 
@@ -132,9 +284,11 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		$email = trim((string)$this->post('email'));
 		$password = (string)$this->post('password');
 
-		if (!$this->isPost() || $email === '' || $password === '') {
-			$json['error'] = 'Вкажіть e-mail і пароль.';
-		} else {
+		if (!$this->isPost()) {
+			$json['error'] = 'Некоректний запит.';
+		} elseif ($email === '' || $password === '') {
+			$json['errors'] = array_filter(array('email' => $email === '' ? 'Вкажіть e-mail.' : '', 'password' => $password === '' ? 'Вкажіть пароль.' : ''));
+		} elseif ($this->guard('login', $json)) {
 			$login_info = $this->model_account_customer->getLoginAttempts($email);
 
 			if ($login_info && ($login_info['total'] >= $this->config->get('config_login_attempts')) && strtotime('-1 hour') < strtotime($login_info['date_modified'])) {
@@ -153,6 +307,7 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 					$this->model_account_customer->addLoginAttempt($email);
 				} else {
 					$this->model_account_customer->deleteLoginAttempts($email);
+					$this->model_extension_tiarecolor_guard->clear('login');
 					$this->afterLogin();
 					$json['success'] = true;
 
@@ -227,20 +382,41 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 		if (!$this->isPost()) {
 			$json['error'] = 'Некоректний запит.';
-		} elseif (utf8_strlen($firstname) < 1 || utf8_strlen($firstname) > 32) {
-			$json['error'] = 'Вкажіть ім’я (до 32 символів).';
-		} elseif (utf8_strlen($lastname) < 1 || utf8_strlen($lastname) > 32) {
-			$json['error'] = 'Вкажіть прізвище (до 32 символів).';
-		} elseif (utf8_strlen($email) > 96 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-			$json['error'] = 'Перевірте e-mail.';
-		} elseif ($this->model_account_customer->getTotalCustomersByEmail($email)) {
-			$json['error'] = 'Цей e-mail уже зареєстровано. Увійдіть або відновіть пароль.';
-		} elseif (utf8_strlen($telephone) < 10 || utf8_strlen($telephone) > 32) {
-			$json['error'] = 'Перевірте номер телефону.';
-		} elseif (utf8_strlen(html_entity_decode($password, ENT_QUOTES, 'UTF-8')) < 4 || utf8_strlen(html_entity_decode($password, ENT_QUOTES, 'UTF-8')) > 40) {
-			$json['error'] = 'Пароль — від 4 до 40 символів.';
-		} elseif ($this->config->get('config_account_id') && !$this->post('agree')) {
-			$json['error'] = 'Потрібна згода з умовами та політикою конфіденційності.';
+		} else {
+			$errors = array();
+			$phone = $this->theme()->phone($telephone);
+
+			if (utf8_strlen($firstname) < 1 || utf8_strlen($firstname) > 32) {
+				$errors['firstname'] = $firstname === '' ? 'Вкажіть ім’я.' : 'Ім’я — до 32 символів.';
+			}
+
+			if (utf8_strlen($lastname) < 1 || utf8_strlen($lastname) > 32) {
+				$errors['lastname'] = $lastname === '' ? 'Вкажіть прізвище.' : 'Прізвище — до 32 символів.';
+			}
+
+			if ($phone === '') {
+				$errors['telephone'] = $telephone === '' ? 'Вкажіть телефон.' : 'Перевірте номер: потрібно 10 цифр, наприклад 067 123 45 67.';
+			}
+
+			if (utf8_strlen($email) > 96 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+				$errors['email'] = $email === '' ? 'Вкажіть e-mail.' : 'Перевірте e-mail: має бути адреса на зразок name@gmail.com.';
+			}
+
+			if ($error = $this->passwordError($password)) {
+				$errors['password'] = $error;
+			}
+
+			if ($this->config->get('config_account_id') && !$this->post('agree')) {
+				$errors['agree'] = 'Потрібна згода з умовами та політикою конфіденційності.';
+			}
+
+			if ($errors) {
+				$json['errors'] = $errors;
+			} elseif ($this->guard('register', $json) && $this->model_account_customer->getTotalCustomersByEmail($email)) {
+				$json['errors'] = array('email' => 'Цей e-mail уже зареєстровано. Увійдіть або відновіть пароль.');
+			}
+
+			$telephone = $phone;
 		}
 
 		// обов'язкові додаткові поля групи (якщо їх додадуть в адмінці) — реєстрація з вікна неможлива, ведемо на повну форму
@@ -322,20 +498,36 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 				'email'     => trim((string)$this->post('email')),
 				'telephone' => trim((string)$this->post('telephone'))
 			);
+			$errors = array();
+			$phone = $this->theme()->phone($data['telephone']);
 
 			if (utf8_strlen($data['firstname']) < 1 || utf8_strlen($data['firstname']) > 32) {
-				$json['error'] = 'Вкажіть ім’я.';
-			} elseif (utf8_strlen($data['lastname']) < 1 || utf8_strlen($data['lastname']) > 32) {
-				$json['error'] = 'Вкажіть прізвище.';
-			} elseif (utf8_strlen($data['email']) > 96 || !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
-				$json['error'] = 'Перевірте e-mail.';
+				$errors['firstname'] = 'Вкажіть ім’я (до 32 символів).';
+			}
+
+			if (utf8_strlen($data['lastname']) < 1 || utf8_strlen($data['lastname']) > 32) {
+				$errors['lastname'] = 'Вкажіть прізвище (до 32 символів).';
+			}
+
+			if (utf8_strlen($data['email']) > 96 || !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+				$errors['email'] = 'Перевірте e-mail.';
 			} elseif (utf8_strtolower($this->customer->getEmail()) != utf8_strtolower($data['email']) && $this->model_account_customer->getTotalCustomersByEmail($data['email'])) {
-				$json['error'] = 'Цей e-mail уже використовує інший акаунт.';
-			} elseif ($data['telephone'] !== '' && utf8_strlen(preg_replace('/\D/', '', $data['telephone'])) < 10) {
-				$json['error'] = 'Перевірте номер телефону.';
+				$errors['email'] = 'Цей e-mail уже використовує інший акаунт.';
+			}
+
+			if ($data['telephone'] !== '' && $phone === '') {
+				$errors['telephone'] = 'Перевірте номер телефону.';
+			}
+
+			$data['telephone'] = $phone;
+
+			if ($errors) {
+				$json['errors'] = $errors;
 			}
 
 			if (!$json) {
+				$this->model_account_customer->editNewsletter($this->post('newsletter') ? 1 : 0);
+
 				$info = $this->model_account_customer->getCustomer($this->customer->getId());
 				$data['custom_field'] = $info['custom_field'] ? json_decode($info['custom_field'], true) : array();
 
@@ -357,12 +549,12 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		if (!$this->needLogin($json)) {
 			$password = (string)$this->post('password');
 			$confirm = (string)$this->post('password2');
-			$length = utf8_strlen(html_entity_decode($password, ENT_QUOTES, 'UTF-8'));
+			$error = $this->passwordError($password);
 
-			if ($length < 4 || $length > 40) {
-				$json['error'] = 'Пароль — від 4 до 40 символів.';
+			if ($error !== '') {
+				$json['errors'] = array('password' => $error);
 			} elseif ($password !== $confirm) {
-				$json['error'] = 'Паролі не збігаються.';
+				$json['errors'] = array('password2' => 'Паролі не збігаються.');
 			} else {
 				$this->load->model('account/customer');
 
@@ -388,14 +580,27 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 			$city = trim((string)$this->post('city'));
 			$branch = trim((string)$this->post('branch'));
 
+			$errors = array();
+			$phone = $this->theme()->phone($phone);
+
 			if (utf8_strlen($recipient) < 3) {
-				$json['error'] = 'Вкажіть отримувача: ім’я та прізвище.';
-			} elseif (utf8_strlen(preg_replace('/\D/', '', $phone)) < 10) {
-				$json['error'] = 'Перевірте телефон отримувача.';
-			} elseif (utf8_strlen($city) < 2) {
-				$json['error'] = 'Вкажіть місто.';
-			} elseif (utf8_strlen($branch) < 1 || utf8_strlen($branch) > 128) {
-				$json['error'] = 'Вкажіть відділення Нової пошти або адресу.';
+				$errors['recipient'] = 'Вкажіть отримувача: ім’я та прізвище.';
+			}
+
+			if ($phone === '') {
+				$errors['phone'] = 'Перевірте телефон отримувача.';
+			}
+
+			if (utf8_strlen($city) < 2 || !preg_match('/\p{L}{2}/u', $city)) {
+				$errors['city'] = 'Вкажіть місто.';
+			}
+
+			if (utf8_strlen($branch) < 1 || utf8_strlen($branch) > 128) {
+				$errors['branch'] = 'Вкажіть відділення Нової пошти або адресу.';
+			}
+
+			if ($errors) {
+				$json['errors'] = $errors;
 			} elseif ($address_id && !$this->model_account_address->getAddress($address_id)) {
 				$json['error'] = 'Адресу не знайдено.';
 			}
@@ -494,7 +699,10 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 			if ($order) {
 				foreach ($this->model_account_order->getOrderProducts($order_id) as $product) {
-					if (!$this->model_catalog_product->getProduct($product['product_id'])) {
+					$info = $this->model_catalog_product->getProduct($product['product_id']);
+
+					// товару вже немає або він тимчасово без ціни
+					if (!$info || (float)$info['price'] <= 0) {
 						continue;
 					}
 
@@ -539,12 +747,27 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		} elseif ($this->post('website') !== '') {
 			// приховане поле заповнюють лише боти — відповідаємо «успіхом», лист не надсилаємо
 			$json['success'] = true;
-		} elseif (utf8_strlen($name) < 2 || utf8_strlen($name) > 32) {
-			$json['error'] = 'Вкажіть ім’я.';
-		} elseif (utf8_strlen(preg_replace('/\D/', '', $phone)) < 10) {
-			$json['error'] = 'Перевірте номер телефону.';
-		} elseif (utf8_strlen($message) > 3000) {
-			$json['error'] = 'Повідомлення задовге (до 3000 символів).';
+		} else {
+			$errors = array();
+			$phone = $this->theme()->phone($phone);
+
+			if (utf8_strlen($name) < 2 || utf8_strlen($name) > 32) {
+				$errors['name'] = 'Вкажіть ім’я (від 2 до 32 символів).';
+			}
+
+			if ($phone === '') {
+				$errors['phone'] = 'Перевірте номер телефону.';
+			}
+
+			if (utf8_strlen($message) > 3000) {
+				$errors['message'] = 'Повідомлення задовге (до 3000 символів).';
+			}
+
+			if ($errors) {
+				$json['errors'] = $errors;
+			} else {
+				$this->guard('contact', $json);
+			}
 		}
 
 		if (!$json) {
@@ -591,19 +814,19 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 		$email = trim((string)$this->post('email'));
 
-		if (!$this->isPost() || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-			$json['error'] = 'Перевірте e-mail.';
-		} else {
+		if (!$this->isPost()) {
+			$json['error'] = 'Некоректний запит.';
+		} elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+			$json['errors'] = array('email' => $email === '' ? 'Вкажіть e-mail.' : 'Перевірте e-mail.');
+		} elseif ($this->guard('forgotten', $json)) {
 			$customer_info = $this->model_account_customer->getCustomerByEmail($email);
 
-			if (!$customer_info) {
-				$json['error'] = 'Акаунт з таким e-mail не знайдено.';
-			} elseif (!$customer_info['status']) {
-				$json['error'] = 'Акаунт ще не підтверджено.';
-			} else {
+			// чи є такий акаунт — не кажемо: інакше формою можна перевіряти, хто тут зареєстрований
+			if ($customer_info && $customer_info['status']) {
 				$this->model_account_customer->editCode($email, token(40));
-				$json['success'] = true;
 			}
+
+			$json['success'] = true;
 		}
 
 		$this->json($json);

@@ -22,19 +22,20 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026121702';
+		$tc['ver'] = '2026122401';
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
-		$tc['topbar'] = $m->get('topbar');
+		$tc['topbar'] = $m->topbar();
 		$tc['email'] = $m->get('email');
 		$tc['schedule'] = $m->get('schedule');
-		$tc['free_shipping'] = (int)$m->get('free_shipping');
+		$tc['free_shipping'] = $m->freeShipping();
+		$tc['free_text'] = $tc['free_shipping'] ? TiarecolorSettings::sum($tc['free_shipping']) : '';
 		$tc['logged'] = $this->customer->isLogged();
 		$tc['firstname'] = $this->customer->isLogged() ? $this->customer->getFirstName() : '';
 		$tc['is_master'] = $m->isMaster();
 		$tc['cart_count'] = $this->cart->countProducts() + (isset($this->session->data['vouchers']) ? count($this->session->data['vouchers']) : 0);
 		$tc['wishlist_count'] = $m->wishlistCount();
-		$tc['search'] = isset($this->request->get['search']) ? $this->request->get['search'] : '';
+		$tc['search'] = $this->registry->has('tc_search') ? $this->registry->get('tc_search')['typed'] : (isset($this->request->get['search']) ? $this->request->get['search'] : '');
 		$tc['year'] = date('Y');
 		$tc['store'] = $this->config->get('config_name');
 
@@ -49,11 +50,49 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$labels = array('instagram' => 'Instagram', 'facebook' => 'Facebook', 'tiktok' => 'TikTok', 'youtube' => 'YouTube', 'telegram' => 'Telegram', 'viber' => 'Viber');
 		$tc['socials'] = array();
 
-		foreach ((array)$m->get('socials') as $key => $href) {
-			if ($href) {
+		// сторінки Instagram (їх може бути кілька) — першими; Telegram — чат із менеджером з «Месенджерів», якщо окремого каналу не вказано
+		$tc['instagram'] = array();
+
+		foreach ((array)$m->get('instagram_pages') as $page) {
+			if ($page['href'] !== '') {
+				$tc['instagram'][] = array('tag' => $page['tag'] !== '' ? $page['tag'] : 'Instagram', 'href' => $page['href']);
+			}
+		}
+
+		if ($tc['instagram']) {
+			$tc['socials'][] = array('key' => 'instagram', 'href' => $tc['instagram'][0]['href'], 'label' => 'Instagram ' . $tc['instagram'][0]['tag']);
+		}
+
+		$tc['messengers'] = array();
+
+		foreach ((array)$m->get('messengers', array()) as $item) {
+			if (!empty($item['key']) && !empty($item['href'])) {
+				$tc['messengers'][$item['key']] = array(
+					'key'   => $item['key'],
+					'label' => isset($item['label']) ? $item['label'] : ucfirst($item['key']),
+					'value' => isset($item['value']) ? $item['value'] : '',
+					'href'  => $item['href'],
+					'blank' => (bool)preg_match('#^https?://#', $item['href'])
+				);
+			}
+		}
+
+		$socials = (array)$m->get('socials');
+
+		if (empty($socials['telegram']) && isset($tc['messengers']['telegram'])) {
+			$socials['telegram'] = $tc['messengers']['telegram']['href'];
+		}
+
+		foreach ($socials as $key => $href) {
+			if ($href && ($key != 'instagram' || !$tc['instagram'])) {
 				$tc['socials'][] = array('key' => $key, 'href' => $href, 'label' => isset($labels[$key]) ? $labels[$key] : $key);
 			}
 		}
+
+		// швидкий зв'язок: перший месенджер (Telegram, інакше Viber / WhatsApp) або телефон
+		$tc['manager'] = $tc['messengers'] ? (isset($tc['messengers']['telegram']) ? $tc['messengers']['telegram'] : reset($tc['messengers'])) : null;
+		$tc['chat'] = (bool)$m->get('chat_status');
+		$tc['chat_title'] = $m->get('chat_title') ?: 'Допомога';
 
 		// інформаційні сторінки: назви беремо з адмінки, вимкнені — не показуємо
 		$info = array();
@@ -92,16 +131,20 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc['nav_buyers'] = array_merge($pick(array('delivery', 'returns', 'loyalty')), array($voucher), $pick(array('offer')));
 		$tc['nav_about'] = array_merge($pick(array('about')), array($blog_item), $tc['learn_separate'] ? array($learn) : array(), array($contact));
-		$tc['drawer_info'] = array_merge($tc['learn_separate'] ? array($blog_item) : array(), $pick(array('about', 'delivery', 'returns', 'loyalty')), array($contact), $pick(array('offer')));
+		$tc['drawer_info'] = array_merge($tc['learn_separate'] ? array($blog_item) : array(), $pick(array('about', 'delivery', 'returns', 'loyalty', 'faq')), array($contact), $pick(array('offer', 'privacy')));
 		$tc['foot_buyers'] = array_merge($pick(array('loyalty', 'delivery', 'returns', 'faq')), array($blog));
 		$tc['foot_masters'] = array_merge($pick(array('masters')), array(
 			array('name' => 'Реєстрація майстра', 'href' => $links['register']),
 			array('name' => 'Кабінет', 'href' => $links['account']),
-			array('name' => 'Історія замовлень', 'href' => $links['order']),
-			array('name' => 'Beauty coins', 'href' => $links['reward'])
+			array('name' => 'Історія замовлень', 'href' => $links['order'])
 		));
+
+		if (isset($info['loyalty'])) {
+			$tc['foot_masters'][] = array('name' => 'Реферальна програма', 'href' => $info['loyalty']['href'] . '#referral');
+		}
+
 		$tc['legal'] = $pick(array('offer', 'privacy'));
-		$tc['bottom'] = array_merge($pick(array('about')), array($contact, array('name' => 'Блог', 'href' => $links['blog'])));
+		$tc['bottom'] = array_merge($pick(array('about')), array($contact, array('name' => 'Блог', 'href' => $links['blog']), array('name' => 'Карта сайту', 'href' => $links['sitemap'])));
 
 		// категорії: мега-меню (по колонках), головне меню (top=1), бургер, підвал
 		$categories = $m->categories();
@@ -246,7 +289,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'product/category' => 'page-catalog', 'product/search' => 'page-catalog', 'product/special' => 'page-catalog',
 			'product/manufacturer/info' => 'page-catalog', 'product/product' => 'page-product',
 			'checkout/cart' => 'page-cart', 'checkout/checkout' => 'page-checkout', 'information/contact' => 'page-contacts',
-			'information/information' => 'page-info', 'product/manufacturer' => 'page-info', 'error/not_found' => 'page-info',
+			'information/information' => 'page-info', 'information/sitemap' => 'page-info', 'account/return/add' => 'page-info', 'account/return/success' => 'page-info', 'product/manufacturer' => 'page-info', 'error/not_found' => 'page-info',
 			'blog/latest' => 'page-blog', 'blog/category' => 'page-blog', 'blog/article' => 'page-blog'
 		);
 
@@ -256,6 +299,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		if (strpos($route, 'extension/tiarecolor/products') === 0) {
 			return 'page-catalog';
+		}
+
+		if (strpos($route, 'extension/tiarecolor/videos') === 0) {
+			return 'page-blog';
 		}
 
 		if (in_array($route, array('account/login', 'account/register', 'account/forgotten', 'account/reset', 'account/success', 'account/logout'))) {
@@ -311,7 +358,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		unset($product);
 
 		$subtotal = $this->cart->getSubTotal();
-		$free = (int)$m->get('free_shipping');
+		$free = $m->freeShipping();
 
 		// знижки: за акціями, накопичувальна, купон — як у кошику; «Разом» — після знижок, без доставки
 		$lines = array();
@@ -324,7 +371,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$lines[] = array('title' => 'Товари (' . $summary['count'] . ')', 'text' => $summary['regular'], 'minus' => false);
 
 				if ($summary['discount']) {
-					$lines[] = array('title' => 'Знижка за акціями', 'text' => $summary['discount'], 'minus' => true);
+					$lines[] = array('title' => $summary['discount_title'], 'text' => $summary['discount'], 'minus' => true);
 				}
 
 				foreach ($summary['rows'] as $row) {
@@ -459,16 +506,20 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			);
 		}
 
+		// «Слідкуйте за нами»: кожне фото веде на свій пост або на сторінку, до якої його прив'язано
 		$home['instagram'] = array();
 
-		foreach ((array)(isset($s['instagram']) ? $s['instagram'] : array()) as $image) {
-			$home['instagram'][] = $this->imageUrl($image);
+		foreach ((array)$s['instagram'] as $photo) {
+			$src = $this->imageUrl($photo['image']);
+			$page = isset($tc['instagram'][$photo['page']]) ? $tc['instagram'][$photo['page']] : ($tc['instagram'] ? $tc['instagram'][0] : null);
+
+			if ($src) {
+				$home['instagram'][] = array('src' => $src, 'href' => $photo['href'] !== '' ? $photo['href'] : ($page ? $page['href'] : ''), 'tag' => $page ? $page['tag'] : '');
+			}
 		}
 
-		$home['instagram_href'] = isset($s['socials']['instagram']) ? $s['socials']['instagram'] : '';
-		$home['instagram_tag'] = $s['instagram_tag'];
 		$home['seo_title'] = $s['home_seo_title'];
-		$home['seo_text'] = html_entity_decode($s['home_seo_text'], ENT_QUOTES, 'UTF-8');
+		$home['seo_text'] = $this->tokens(html_entity_decode($s['home_seo_text'], ENT_QUOTES, 'UTF-8'));
 		$home['h1'] = $this->config->get('config_name');
 
 		$data['tc'] = $tc;
@@ -623,6 +674,9 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$list['nav'][] = array_merge($category, array('children' => $children, 'active' => in_array($category['category_id'], $path), 'current' => end($path) == $category['category_id']));
 		}
 
+		$fixed = $this->registry->has('tc_search') ? $this->registry->get('tc_search') : null;
+		$list['typed'] = $fixed ? $fixed['typed'] : '';
+		$list['fixed'] = $fixed && $fixed['fixed'] !== $fixed['typed'] ? $fixed['fixed'] : '';
 		$list['all_href'] = $tc['links']['latest'];
 		$list['all_total'] = $this->model_catalog_product->getTotalProducts(array());
 		$list['all_active'] = false;
@@ -647,7 +701,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$p['sku'] = $info['sku'] ? $info['sku'] : $info['model'];
 		$p['brand'] = $info['manufacturer'];
 		$p['in_stock'] = (int)$info['quantity'] > 0;
-		$p['stock'] = $p['in_stock'] ? 'В наявності' : $info['stock_status'];
+		$p['stock'] = $p['in_stock'] ? 'В наявності' : $m->outOfStock($info['stock_status']);
 		$p['rating'] = (int)$info['rating'];
 		$p['rating_value'] = $info['reviews'] ? number_format($this->avgRating($product_id), 1, '.', '') : '';
 		$p['reviews'] = (int)$info['reviews'];
@@ -662,11 +716,24 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		if ($p['is_master']) {
 			$rrp = $m->rrp($product_id);
 			$p['master_min'] = $m->masterMinText();
+			$p['rrp_auto'] = !($rrp > 0);   // своєї немає — роздрібна ціна, у відтінків вона може бути різна
 			$p['rrp'] = $this->currency->format($this->tax->calculate($rrp > 0 ? $rrp : (float)$info['price'], $info['tax_class_id'], $this->config->get('config_tax')), $this->session->data['currency']);
 		}
+		$p['no_price'] = (float)$info['price'] <= 0;
 		$p['discount'] = ((float)$info['special'] > 0 && (float)$info['special'] < (float)$info['price']) ? (int)round((1 - $info['special'] / $info['price']) * 100) : 0;
+		$p['volume_text'] = $m->volume($product_id);
+		$p['volumes'] = array();
+
+		foreach ($m->volumes($product_id) as $row) {
+			$other = $row['active'] ? $info : $this->model_catalog_product->getProduct($row['product_id']);
+
+			if ($other) {
+				$p['volumes'][] = $row + array('stock' => (int)$other['quantity'] > 0);
+			}
+		}
 		$p['wholesale'] = !empty($data['discounts']) ? $data['discounts'][0] : null;
-		$p['free_shipping'] = (int)$m->get('free_shipping') > 0 ? $m->money((int)$m->get('free_shipping')) : '';
+		$p['free_shipping'] = $m->freeShipping() > 0 ? $m->money($m->freeShipping()) : '';
+		$p['review_access'] = $this->reviewAccess($product_id);
 
 		// характеристики → дві колонки; група «Вкладки товару» → окремі блоки (короткий опис під назвою, спосіб застосування, склад, інструкція)
 		$specs = array(array('name' => 'Бренд', 'text' => $info['manufacturer']));
@@ -695,7 +762,14 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			}
 		}
 
-		$specs[] = array('name' => 'Артикул', 'text' => $p['sku']);
+		// у товару з відтінками артикул свій у кожного — він показується над назвою і міняється разом із вибором
+		$units = $m->units($product_id);
+		$shade_codes = count(array_filter($units, function ($unit) { return $unit['ean'] !== ''; })) > 0 && !isset($units[0]);
+
+		if (!$shade_codes) {
+			$specs[] = array('name' => 'Артикул', 'text' => $p['sku']);
+		}
+
 		$half = (int)ceil(count($specs) / 2);
 		$p['specs'] = array(array_slice($specs, 0, $half), array_slice($specs, $half));
 
@@ -724,16 +798,92 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$p['volume'] = $tabs['volume'];
 		$p['lead'] = $tabs['lead'];
 
-		// опції: з картинками → вибір відтінку (дропдаун + плашки), без — «пігулки»
-		foreach ($data['options'] as &$option) {
-			$option['with_images'] = false;
+		// опції: з картинками → вибір відтінку (дропдаун + плашки), без — «пігулки».
+		// Фото відтінку (картинка значення опції) велике — показується в галереї, коли обирають цей відтінок
+		$this->load->model('tool/image');
+		require_once(DIR_SYSTEM . 'library/tiarecolor/units.php');
+		$originals = array();
 
-			foreach ($option['product_option_value'] as &$value) {
-				if (!empty($value['image'])) {
-					$option['with_images'] = true;
+		foreach ($this->db->query("SELECT pov.product_option_value_id, pov.option_value_id, pov.price, pov.price_prefix, ov.image FROM " . DB_PREFIX . "product_option_value pov JOIN " . DB_PREFIX . "option_value ov ON (ov.option_value_id = pov.option_value_id) WHERE pov.product_id = '" . $product_id . "'")->rows as $row) {
+			$unit = isset($units[(int)$row['option_value_id']]) ? $units[(int)$row['option_value_id']] : array('ean' => '', 'image' => '');
+			// фото відтінку цього товару важливіше за спільну картинку значення опції
+			$originals[(int)$row['product_option_value_id']] = array('image' => $unit['image'] !== '' ? $unit['image'] : $row['image'], 'ean' => $unit['ean'], 'plus' => ($row['price_prefix'] == '-' ? -1 : 1) * (float)$row['price']);
+		}
+
+		$p['shade'] = null;
+
+		foreach ($data['options'] as &$option) {
+			$with = 0;
+
+			// відтінки — за номером: 1/0, 1/10, 2/0 … 10/0
+			if (utf8_strpos(utf8_strtolower($option['name']), 'відтін') === 0) {
+				$order = array();
+
+				foreach (array_values($option['product_option_value']) as $i => $value) {
+					$order[$i] = array(TiarecolorUnits::shadeOrder($value['name']), $i);
 				}
 
-				$value['price_value'] = (float)$info['special'] > 0 ? $info['special'] : $info['price'];
+				$values = array_values($option['product_option_value']);
+				asort($order);
+				$option['product_option_value'] = array_map(function ($i) use ($values) { return $values[$i]; }, array_keys($order));
+			}
+
+			foreach ($option['product_option_value'] as &$value) {
+				$own = isset($originals[(int)$value['product_option_value_id']]) ? $originals[(int)$value['product_option_value_id']] : array('image' => '', 'ean' => '', 'plus' => 0);
+				$value['full'] = '';
+				$value['image'] = '';
+				$value['ean'] = $own['ean'];
+
+				if ($own['image'] !== '' && is_file(DIR_IMAGE . $own['image'])) {
+					$with++;
+					$value['image'] = $this->model_tool_image->resize($own['image'], 96, 96);
+					$value['full'] = $this->shadeImage($own['image']);
+				}
+
+				// повна ціна з цим відтінком — її показує сторінка, коли відтінок обрано
+				$value['total'] = $value['total_old'] = '';
+
+				if ($m->showPrice() && !$p['no_price']) {
+					$value['total'] = $m->money((float)$info['price'] + $own['plus'], $info['tax_class_id']);
+
+					if ((float)$info['special'] > 0 && (float)$info['special'] < (float)$info['price']) {
+						$value['total_old'] = $value['total'];
+						$value['total'] = $m->money((float)$info['special'] + $own['plus'], $info['tax_class_id']);
+					}
+				}
+			}
+
+			unset($value);
+
+			$option['with_images'] = $with > 0 && $with * 2 >= count($option['product_option_value']);
+			$option['many'] = count($option['product_option_value']) > 12;
+			$option['count'] = count($option['product_option_value']) . ' ' . $m->plural(count($option['product_option_value']), 'відтінок', 'відтінки', 'відтінків');
+			$option['is_shade'] = utf8_strpos(utf8_strtolower($option['name']), 'відтін') === 0;
+
+			foreach ($option['product_option_value'] as $i => &$value) {
+				if ($option['with_images'] && $value['image'] === '') {
+					$value['image'] = $this->model_tool_image->resize($m->noPhoto(), 96, 96);
+				}
+
+				if (!$i && $value['full'] !== '' && !$p['shade']) {
+					$p['shade'] = array('thumb' => $value['image'], 'full' => $value['full'], 'name' => $value['name']);
+				}
+
+				if (!$i && $option['is_shade']) {
+					if ($value['ean'] !== '') {
+						$p['sku'] = $value['ean'];
+					}
+
+					// ціна на сторінці — одразу для обраного (першого) відтінку
+					if ($value['total'] !== '') {
+						$data['price'] = $value['total_old'] !== '' ? $value['total_old'] : $value['total'];
+						$data['special'] = $value['total_old'] !== '' ? $value['total'] : false;
+
+						if (!empty($p['rrp_auto'])) {
+							$p['rrp'] = $data['price'];
+						}
+					}
+				}
 			}
 
 			unset($value);
@@ -751,9 +901,37 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$related[] = $row;
 		}
 
+		// фото ще немає — заглушка магазину
+		if (empty($data['popup'])) {
+			$data['thumb'] = $this->model_tool_image->resize($m->noPhoto(), 132, 132);
+			$data['popup'] = $this->model_tool_image->resize($m->noPhoto(), 520, 520);
+			$p['no_photo'] = true;
+		}
+
 		$p['related'] = $m->cards($related);
 		$p['viewed'] = $m->cards($m->viewedIds($product_id, 10));
 		$m->addViewed($product_id);
+
+		$p['has_desc'] = trim(strip_tags(html_entity_decode($data['description'], ENT_QUOTES, 'UTF-8'), '<img><iframe><video>')) !== '';
+		$p['review_buyers'] = (bool)$m->get('reviews_buyers');
+		$p['masters_only'] = $m->get('referral_for') != 'all';
+		$p['referral'] = $m->pct($m->get('referral_commission'));
+
+		// рядок про знижку під кнопкою: своя — тому, хто увійшов, найбільша — гостю
+		$level = $m->level();
+		$p['level_text'] = '';
+
+		if ($level && $level['active'] && $level['percent'] > 0) {
+			$p['level_text'] = 'Ваша персональна знижка ' . $m->pct($level['percent']) . "\xc2\xa0% діє в кошику";
+		} elseif ($m->get('discount_status')) {
+			$max = 0;
+
+			foreach ((array)$m->get($p['is_master'] ? 'discount_master' : 'discount_retail', array()) as $row) {
+				$max = max($max, (float)$row[1]);
+			}
+
+			$p['level_text'] = $max > 0 ? 'Накопичувальна знижка до ' . $m->pct($max) . "\xc2\xa0% на наступні замовлення" : '';
+		}
 
 		$p['loyalty_href'] = isset($tc['info']['loyalty']) ? $tc['info']['loyalty']['href'] : '';
 		$p['delivery_href'] = isset($tc['info']['delivery']) ? $tc['info']['delivery']['href'] : '';
@@ -761,6 +939,102 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$data['tc'] = $tc;
 		$data['p'] = $p;
+	}
+
+	/* controller/checkout/cart/add/before — товар без ціни в кошик не додається */
+	public function cartadd(&$route, &$args) {
+		$product_id = isset($this->request->post['product_id']) ? (int)$this->request->post['product_id'] : 0;
+
+		if (!$product_id || !$this->db->query("SELECT product_id FROM " . DB_PREFIX . "product WHERE product_id = '" . $product_id . "' AND price <= 0")->num_rows) {
+			return null;
+		}
+
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode(array('error' => array('warning' => 'Ціну на цей товар підкаже менеджер — напишіть нам.')), JSON_UNESCAPED_UNICODE));
+
+		return true;
+	}
+
+	/* Фото відтінку для галереї: до 1200×1200, маленькі оригінали не розтягуємо */
+	private function shadeImage($path) {
+		$size = @getimagesize(DIR_IMAGE . $path);
+		$side = $size ? max($size[0], $size[1]) : 0;
+
+		return $side > 1200 || !$side ? $this->model_tool_image->resize($path, 1200, 1200) : $this->imageUrl($path);
+	}
+
+	/**
+	 * Хто може залишити відгук: ok — можна; login — треба увійти; buy — увійшов, але цього товару ще не купував.
+	 * «Купив» — є оплачене замовлення з цим товаром (або з іншим об'ємом того самого товару). Правило вимикається в налаштуваннях теми.
+	 */
+	private function reviewAccess($product_id) {
+		$this->load->model('extension/tiarecolor/theme');
+		$m = $this->model_extension_tiarecolor_theme;
+
+		if (!$this->customer->isLogged()) {
+			return $m->get('reviews_buyers') || !$this->config->get('config_review_guest') ? 'login' : 'ok';
+		}
+
+		if (!$m->get('reviews_buyers')) {
+			return 'ok';
+		}
+
+		$ids = array((int)$product_id);
+
+		foreach ($m->volumes($product_id) as $row) {
+			$ids[] = (int)$row['product_id'];
+		}
+
+		$bought = $this->db->query("SELECT op.order_product_id FROM " . DB_PREFIX . "order_product op JOIN `" . DB_PREFIX . "order` o ON (o.order_id = op.order_id) WHERE o.customer_id = '" . (int)$this->customer->getId() . "' AND op.product_id IN (" . implode(',', array_unique($ids)) . ") AND o.order_status_id IN (" . implode(',', $m->paidStatuses()) . ") LIMIT 1")->num_rows;
+
+		return $bought ? 'ok' : 'buy';
+	}
+
+	/* controller/product/product/write/before — та сама перевірка на сервері: форму можна надіслати й без сторінки */
+	public function reviewwrite(&$route, &$args) {
+		$product_id = isset($this->request->get['product_id']) ? (int)$this->request->get['product_id'] : 0;
+		$access = $this->reviewAccess($product_id);
+		$error = '';
+
+		if ($access == 'login') {
+			$error = 'Щоб залишити відгук, увійдіть або зареєструйтесь.';
+		} elseif ($access == 'buy') {
+			$error = 'Відгук можуть залишити покупці, які придбали цей товар у нашому магазині.';
+		} else {
+			$this->load->model('extension/tiarecolor/guard');
+
+			if (!$this->model_extension_tiarecolor_guard->allow('review')) {
+				$error = 'Забагато спроб. Спробуйте трохи пізніше.';
+			}
+		}
+
+		if ($error === '') {
+			// лист адміну про новий відгук іде просто з моделі: якщо пошта не працює, відгук уже збережено — покупець не має бачити помилку
+			$display = $this->config->get('config_error_display');
+			$this->config->set('config_error_display', 0);
+
+			try {
+				$action = new Action('product/product/write');
+				$action->execute($this->registry);
+			} catch (\Throwable $e) {
+				$this->log->write('Tiarecolor review: ' . $e->getMessage());
+
+				$saved = $this->db->query("SELECT review_id FROM " . DB_PREFIX . "review WHERE product_id = '" . $product_id . "' AND customer_id = '" . (int)$this->customer->getId() . "' AND date_added >= DATE_SUB(NOW(), INTERVAL 1 MINUTE)")->num_rows;
+
+				$this->load->language('product/product');
+				$this->response->addHeader('Content-Type: application/json');
+				$this->response->setOutput(json_encode($saved ? array('success' => $this->language->get('text_success')) : array('error' => 'Не вдалося зберегти відгук. Спробуйте ще раз.')));
+			}
+
+			$this->config->set('config_error_display', $display);
+
+			return true;
+		}
+
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode(array('error' => $error)));
+
+		return true;
 	}
 
 	private function avgRating($product_id) {
@@ -841,6 +1115,21 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		);
 	}
 
+	/** У текстах сторінок: {сума} і {сума_майстрам} — пороги безкоштовної доставки, {кешбек} — відсоток реферальної програми, {знижка} — найбільша накопичувальна */
+	private function tokens($value) {
+		if (is_array($value)) {
+			return array_map(function ($item) { return $this->tokens($item); }, $value);
+		}
+
+		if (!is_string($value) || strpos($value, '{') === false) {
+			return $value;
+		}
+
+		$this->load->model('extension/tiarecolor/theme');
+
+		return strtr($value, $this->model_extension_tiarecolor_theme->textTokens());
+	}
+
 	/* Інформаційна сторінка з полів → HTML (шаблони extension/tiarecolor/page_*) */
 	private function page($key) {
 		require_once(DIR_SYSTEM . 'library/tiarecolor/pages.php');
@@ -857,8 +1146,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$image = function ($path) {
 			return $this->imageUrl(html_entity_decode($path, ENT_QUOTES, 'UTF-8'));
 		};
-		$p = TiarecolorPages::prepare($fields, $saved !== null ? $saved : TiarecolorPages::defaults($key), $base, $image);
-		$x = array();
+		$p = $this->tokens(TiarecolorPages::prepare($fields, $saved !== null ? $saved : TiarecolorPages::defaults($key), $base, $image));
+		$x = array('tc' => $this->common());
 		$layouts = array('delivery' => 'info', 'returns' => 'info', 'offer' => 'legal', 'privacy' => 'legal');
 
 		if ($key == 'faq') {
@@ -905,30 +1194,31 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		if ($key == 'loyalty') {
-			// рівні накопичувальної знижки для роздрібних покупців — ті самі, що діють у кошику (налаштування теми → «Бонуси й майстри»)
-			$levels = array();
+			// рівні накопичувальної знижки — ті самі, що діють у кошику (налаштування теми → «Бонуси й майстри»): окремо покупці й майстри
+			$x['tables'] = array();
 
-			foreach ((array)$m->get('discount_retail', array()) as $level) {
-				if (isset($level[0], $level[1]) && (float)$level[0] >= 0 && (float)$level[1] > 0) {
-					$levels[] = array((float)$level[0], (float)$level[1]);
+			if ($m->get('discount_status')) {
+				foreach (array('discount_retail' => 'Для покупців', 'discount_master' => 'Для майстрів') as $name => $title) {
+					$rows = TiarecolorSettings::levelRows($m->get($name, array()));
+					$levels = array();
+
+					foreach ($rows as $i => $level) {
+						$from = number_format((float)$level[0], 0, '', "\xc2\xa0");
+						$levels[] = array(
+							'name'    => $m->levelName($i + 1, $level[2]),
+							'range'   => isset($rows[$i + 1]) ? 'від ' . $from . ' до ' . TiarecolorSettings::sum($rows[$i + 1][0] - 1, 'грн') : 'від ' . TiarecolorSettings::sum($level[0], 'грн'),
+							'percent' => $m->pct($level[1])
+						);
+					}
+
+					if ($levels) {
+						$x['tables'][] = array('title' => $title, 'levels' => $levels);
+					}
 				}
 			}
 
-			usort($levels, function ($a, $b) {
-				return $a[0] < $b[0] ? -1 : ($a[0] > $b[0] ? 1 : 0);
-			});
-
-			$x['levels'] = array();
-			$num = function ($n) {
-				return number_format($n, 0, '', ' ');
-			};
-
-			foreach ($levels as $i => $level) {
-				$x['levels'][] = array(
-					'range'   => isset($levels[$i + 1]) ? 'від ' . $num($level[0]) . ' до ' . $num($levels[$i + 1][0] - 1) . ' грн' : 'від ' . $num($level[0]) . ' грн',
-					'percent' => rtrim(rtrim(number_format($level[1], 2, ',', ''), '0'), ',')
-				);
-			}
+			$x['masters_only'] = $m->get('referral_for') != 'all';
+			$x['referrals'] = $this->url->link('extension/tiarecolor/account/referrals', '', true);
 		}
 
 		return $this->load->view('extension/tiarecolor/page_' . (isset($layouts[$key]) ? $layouts[$key] : $key), array('p' => $p, 'x' => $x));
@@ -1014,6 +1304,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$summary['catalog'] = $tc['links']['latest'];
 		$summary['loyalty'] = isset($tc['info']['loyalty']) ? $tc['info']['loyalty']['href'] : '';
 		$summary['note'] = $this->levelNote();
+		$summary['blocked'] = !$this->cart->hasStock() && !$this->config->get('config_stock_checkout');
 
 		$data['tc'] = $tc;
 		$data['tc_cart'] = $summary;
@@ -1022,6 +1313,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	/* view/extension/tiarecolor/checkout/before — оформлення */
 	public function checkoutpage(&$route, &$data) {
 		$data['tc'] = $this->common();
+		$data['note'] = $this->levelNote();
+		$data['loyalty'] = isset($data['tc']['info']['loyalty']) ? $data['tc']['info']['loyalty']['href'] : '';
 	}
 
 	/* view/common/success/before — «Дякуємо за замовлення», «Акаунт створено» тощо */
@@ -1048,7 +1341,21 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$text[] = '<p class="success__order">Номер замовлення: №' . $order_id . '</p>';
 			}
 
-			$text[] = '<p>Ми зв’яжемося з вами найближчим часом, щоб підтвердити замовлення. Після підтвердження менеджер надішле посилання для оплати карткою.</p>';
+			$order = $order_id ? $this->db->query("SELECT payment_code, total FROM `" . DB_PREFIX . "order` WHERE order_id = '" . $order_id . "'")->row : array();
+			$code = $order ? $order['payment_code'] : '';
+
+			if ($code == 'bank_transfer') {
+				$bank = trim((string)$this->config->get('payment_bank_transfer_bank' . $this->config->get('config_language_id')));
+				$text[] = '<p>Ви обрали оплату за реквізитами ФОП. Сума до сплати — <b>' . $this->currency->format($order['total'], $this->session->data['currency']) . '</b>, призначення платежу: «Оплата замовлення №' . $order_id . '».</p>';
+				$text[] = '<div class="success__bank">' . nl2br($bank) . '</div>';
+				$text[] = '<p>Замовлення відправимо після надходження оплати. Реквізити також надіслали на вашу пошту.</p>';
+			} elseif ($code == 'free_checkout') {
+				$text[] = '<p>Замовлення повністю оплачено бонусами tiare bonus. Ми зв’яжемося з вами найближчим часом, щоб підтвердити відправлення.</p>';
+			} elseif ($code == 'tiarecolor_card') {
+				$text[] = '<p>Ми зв’яжемося з вами найближчим часом, щоб підтвердити замовлення. Після підтвердження менеджер надішле посилання для оплати карткою, Apple Pay або Google Pay.</p>';
+			} else {
+				$text[] = '<p>Ми зв’яжемося з вами найближчим часом, щоб підтвердити замовлення.</p>';
+			}
 
 			if ($this->customer->isLogged()) {
 				$text[] = '<p>Статус і історія замовлень — в <a href="' . $tc['links']['order'] . '">особистому кабінеті</a>.</p>';
@@ -1061,64 +1368,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	}
 
 	/**
-	 * model/checkout/order/addOrderHistory/after — beauty coins клієнтам (не майстрам) за виконане замовлення.
-	 * Правила зі сторінки «Програма лояльності»: % залежить від рівня (сума всіх виконаних замовлень покупця),
-	 * на акційні товари не нараховуються, 1 coin = 1 грн. Скасування / повернення — нараховані бали знімаються.
-	 * Зміна статусу в адмінці теж проходить тут (через API вітрини).
-	 */
-	public function coins(&$route, &$args, &$output = null) {
-		$order_id = isset($args[0]) ? (int)$args[0] : 0;
-		$status_id = isset($args[1]) ? (int)$args[1] : 0;
-
-		$this->load->model('extension/tiarecolor/theme');
-		$m = $this->model_extension_tiarecolor_theme;
-
-		if (!$order_id || !$m->get('coins_status')) {
-			return;
-		}
-
-		$order = $this->db->query("SELECT order_id, customer_id, customer_group_id, date_added FROM `" . DB_PREFIX . "order` WHERE order_id = '" . $order_id . "'")->row;
-
-		if (!$order || !(int)$order['customer_id'] || (int)$order['customer_group_id'] == (int)$m->get('master_group_id')) {
-			return;
-		}
-
-		$complete = array_map('intval', (array)$this->config->get('config_complete_status'));
-		$processing = array_map('intval', (array)$this->config->get('config_processing_status'));
-		$mark = 'Beauty coins за замовлення №' . $order_id;
-		$existing = $this->db->query("SELECT customer_reward_id FROM " . DB_PREFIX . "customer_reward WHERE order_id = '" . $order_id . "' AND points > 0 AND description = '" . $this->db->escape($mark) . "'");
-
-		if (in_array($status_id, $complete)) {
-			if ($existing->num_rows) {
-				return;
-			}
-
-			// сума покупок без акційних товарів (акція діяла для групи покупця на дату замовлення)
-			$eligible = (float)$this->db->query("SELECT SUM(op.total) AS total FROM " . DB_PREFIX . "order_product op WHERE op.order_id = '" . $order_id . "' AND NOT EXISTS (SELECT 1 FROM " . DB_PREFIX . "product_special ps WHERE ps.product_id = op.product_id AND ps.customer_group_id = '" . (int)$order['customer_group_id'] . "' AND (ps.date_start = '0000-00-00' OR ps.date_start <= '" . $this->db->escape($order['date_added']) . "') AND (ps.date_end = '0000-00-00' OR ps.date_end > '" . $this->db->escape($order['date_added']) . "'))")->row['total'];
-
-			// рівень — за сумою всіх виконаних замовлень покупця
-			$spent = (float)$this->db->query("SELECT SUM(total) AS total FROM `" . DB_PREFIX . "order` WHERE customer_id = '" . (int)$order['customer_id'] . "' AND order_status_id IN (" . implode(',', $complete ?: array(0)) . ")")->row['total'];
-			$percent = 0;
-
-			foreach ((array)$m->get('coins_levels') as $level) {
-				if (isset($level[0], $level[1]) && $spent >= (float)$level[0]) {
-					$percent = max($percent, (float)$level[1]);
-				}
-			}
-
-			$points = (int)floor($eligible * $percent / 100);
-
-			if ($points > 0) {
-				$this->db->query("INSERT INTO " . DB_PREFIX . "customer_reward SET customer_id = '" . (int)$order['customer_id'] . "', order_id = '" . $order_id . "', description = '" . $this->db->escape($mark) . "', points = '" . $points . "', date_added = NOW()");
-			}
-		} elseif ($existing->num_rows && !in_array($status_id, $processing)) {
-			// скасовано / повернено після нарахування
-			$this->db->query("DELETE FROM " . DB_PREFIX . "customer_reward WHERE customer_reward_id = '" . (int)$existing->row['customer_reward_id'] . "'");
-		}
-	}
-
-	/**
-	 * model/checkout/order/addOrderHistory/after — реферальний кешбек майстра (партнерська програма OpenCart, поле commission замовлення).
+	 * model/checkout/order/addOrderHistory/after — реферальний кешбек «tiare bonus» (партнерська програма OpenCart, поле commission замовлення).
 	 * Нараховується, лише коли замовлення оплачене (ті самі статуси, що для накопичувальної знижки в налаштуваннях теми),
 	 * а якщо його потім скасують чи повернуть — знімається. «Автоматичну комісію» OpenCart (вона спрацьовує вже на «Очікує оплати»)
 	 * update-11 вимикає; якщо її ввімкнуть знову, тут сума вирівнюється до правильної.
@@ -1169,10 +1419,12 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$nb = "\xc2\xa0";
 		$scope = $m->get('discount_skip_special') ? 'діє на всі товари, крім акційних, автоматично' : 'діє на всі замовлення автоматично';
 
+		$name = $level['name'] !== '' ? '«' . $m->levelName($level['level'], $level['name']) . '»' : 'Рівень ' . $level['level'] . ' з ' . $level['count'];
+
 		if ($level['level'] && $level['next_from']) {
-			$text = 'Рівень ' . $level['level'] . ' з ' . $level['count'] . ' — ' . $scope . '. До знижки ' . $m->pct($level['next_percent']) . $nb . '% залишилось покупок на ' . $this->grn($level['left']) . '.';
+			$text = $name . ' — ' . $scope . '. До знижки ' . $m->pct($level['next_percent']) . $nb . '% залишилось покупок на ' . $this->grn($level['left']) . '.';
 		} elseif ($level['level']) {
-			$text = 'Рівень ' . $level['level'] . ' з ' . $level['count'] . ' — максимальна знижка, ' . $scope . '.';
+			$text = $name . ' — максимальна знижка, ' . $scope . '.';
 		} else {
 			$text = 'Знижка ' . $m->pct($level['next_percent']) . $nb . '% — після оплачених покупок на ' . $this->grn($level['next_from']) . '. Залишилось ' . $this->grn($level['left']) . '.';
 		}
@@ -1186,6 +1438,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$span = max(0.01, $row[0] - $prev);
 			$fill = $level['sum'] >= $row[0] ? 100 : max(0, min(100, ($level['sum'] - $prev) / $span * 100));
 			$steps[] = array(
+				'name'    => $row[2] !== '' ? $m->levelName($i + 1, $row[2]) : '',
 				'from'    => $this->grn($row[0]),
 				'percent' => $m->pct($row[1]),
 				'fill'    => round($fill, 1),
@@ -1207,22 +1460,30 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		);
 	}
 
-	// примітка під підсумком у кошику
+	/**
+	 * Рядок про знижку в кошику й оформленні: «Ваша персональна знижка — 1 %. Ще 250 грн — і ваша знижка зросте до 2 %».
+	 * «Ще» — з урахуванням товарів, які зараз у кошику.
+	 */
 	private function levelNote() {
 		$m = $this->model_extension_tiarecolor_theme;
 		$level = $m->level();
 		$nb = "\xc2\xa0";
 
 		if ($level && $level['active'] && $level['count']) {
-			if ($level['percent'] > 0 && $level['next_from']) {
-				return 'Ваша накопичувальна знижка ' . $m->pct($level['percent']) . $nb . '% уже врахована. До знижки ' . $m->pct($level['next_percent']) . $nb . '% залишилось покупок на ' . $this->grn($level['left']) . '.';
+			$text = $level['percent'] > 0 ? 'Ваша персональна знижка — <b>' . $m->pct($level['percent']) . $nb . '%</b>.' : '';
+
+			if ($level['next_from']) {
+				$left = $level['left'] - $m->cartSummary()['goods_value'];
+				$next = '<b>' . $m->pct($level['next_percent']) . $nb . '%</b>';
+
+				if ($left > 0.004) {
+					$text .= ($text ? ' Ще ' : 'Ще ') . $this->grn($left) . ' — і ' . ($text ? 'ваша знижка зросте до ' : 'ви отримаєте персональну знижку ') . $next . '.';
+				} else {
+					$text .= ($text ? ' ' : '') . 'Після оплати цього замовлення ваша знижка ' . ($level['percent'] > 0 ? 'зросте до ' : 'становитиме ') . $next . '.';
+				}
 			}
 
-			if ($level['percent'] > 0) {
-				return 'Ваша накопичувальна знижка ' . $m->pct($level['percent']) . $nb . '% уже врахована.';
-			}
-
-			return 'До накопичувальної знижки ' . $m->pct($level['next_percent']) . $nb . '% залишилось покупок на ' . $this->grn($level['left']) . '.';
+			return $text;
 		}
 
 		if (!$this->customer->isLogged() && $m->get('discount_status')) {
@@ -1237,10 +1498,6 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			}
 		}
 
-		if ($m->get('coins_status') && $this->customer->isLogged() && !($level && $level['master'])) {
-			return 'За це замовлення нарахуємо beauty coins.';
-		}
-
 		return '';
 	}
 
@@ -1248,6 +1505,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	public function successbefore(&$route, &$args) {
 		if (!empty($this->session->data['order_id'])) {
 			$this->session->data['tc_last_order'] = (int)$this->session->data['order_id'];
+			unset($this->session->data['tc_bonus']);   // галочка «Використати бонуси» — лише для цього замовлення
 		}
 	}
 
@@ -1256,12 +1514,64 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$this->response->redirect($this->url->link('extension/tiarecolor/checkout', '', true));
 	}
 
-	/* language/extension/payment/bank_transfer/after — поки немає модуля еквайрингу: оплата карткою за посиланням від менеджера */
-	public function langbank(&$route, &$key, &$output) {
-		$this->language->set('text_title', 'Оплата карткою онлайн');
-		$this->language->set('text_instruction', 'Оплата карткою онлайн');
-		$this->language->set('text_description', 'Після підтвердження замовлення менеджер надішле посилання для оплати карткою Visa / Mastercard, Apple Pay або Google Pay.');
-		$this->language->set('text_payment', 'Замовлення відправимо після надходження оплати.');
+	/* language/…/after — назви способів оплати й бонусів, описки мовного пакета */
+	public function langfix(&$route, &$key, &$output) {
+		$texts = array(
+			'extension/payment/bank_transfer' => array(
+				'text_title'       => 'За реквізитами ФОП',
+				'text_instruction' => 'Оплата за реквізитами ФОП',
+				'text_description' => 'Перекажіть суму замовлення за реквізитами ФОП.',
+				'text_payment'     => 'Замовлення відправимо після надходження оплати.'
+			),
+			'extension/payment/free_checkout' => array('text_title' => 'Без доплати: сума замовлення 0 ₴'),
+			'extension/total/credit' => array('text_credit' => 'Оплата tiare bonus', 'text_order_id' => 'Оплата замовлення №%s'),
+			'extension/total/coupon' => array(
+				'entry_coupon' => 'Введіть код купона для отримання знижки',
+				'error_coupon' => 'Купон недійсний: термін його дії закінчився, досягнуто межу використань або код введено з помилкою.',
+				'error_empty'  => 'Введіть промокод.'
+			),
+			'product/product' => array('error_text' => 'Текст відгуку має містити від 25 до 1000 символів.'),
+			'product/manufacturer' => array('heading_title' => 'Бренди', 'text_brand' => 'Бренди'),
+			'account/return' => array('heading_title' => 'Заявка на повернення', 'text_account' => 'Кабінет'),
+			'extension/module/ocfilter' => array('text_manufacturer' => 'Бренд')
+		);
+
+		if (isset($texts[$route])) {
+			foreach ($texts[$route] as $name => $text) {
+				$this->language->set($name, $text);
+			}
+		}
+	}
+
+	/**
+	 * model/extension/total/credit/getTotal/before — tiare bonus списуються лише за галочкою покупця, до 100 % суми.
+	 * (OpenCart списує весь баланс сам у кожному замовленні.) Коли замовлення змінюють в адмінці, вже використані в ньому бонуси лишаються.
+	 */
+	public function bonustotal(&$route, &$args) {
+		if (!isset($args[0]) || !is_array($args[0])) {
+			return true;
+		}
+
+		$sum = (float)$args[0]['total'];
+		$amount = 0;
+
+		if (strpos($this->route(), 'api/') === 0) {
+			$order_id = isset($this->request->get['order_id']) ? (int)$this->request->get['order_id'] : 0;
+			$used = $order_id ? $this->db->query("SELECT SUM(-value) AS total FROM " . DB_PREFIX . "order_total WHERE order_id = '" . $order_id . "' AND code = 'credit'")->row : array();
+			$amount = $used ? min((float)$used['total'], $sum) : 0;
+		} elseif (!empty($this->session->data['tc_bonus'])) {
+			$this->load->model('extension/tiarecolor/theme');
+			$amount = min($this->model_extension_tiarecolor_theme->bonusBalance(), $sum);
+		}
+
+		$amount = round($amount, 2);
+
+		if ($amount > 0) {
+			$args[0]['totals'][] = array('code' => 'credit', 'title' => 'Оплата tiare bonus', 'value' => -$amount, 'sort_order' => $this->config->get('total_credit_sort_order'));
+			$args[0]['total'] -= $amount;
+		}
+
+		return true;
 	}
 
 	/* Іконки, яких немає в загальному спрайті шапки (іконки інфосторінок, контактів, кабінету): лише ті, що є в розмітці */
@@ -1340,7 +1650,24 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$blog_posts[] = array('@type' => 'BlogPosting', 'headline' => $post['name'], 'url' => html_entity_decode($post['href'], ENT_QUOTES, 'UTF-8'), 'datePublished' => $post['datetime'], 'image' => $post['image']);
 		}
 
+		// відео: пігулки «Навчальні відео» і «Відео-відгуки майстрів», а на головній сторінці блогу — ще й останні з них
+		$this->load->model('extension/tiarecolor/video');
+		$sections = $this->model_extension_tiarecolor_video->sections();
+		$videos = array();
+
+		if (!$current && (empty($this->request->get['page']) || (int)$this->request->get['page'] < 2)) {
+			foreach ($sections as $section) {
+				$section['items'] = $this->model_extension_tiarecolor_video->videos($section['type'], 0, $section['type'] == 'review' ? 4 : 3);
+
+				if ($section['items']) {
+					$videos[] = $section;
+				}
+			}
+		}
+
 		$data['tc_blog'] = array(
+			'sections'   => $sections,
+			'videos'     => $videos,
 			'eyebrow'    => 'Блог ' . $tc['store'],
 			'title'      => $title,
 			'sub'        => $sub,
@@ -1503,9 +1830,9 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$crumbs = array(
 			'account/account' => $master ? 'Огляд' : 'Огляд', 'account/order_list' => $master ? 'Замовлення за спец-цінами' : 'Мої замовлення',
 			'account/order_info' => $master ? 'Замовлення за спец-цінами' : 'Мої замовлення', 'account/edit' => 'Особисті дані',
-			'account/address_list' => 'Адреси доставки', 'account/wishlist' => 'Обране', 'account/reward' => 'Beauty coins',
-			'account/transaction' => 'Бонуси', 'extension/tiarecolor/verify' => $master ? 'Статус і верифікація' : 'Верифікація майстра',
-			'extension/tiarecolor/referrals' => 'Реферали'
+			'account/address_list' => 'Адреси доставки', 'account/wishlist' => 'Обране',
+			'account/transaction' => 'Tiare bonus', 'extension/tiarecolor/verify' => $master ? 'Статус і верифікація' : 'Верифікація майстра',
+			'extension/tiarecolor/referrals' => 'Реферальна програма', 'account/return_list' => 'Повернення', 'account/return_info' => 'Повернення'
 		);
 
 		$nav = $acc->nav();
@@ -1523,7 +1850,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'verify'   => $this->url->link('extension/tiarecolor/account/verify', '', true),
 			'referrals'=> $this->url->link('extension/tiarecolor/account/referrals', '', true),
 			'transactions' => $this->url->link('account/transaction', '', true),
-			'phone'    => $tc['phones'] ? $tc['phones'][0] : null
+			'phone'    => $tc['phones'] ? $tc['phones'][0] : null,
+			'manager'  => $tc['manager'],
+			'referral' => $m->hasReferral(),
+			'bonus'    => $m->bonusText($m->bonusBalance())
 		);
 
 		$money = function ($v) {
@@ -1538,12 +1868,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			case 'account/account':
 				$stats = $acc->orderStats();
 				$tc_acc['stats'] = array('paid' => $amount($stats['paid']), 'count' => $stats['count'], 'wishlist' => $m->wishlistCount());
-				$tc_acc['coins'] = $this->customer->getRewardPoints();
-				$tc_acc['coins_on'] = (bool)$m->get('coins_status');
 				$tc_acc['level'] = $this->levelBanner();
 				$tc_acc['orders'] = $acc->orders(0, 3);
 
-				if ($master) {
+				if ($m->hasReferral()) {
 					$tx = $acc->transactionStats();
 					$affiliate = $acc->affiliate(true);
 					$tc_acc['tx'] = array('plus' => $amount($tx['plus']), 'minus' => $amount($tx['minus']), 'balance' => $amount($tx['balance']));
@@ -1606,19 +1934,6 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$tc_acc['cards'] = $m->cards($m->wishlistIds());
 				break;
 
-			case 'account/reward':
-				$stats = $acc->rewardStats();
-				$tc_acc['stats'] = array('plus' => $amount($stats['plus']), 'minus' => $amount($stats['minus']), 'balance' => $amount($stats['balance']));
-				$tc_acc['rows'] = array();
-
-				foreach (isset($data['rewards']) ? $data['rewards'] : array() as $row) {
-					$points = (int)$row['points'];
-					$tc_acc['rows'][] = array('date' => $row['date_added'], 'description' => $row['description'], 'plus' => $points >= 0, 'value' => ($points >= 0 ? '+ ' : '- ') . abs($points));
-				}
-
-				$tc_acc['pager'] = $m->pager(isset($data['pagination']) ? $data['pagination'] : '');
-				break;
-
 			case 'account/transaction':
 				$stats = $acc->transactionStats();
 				$tc_acc['stats'] = array('plus' => $amount($stats['plus']), 'minus' => $amount($stats['minus']), 'balance' => $amount($stats['balance']));
@@ -1661,6 +1976,9 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$count = 0;
 		$retail = 0;
 		$sum = 0;
+		// відгук можна залишити про товар з оплаченого замовлення
+		$this->load->model('extension/tiarecolor/theme');
+		$paid = $this->config->get('config_review_status') && in_array((int)$order['order_status_id'], $this->model_extension_tiarecolor_theme->paidStatuses());
 
 		foreach ($this->model_account_order->getOrderProducts($order_id) as $product) {
 			$info = $this->model_catalog_product->getProduct($product['product_id']);
@@ -1680,6 +1998,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				'brand'    => $info ? $info['manufacturer'] : '',
 				'thumb'    => $info && $info['image'] && is_file(DIR_IMAGE . $info['image']) ? $this->model_tool_image->resize($info['image'], 144, 144) : '',
 				'href'     => $info ? $this->url->link('product/product', 'product_id=' . $product['product_id']) : '',
+				'review'   => $info && $paid ? $this->url->link('product/product', 'product_id=' . $product['product_id']) . '#review' : '',
 				'options'  => $options,
 				'quantity' => (int)$product['quantity'],
 				'price'    => $cur($product['price'] + ($this->config->get('config_tax') ? $product['tax'] : 0)),
@@ -1705,7 +2024,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		$this->load->model('extension/tiarecolor/theme');
-		$shipping_text = $this->model_extension_tiarecolor_theme->shippingText($goods) == 'безкоштовно' ? 'безкоштовно' : 'за тарифами Нової пошти';
+		$shipping_text = $this->model_extension_tiarecolor_theme->shippingText($goods, $this->customer->getGroupId()) == 'безкоштовно' ? 'безкоштовно' : 'за тарифами Нової пошти';
 
 		foreach ($order_totals as $row) {
 			if ($row['code'] == 'total') {
@@ -1741,6 +2060,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'shipping'  => array_filter(array($order['shipping_method'], trim($order['shipping_address_1'] . ', ' . $order['shipping_city'], ', '))),
 			'recipient' => trim($order['shipping_firstname'] . ' ' . $order['shipping_lastname']) ?: trim($order['firstname'] . ' ' . $order['lastname']),
 			'telephone' => $order['telephone'],
+			'return'    => $this->model_extension_tiarecolor_account->statusKind($order['order_status_id']) == 'delivered' ? $this->url->link('account/return/add', 'order_id=' . $order['order_id'], true) : '',
 			'payment'   => $order['payment_method'],
 			'ttn'       => $ttn,
 			'track'     => $ttn ? 'https://novaposhta.ua/tracking/?cargo_number=' . $ttn : '',
@@ -1759,6 +2079,145 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$this->response->redirect($this->url->link('account/edit', '', true) . '#password');
 		} else {
 			$this->response->redirect($this->url->link('account/address', '', true));
+		}
+	}
+
+	/**
+	 * controller/product/search/before — запит чиститься (довжина, знаки < >) і, якщо за ним нічого немає, виправляється:
+	 * інша мова, помилки в назві бренду, синоніми (model/extension/tiarecolor/search.php).
+	 */
+	public function searchbefore(&$route, &$args) {
+		if (!isset($this->request->get['search'])) {
+			return null;
+		}
+
+		$this->load->model('extension/tiarecolor/search');
+
+		$typed = $this->model_extension_tiarecolor_search->clean($this->request->get['search']);
+
+		if ($typed === '') {
+			// порожній запит або самі знаки — не показуємо весь каталог за «результат пошуку»
+			unset($this->request->get['search']);
+			$this->registry->set('tc_search', array('typed' => '', 'fixed' => ''));
+
+			return null;
+		}
+
+		$fixed = $this->model_extension_tiarecolor_search->fix($typed);
+		$this->request->get['search'] = htmlspecialchars($fixed, ENT_COMPAT, 'UTF-8');
+		$this->registry->set('tc_search', array('typed' => htmlspecialchars($typed, ENT_QUOTES, 'UTF-8'), 'fixed' => htmlspecialchars($fixed, ENT_QUOTES, 'UTF-8')));
+
+		return null;
+	}
+
+	/**
+	 * controller/affiliate/*, account/affiliate*, account/tracking, account/reward, account/download, account/recurring, account/newsletter, product/compare (before) —
+	 * стандартні сторінки OpenCart, яких у цьому магазині немає. Партнерська програма працює лише через кабінет: майстер
+	 * отримує посилання після перевірки документів.
+	 */
+	public function closed(&$route, &$args) {
+		$links = $this->common()['links'];
+
+		if (strpos($route, 'product/compare') === 0) {
+			$to = $links['latest'];
+		} elseif (strpos($route, 'account/newsletter') === 0) {
+			$to = $this->url->link('account/edit', '', true);
+		} elseif ($this->customer->isLogged() && preg_match('#^(affiliate/|account/(affiliate|tracking))#', $route)) {
+			$to = $this->url->link('extension/tiarecolor/account/referrals', '', true);
+		} elseif (strpos($route, 'account/') === 0) {
+			$to = $links['account'];
+		} else {
+			$to = isset($links['loyalty']) ? $links['loyalty'] : $links['home'];
+		}
+
+		if ($this->request->server['REQUEST_METHOD'] == 'POST' && isset($this->request->server['HTTP_X_REQUESTED_WITH'])) {
+			$this->response->setOutput('{}');
+
+			return true;
+		}
+
+		$this->response->redirect(str_replace('&amp;', '&', $to), 301);
+
+		return true;
+	}
+
+	/* view/product/manufacturer_list/before — «Бренди»: логотипи й кількість товарів */
+	public function brandlist(&$route, &$data) {
+		$this->load->model('catalog/product');
+
+		$data['tc'] = $this->common();
+		$data['brands'] = array();
+		$m = $this->model_extension_tiarecolor_theme;
+		$hide = (bool)$m->get('hide_empty');
+
+		foreach ($data['tc']['brands'] as $brand) {
+			$total = (int)$this->model_catalog_product->getTotalProducts(array('filter_manufacturer_id' => $brand['manufacturer_id']));
+
+			if ($hide && !$total) {
+				continue;
+			}
+
+			$data['brands'][] = array_merge($brand, array(
+				'src'   => $brand['image'] && is_file(DIR_IMAGE . $brand['image']) ? $this->imageUrl($brand['image']) : '',
+				'count' => $m->countText($total)
+			));
+		}
+	}
+
+	/* view/information/sitemap/before — карта сайту з розділів, брендів і сторінок теми */
+	public function sitemap(&$route, &$data) {
+		$tc = $this->common();
+		$data['tc'] = $tc;
+		$data['groups'] = array();
+
+		foreach ($tc['catalog'] as $category) {
+			$data['groups'][] = array('name' => $category['name'], 'href' => $category['href'], 'items' => $category['children']);
+		}
+
+		if ($tc['masters']) {
+			foreach ($tc['masters']['groups'] as $group) {
+				$data['groups'][] = array('name' => $group['name'], 'href' => $group['href'], 'items' => $group['children']);
+			}
+		}
+
+		if ($tc['brands']) {
+			$data['groups'][] = array('name' => 'Бренди', 'href' => $tc['links']['brands'], 'items' => $tc['brands']);
+		}
+
+		$data['groups'][] = array('name' => 'Каталог', 'href' => $tc['links']['latest'], 'items' => array(
+			array('name' => 'Новинки', 'href' => $tc['links']['latest']),
+			array('name' => 'Бестселери', 'href' => $tc['links']['hits']),
+			array('name' => 'Акції', 'href' => $tc['links']['special'])
+		));
+
+		$pages = array_values($tc['info']);
+		$pages[] = array('name' => 'Навчання та гайди', 'href' => $tc['links']['blog']);
+		$pages[] = array('name' => 'Подарункові сертифікати', 'href' => $tc['links']['voucher']);
+		$pages[] = array('name' => 'Контакти', 'href' => $tc['links']['contact']);
+		$data['groups'][] = array('name' => 'Інформація', 'href' => '', 'items' => $pages);
+	}
+
+	/* view/account/return_form/before — заявка на повернення (сторінка в оформленні сайту; товари — із замовлення покупця) */
+	public function returnform(&$route, &$data) {
+		$data['tc'] = $this->common();
+		$data['tc_products'] = array();
+
+		if ($this->customer->isLogged()) {
+			$order_id = !empty($data['order_id']) ? (int)$data['order_id'] : 0;
+
+			$rows = $this->db->query("SELECT o.order_id, o.date_added, op.product_id, op.name, op.model, op.quantity FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_product op ON (op.order_id = o.order_id) WHERE o.customer_id = '" . (int)$this->customer->getId() . "' AND o.order_status_id > '0'" . ($order_id ? " AND o.order_id = '" . $order_id . "'" : '') . " ORDER BY o.order_id DESC, op.order_product_id LIMIT 60")->rows;
+
+			foreach ($rows as $row) {
+				$data['tc_products'][] = array(
+					'product_id' => (int)$row['product_id'],
+					'order_id'   => (int)$row['order_id'],
+					'date'       => date('Y-m-d', strtotime($row['date_added'])),
+					'name'       => $row['name'],
+					'model'      => $row['model'],
+					'quantity'   => (int)$row['quantity'],
+					'active'     => !empty($data['product']) && html_entity_decode($data['product'], ENT_QUOTES, 'UTF-8') == html_entity_decode($row['name'], ENT_QUOTES, 'UTF-8')
+				);
+			}
 		}
 	}
 

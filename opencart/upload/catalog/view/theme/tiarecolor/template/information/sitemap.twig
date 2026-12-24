@@ -1,0 +1,22 @@
+{{ header }}
+  <main id="main" class="info-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+    </div>
+    <div class="info">
+      <header class="info-head info-head--center">
+        <h1 class="info-head__title">Карта сайту</h1>
+      </header>
+      <div class="sitemap">{% for g in groups %}
+        <section class="sitemap__group">
+          <h2 class="sitemap__title">{% if g.href %}<a href="{{ g.href }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}</h2>
+          {% if g.items %}<ul class="sitemap__list">{% for item in g.items %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>{% endfor %}</ul>{% endif %}
+        </section>{% endfor %}
+      </div>
+    </div>
+{{ footer }}

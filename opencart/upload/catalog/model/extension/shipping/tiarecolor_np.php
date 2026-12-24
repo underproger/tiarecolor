@@ -2,13 +2,13 @@
 /**
  * Tiarecolor — «Нова Пошта» без API: відділення, поштомат, кур'єр.
  * Місто й відділення покупець вписує вручну на сторінці оформлення. Доставку оплачує отримувач за тарифами перевізника,
- * від суми «безкоштовна доставка» (налаштування теми) — безкоштовно. Після покупки модуля Нової Пошти з API це розширення вимикається.
+ * від суми «безкоштовна доставка» (налаштування теми, для майстрів — окрема) — безкоштовно. Після покупки модуля Нової Пошти з API це розширення вимикається.
  */
 class ModelExtensionShippingTiarecolorNp extends Model {
 	public function getQuote($address) {
 		$this->load->model('extension/tiarecolor/theme');
 
-		$free = (int)$this->model_extension_tiarecolor_theme->get('free_shipping');
+		$free = $this->model_extension_tiarecolor_theme->freeShipping();
 		$text = $free && $this->cart->getSubTotal() >= $free ? 'безкоштовно' : 'за тарифами перевізника';
 
 		$variants = array(

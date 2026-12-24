@@ -4,12 +4,16 @@
  * Спільне для адмінки (форма «Тема Tiarecolor») і вітрини (catalog/model/extension/tiarecolor/theme.php).
  */
 class TiarecolorSettings {
+	const TOPBAR = 'Безкоштовна доставка Новою Поштою від {сума}';
+
+	// пошук: «як шукають = як написано на сайті» (по одному на рядок)
+	const SYNONYMS = "краска = фарба\nкраски = фарба\nкрем-краска = крем-фарба\nокислитель = окисник\nоксид = окисник\nоксидант = окисник\nпорошок = освітл\nпудра для обесцвечивания = освітл\nобесцвечивание = освітл\nосветление = освітл\nмасло = олія\nсыворотка = сироватк\nампулы = ампул\nкондиционер = кондиціонер\nбальзам = кондиціонер\nпенка = пінк\nмусс = мус\nножницы = ножиц\nрасческа = гребін\nбрашинг = брашинг\nщетка = щітк\nутюжок = випрямляч\nвыпрямитель = випрямляч\nплойка = плойк\nперчатки = рукавич\nволосы = волос\nсухие = сух\nповрежденные = пошкоджен\nокрашенные = фарбован\nжирные = жирн\nкудрявые = кучеряв\nперхоть = луп\nвыпадение = випадін\nблеск = блиск\nвосстановление = відновлен\nувлажнение = зволожен\nпитание = живл\nоттенок = відтін\nрозовый = pink\nмедный = copper";
 	public static function defaults() {
 		return array(
 			'phones'        => array('+38 (067) 254 56 45', '+38 (050) 000 00 00', '+38 (093) 000 00 00'),
 			'email'         => 'hello@tiarecolor.ua',
 			'schedule'      => 'Пн–Пт 9:00–18:00',
-			'topbar'        => 'Безкоштовна доставка Новою Поштою від 2000 ₴',
+			'topbar'        => self::TOPBAR,   // {сума} — поріг безкоштовної доставки: свій для покупця і для майстра
 			'messengers'    => array(),
 			'socials'       => array('instagram' => 'https://www.instagram.com/tiarecolor.ua/'),
 			'hero'          => array(),
@@ -17,11 +21,14 @@ class TiarecolorSettings {
 			'tiles'         => array(),
 			'promo'         => self::promoDefault(),
 			'verify'        => self::verifyDefault(),
-			'instagram_tag' => '@tiarecolor.ua',
+			// сторінки Instagram: нік (підпис) і посилання; скільки завгодно
+			'instagram_pages' => array(array('tag' => '@tiarecolor.ua', 'href' => 'https://www.instagram.com/tiarecolor.ua/')),
+			// фото блоку «Слідкуйте за нами»: image, page — номер сторінки зі списку вище (з 0), href — посилання на сам пост (необов'язково)
 			'instagram'     => array(),
 			'home_seo_title' => '',
 			'home_seo_text'  => '',
-			'free_shipping' => 2000,
+			'free_shipping' => 5000,          // безкоштовна доставка: роздрібні покупці
+			'free_shipping_master' => 10000,  // … і майстри
 			'new_days'      => 60,
 			'hits'          => array(),
 			'ready'         => self::readyDefault(),
@@ -31,20 +38,29 @@ class TiarecolorSettings {
 			'masters_category' => 0,
 			'masters_promos' => self::mastersPromosDefault(),
 			'learn_href'    => '',
+			'hide_empty'    => 0,             // 1 — не показувати в меню й на головній розділи без товарів
+			'volumes_one'   => 1,             // 1 — у каталозі об'єми одного товару однією карткою (у пошуку й за фільтрами — усі)
+			'search_synonyms' => self::SYNONYMS,
+			'reviews_buyers' => 1,            // 1 — відгук можуть залишити лише ті, хто купив цей товар
+			// кнопка зв'язку праворуч унизу: відповіді на часті питання і перехід до менеджера (месенджери — з вкладки «Контакти»)
+			'chat_status'   => 1,
+			'chat_title'    => 'Допомога',
+			'chat_greeting' => 'Вітаємо! Оберіть питання — відповімо одразу. Або напишіть менеджеру.',
+			'chat_days'     => array(1, 2, 3, 4, 5),
+			'chat_from'     => '09:00',
+			'chat_to'       => '18:00',
 			'brand_sizes'   => array(),
 			'info'          => array('about' => 1, 'delivery' => 2, 'returns' => 3, 'faq' => 4, 'loyalty' => 5, 'masters' => 6, 'offer' => 7, 'privacy' => 8),
 			'master_group_id' => 2,
 			'referral_commission' => 10,
+			'referral_for'  => 'masters',     // кому доступна реферальна програма: masters — лише майстрам, all — усім покупцям
 			'master_min_order' => 3000,   // ціни майстра діють від цієї суми товарів у кошику (за цінами майстра); 0 — завжди
 			// накопичувальна знижка: рівень за сумою оплачених замовлень покупця (окремо роздріб і майстри), діє автоматично в кошику
 			'discount_status'   => 1,
 			'discount_retail'   => array(array(5000, 1), array(10000, 2), array(20000, 3), array(30000, 4), array(40000, 5)),
 			'discount_master'   => array(array(30000, 1), array(40000, 2), array(50000, 3), array(60000, 4), array(70000, 5)),
 			'discount_statuses' => self::paidStatusesDefault(),
-			'discount_skip_special' => 0,
-			// beauty coins: бали % від покупок (без акційних товарів) за рівнем — вимкнено, поки немає умов від клієнта
-			'coins_status'  => 0,
-			'coins_levels'  => array(array(5000, 1), array(10000, 2), array(20000, 3), array(30000, 4), array(40000, 5))
+			'discount_skip_special' => 0
 		);
 	}
 
@@ -67,7 +83,7 @@ class TiarecolorSettings {
 		return array((int)$s['master_group_id'], (float)$s['master_min_order']);
 	}
 
-	/** Рівні знижки [[від суми, %], …] — лише коректні, за зростанням суми */
+	/** Рівні знижки [[від суми, %, назва], …] — лише коректні, за зростанням суми */
 	public static function levelRows($levels) {
 		$rows = array();
 
@@ -75,7 +91,7 @@ class TiarecolorSettings {
 			$row = array_values((array)$row);
 
 			if (isset($row[0], $row[1]) && (float)$row[0] >= 0 && (float)$row[1] > 0) {
-				$rows[] = array((float)$row[0], (float)$row[1]);
+				$rows[] = array((float)$row[0], (float)$row[1], isset($row[2]) ? trim((string)$row[2]) : '');
 			}
 		}
 
@@ -89,15 +105,17 @@ class TiarecolorSettings {
 	public static function level($levels, $sum) {
 		$rows = self::levelRows($levels);
 
-		$out = array('level' => 0, 'percent' => 0, 'next_from' => 0, 'next_percent' => 0, 'left' => 0, 'count' => count($rows), 'sum' => (float)$sum);
+		$out = array('level' => 0, 'name' => '', 'percent' => 0, 'next_from' => 0, 'next_percent' => 0, 'next_name' => '', 'left' => 0, 'count' => count($rows), 'sum' => (float)$sum);
 
 		foreach ($rows as $i => $row) {
 			if ((float)$sum + 0.005 >= $row[0]) {
 				$out['level'] = $i + 1;
 				$out['percent'] = $row[1];
+				$out['name'] = $row[2];
 			} elseif (!$out['next_from']) {
 				$out['next_from'] = $row[0];
 				$out['next_percent'] = $row[1];
+				$out['next_name'] = $row[2];
 				$out['left'] = $row[0] - (float)$sum;
 			}
 		}
@@ -298,19 +316,18 @@ class TiarecolorSettings {
 
 		$s['verify'] = array_replace(self::verifyDefault(), (array)$s['verify']);
 
-		// 12.12: за ТЗ клієнта рівні — це знижка, а не beauty coins. Сайтам, де знижки ще не налаштовували, нарахування балів вимикається
-		if (is_array($saved) && $saved && !array_key_exists('discount_status', $saved)) {
-			$s['coins_status'] = 0;
-		}
+		// балів за покупки немає (рішення клієнта 19.12): покупки дають знижку, а tiare bonus — реферальна програма
+		unset($s['coins_status'], $s['coins_levels']);
 
-		foreach (array('discount_retail', 'discount_master', 'coins_levels') as $key) {
+		foreach (array('discount_retail', 'discount_master') as $key) {
 			$rows = array();
 
 			foreach ((array)$s[$key] as $row) {
 				$row = array_values((array)$row);
 
 				if (isset($row[0], $row[1]) && $row[0] !== '' && $row[1] !== '' && (float)$row[1] > 0) {
-					$rows[] = array((float)$row[0], (float)$row[1]);
+					$name = isset($row[2]) ? trim((string)$row[2]) : '';
+					$rows[] = $name !== '' ? array((float)$row[0], (float)$row[1], $name) : array((float)$row[0], (float)$row[1]);
 				}
 			}
 
@@ -323,7 +340,75 @@ class TiarecolorSettings {
 
 		$s['discount_statuses'] = array_values(array_unique(array_map('intval', (array)$s['discount_statuses'])));
 
+		// 24.12: безкоштовна доставка — від 5 000 грн для покупців і від 10 000 грн для майстрів (раніше було 2 000 для всіх, тестове значення з макета)
+		if (is_array($saved) && $saved && !array_key_exists('free_shipping_master', $saved)) {
+			if ((int)$s['free_shipping'] == 2000) {
+				$s['free_shipping'] = 5000;
+			}
+
+			if (preg_replace('/\s+/u', ' ', trim((string)$s['topbar'])) == 'Безкоштовна доставка Новою Поштою від 2000 ₴') {
+				$s['topbar'] = self::TOPBAR;
+			}
+		}
+
+		// тексти з макета, що згадували бали за покупки й стару суму безкоштовної доставки ({сума} підставляється автоматично)
+		$s['home_seo_text'] = str_replace(
+			array('а покупці накопичують beauty coins за програмою лояльності', 'від 2000 ₴ доставка безкоштовна'),
+			array('а постійні покупці отримують накопичувальну знижку', 'від {сума} доставка безкоштовна'),
+			(string)$s['home_seo_text']
+		);
+
+		$s['free_shipping'] = max(0, (int)$s['free_shipping']);
+		$s['free_shipping_master'] = max(0, (int)$s['free_shipping_master']);
+
+		// 24.12: сторінок Instagram може бути кілька (раніше — одна: нік instagram_tag + посилання із соцмереж)
+		if (is_array($saved) && $saved && !array_key_exists('instagram_pages', $saved)) {
+			$tag = isset($s['instagram_tag']) ? trim((string)$s['instagram_tag']) : '';
+			$href = isset($s['socials']['instagram']) ? trim((string)$s['socials']['instagram']) : '';
+			$s['instagram_pages'] = $tag !== '' || $href !== '' ? array(array('tag' => $tag !== '' ? $tag : 'Instagram', 'href' => $href)) : array();
+		}
+
+		$pages = array();
+
+		foreach ((array)$s['instagram_pages'] as $page) {
+			$page = array_replace(array('tag' => '', 'href' => ''), (array)$page);
+
+			if (trim($page['tag']) !== '' || trim($page['href']) !== '') {
+				$pages[] = array('tag' => trim($page['tag']), 'href' => trim($page['href']));
+			}
+		}
+
+		$s['instagram_pages'] = $pages;
+		unset($s['instagram_tag']);
+
+		$photos = array();
+
+		foreach ((array)$s['instagram'] as $photo) {
+			$photo = is_array($photo) ? $photo : array('image' => (string)$photo);
+			$photo = array_replace(array('image' => '', 'page' => 0, 'href' => ''), $photo);
+
+			if ($photo['image'] !== '') {
+				$photos[] = array('image' => $photo['image'], 'page' => max(0, (int)$photo['page']), 'href' => trim((string)$photo['href']));
+			}
+		}
+
+		$s['instagram'] = $photos;
+
+		// кнопка зв'язку: дні тижня 1–7 (пн–нд) і час «гг:хх»
+		$s['chat_days'] = array_values(array_intersect(range(1, 7), array_map('intval', (array)$s['chat_days'])));
+
+		foreach (array('chat_from' => '09:00', 'chat_to' => '18:00') as $key => $default) {
+			$s[$key] = preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', (string)$s[$key], $m) ? sprintf('%02d:%02d', $m[1], $m[2]) : $default;
+		}
+
+		$s['referral_for'] = $s['referral_for'] == 'all' ? 'all' : 'masters';
+
 		return $s;
+	}
+
+	/** Сума для текстів: 5000 → «5 000 ₴» (нерозривний пробіл) */
+	public static function sum($value, $sign = '₴') {
+		return number_format((float)$value, 0, '', "\xc2\xa0") . "\xc2\xa0" . $sign;
 	}
 
 	/** Текст з поля textarea → HTML: перенос рядка = <br>. Старі значення з <br> лишаються як є. */

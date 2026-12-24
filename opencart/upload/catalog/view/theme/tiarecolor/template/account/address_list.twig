@@ -47,7 +47,7 @@
             <p class="auth__error" role="alert" hidden data-form-error></p>
             <div class="form-grid">
               <label class="field"><span class="field__label">Отримувач <i>*</i></span><input type="text" name="recipient" value="{% if not tc_acc.addresses %}{{ tc_acc.defaults.recipient }}{% endif %}" autocomplete="name" required></label>
-              <label class="field"><span class="field__label">Телефон <i>*</i></span><input type="tel" name="phone" value="{% if not tc_acc.addresses %}{{ tc_acc.defaults.phone }}{% endif %}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone required pattern="[+0-9 \(\)\-]{10,19}"></label>
+              <label class="field"><span class="field__label">Телефон <i>*</i></span><input type="tel" name="phone" value="{% if not tc_acc.addresses %}{{ tc_acc.defaults.phone }}{% endif %}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone required></label>
               <label class="field"><span class="field__label">Місто <i>*</i></span><input type="text" name="city" autocomplete="address-level2" required></label>
               <label class="field"><span class="field__label">Відділення Нової пошти <i>*</i></span><input type="text" name="branch" placeholder="Відділення №12 або адреса" required></label>
               <label class="check addr-form__check"><input type="checkbox" name="is_main" value="1"{% if not tc_acc.addresses %} checked{% endif %}><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Основна адреса за замовчуванням</span></label>

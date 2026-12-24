@@ -2,10 +2,16 @@
 /**
  * Tiarecolor — мінімальний XLSX без сторонніх бібліотек (лише ZipArchive + SimpleXML, є на будь-якому хостингу з PHP).
  *   TiarecolorXlsx::write($file, $title, $rows, $widths) — перший рядок — заголовки (жирні, закріплені), числа — числами
- *   TiarecolorXlsx::read($file)                         — перший аркуш як масив рядків (рядки — масиви рядків-значень)
+ *   TiarecolorXlsx::read($file)                         — перший аркуш як масив рядків (рядки — масиви рядків-значень);
+ *                                                         картинка в клітинці або поверх неї — значення «tcpic:…»
+ *   TiarecolorXlsx::picture($value)                     — вміст такої картинки
  *   TiarecolorXlsx::readCsv($file)                      — CSV (кома / крапка з комою, UTF-8 або Windows-1251)
  */
 class TiarecolorXlsx {
+	const PICTURE = 'tcpic:';
+
+	private static $source = '';   // файл, який прочитано останнім: з нього беруться картинки
+
 	public static function available() {
 		return class_exists('ZipArchive');
 	}
@@ -149,11 +155,17 @@ class TiarecolorXlsx {
 		}
 
 		$xml = $zip->getFromName($path);
-		$zip->close();
 
 		if ($xml === false) {
+			$zip->close();
+
 			throw new Exception('У файлі немає аркуша з даними.');
 		}
+
+		self::$source = $file;
+		$inside = self::cellPictures($zip);
+		$over = self::anchoredPictures($zip, $path);
+		$zip->close();
 
 		$sheet = self::load($xml);
 		$rows = array();
@@ -183,7 +195,21 @@ class TiarecolorXlsx {
 					}
 				}
 
+				// картинка, вставлена в клітинку: Excel зберігає її як «#VALUE!» з номером картинки
+				if (isset($cell['vm'], $inside[(int)$cell['vm']])) {
+					$value = self::PICTURE . $inside[(int)$cell['vm']];
+				} elseif ($type == 'e') {
+					$value = '';
+				}
+
 				$cells[$col] = $value;
+			}
+
+			// картинки поверх клітинок цього рядка
+			foreach (isset($over[$index]) ? $over[$index] : array() as $col => $picture) {
+				if (!isset($cells[$col]) || trim($cells[$col]) === '') {
+					$cells[$col] = self::PICTURE . $picture;
+				}
 			}
 
 			if ($cells) {
@@ -200,6 +226,136 @@ class TiarecolorXlsx {
 		ksort($rows);
 
 		return $rows;   // ключ — номер рядка в Excel мінус 1 (порожні рядки пропущені, нумерація збережена)
+	}
+
+	public static function isPicture($value) {
+		return strpos((string)$value, self::PICTURE) === 0;
+	}
+
+	/** Вміст картинки з клітинки; '' — немає */
+	public static function picture($value) {
+		$zip = new ZipArchive();
+
+		if (!self::isPicture($value) || self::$source === '' || $zip->open(self::$source) !== true) {
+			return '';
+		}
+
+		$content = $zip->getFromName(substr($value, strlen(self::PICTURE)));
+		$zip->close();
+
+		return $content === false ? '' : $content;
+	}
+
+	/* Картинки в клітинках («Розмістити в клітинці»): номер vm → файл у xl/media */
+	private static function cellPictures($zip) {
+		$metadata = $zip->getFromName('xl/metadata.xml');
+		$values = $zip->getFromName('xl/richData/rdrichvalue.xml');
+		$rels = $zip->getFromName('xl/richData/richValueRel.xml');
+		$targets = self::relations($zip, 'xl/richData/_rels/richValueRel.xml.rels', 'xl/richData/');
+
+		if ($metadata === false || $values === false || $rels === false || !$targets) {
+			return array();
+		}
+
+		// зв'язок → файл
+		$files = array();
+
+		if (preg_match_all('/<rel\b[^>]*?r:id="([^"]+)"/', $rels, $m)) {
+			foreach ($m[1] as $id) {
+				$files[] = isset($targets[$id]) ? $targets[$id] : '';
+			}
+		}
+
+		// «багате значення» → номер зв'язку (перше <v>)
+		$rich = array();
+
+		foreach (self::load($values)->rv as $rv) {
+			$rich[] = isset($rv->v[0]) ? (int)$rv->v[0] : -1;
+		}
+
+		// vm (з 1) → «багате значення»
+		$doc = self::load($metadata);
+		$future = array();
+
+		if (preg_match('/<futureMetadata\b.*?<\/futureMetadata>/s', $metadata, $part) && preg_match_all('/<(?:\w+:)?rvb\b[^>]*?\bi="(\d+)"/', $part[0], $m)) {
+			$future = array_map('intval', $m[1]);
+		}
+
+		$out = array();
+		$n = 0;
+
+		if (isset($doc->valueMetadata->bk)) {
+			foreach ($doc->valueMetadata->bk as $bk) {
+				$n++;
+				$v = isset($bk->rc[0]) ? (int)$bk->rc[0]['v'] : -1;
+				$i = isset($future[$v]) ? $future[$v] : $v;
+				$rel = isset($rich[$i]) ? $rich[$i] : -1;
+
+				if (!empty($files[$rel])) {
+					$out[$n] = $files[$rel];
+				}
+			}
+		}
+
+		return $out;
+	}
+
+	/* Картинки поверх аркуша: рядок → колонка → файл (за лівим верхнім кутом) */
+	private static function anchoredPictures($zip, $sheet) {
+		$out = array();
+
+		foreach (self::relations($zip, dirname($sheet) . '/_rels/' . basename($sheet) . '.rels', dirname($sheet) . '/') as $drawing) {
+			if (strpos($drawing, 'drawing') === false || substr($drawing, -4) !== '.xml') {
+				continue;
+			}
+
+			$xml = $zip->getFromName($drawing);
+			$images = self::relations($zip, dirname($drawing) . '/_rels/' . basename($drawing) . '.rels', dirname($drawing) . '/');
+
+			if ($xml === false || !preg_match_all('/<(?:\w+:)?(?:twoCellAnchor|oneCellAnchor)\b.*?<\/(?:\w+:)?(?:twoCellAnchor|oneCellAnchor)>/s', $xml, $anchors)) {
+				continue;
+			}
+
+			foreach ($anchors[0] as $anchor) {
+				if (preg_match('/<(?:\w+:)?from>.*?<(?:\w+:)?col>(\d+)<.*?<(?:\w+:)?row>(\d+)</s', $anchor, $at) && preg_match('/r:embed="([^"]+)"/', $anchor, $id) && !empty($images[$id[1]]) && !isset($out[(int)$at[2]][(int)$at[1]])) {
+					$out[(int)$at[2]][(int)$at[1]] = $images[$id[1]];
+				}
+			}
+		}
+
+		return $out;
+	}
+
+	/* Файл зв'язків: Id → шлях у архіві */
+	private static function relations($zip, $path, $base) {
+		$out = array();
+		$xml = $zip->getFromName($path);
+
+		if ($xml === false) {
+			return $out;
+		}
+
+		foreach (self::load($xml)->Relationship as $rel) {
+			$target = (string)$rel['Target'];
+
+			if ((string)$rel['TargetMode'] === 'External' || $target === '') {
+				continue;
+			}
+
+			$parts = array();
+
+			foreach (explode('/', $target[0] === '/' ? ltrim($target, '/') : $base . $target) as $part) {
+				if ($part === '..') {
+					array_pop($parts);
+				} elseif ($part !== '' && $part !== '.') {
+					$parts[] = $part;
+				}
+			}
+
+			$out[(string)$rel['Id']] = implode('/', $parts);
+		}
+
+		return $out;
 	}
 
 	public static function readCsv($file) {

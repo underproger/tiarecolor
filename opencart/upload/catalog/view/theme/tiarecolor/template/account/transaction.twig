@@ -19,8 +19,8 @@
             <section class="bonus-hero">
               <span class="bonus-hero__icon"><svg class="icon icon--cab-flower" aria-hidden="true"><use href="#i-cab-flower"></use></svg></span>
               <div class="bonus-hero__body">
-                <div class="acc-stat__label">Залишок бонусів</div>
-                <div class="bonus-hero__value">{{ tc_acc.stats.balance }}<small>грн</small></div>
+                <div class="acc-stat__label">Залишок tiare bonus</div>
+                <div class="bonus-hero__value">{{ tc_acc.stats.balance }}</div>
               </div>
               <a class="btn btn--white bonus-hero__btn" href="{{ tc_acc.cart }}">Оплатити бонусами</a>
             </section>
@@ -29,36 +29,37 @@
               <span class="acc-stat__icon"><svg class="icon icon--cab-piggy" aria-hidden="true"><use href="#i-cab-piggy"></use></svg></span>
               <div>
                 <div class="acc-stat__label">Накопичено всього</div>
-                <div class="acc-stat__value">{{ tc_acc.stats.plus }}<small>грн</small></div>
+                <div class="acc-stat__value">{{ tc_acc.stats.plus }}</div>
               </div>
             </div>
             <div class="acc-stat">
               <span class="acc-stat__icon"><svg class="icon icon--cab-receipt" aria-hidden="true"><use href="#i-cab-receipt"></use></svg></span>
               <div>
                 <div class="acc-stat__label">Використано</div>
-                <div class="acc-stat__value">{{ tc_acc.stats.minus }}<small>грн</small></div>
+                <div class="acc-stat__value">{{ tc_acc.stats.minus }}</div>
               </div>
             </div>
             </div>
           </div>
+          <p class="acc-note"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span>1 tiare bonus = 1 грн. Щоб використати бонуси, поставте галочку «Використати tiare bonus» у кошику або під час оформлення: ними можна оплатити до 100% замовлення.{% if tc_acc.loyalty %} <a href="{{ tc_acc.loyalty }}#referral">Як накопичити</a>{% endif %}</span></p>
           <section>
             <h2 class="acc-title">Історія бонусів</h2>
             {% if tc_acc.rows %}
             <table class="otable otable--bonuses">
-              <caption class="visually-hidden">Історія</caption>
-              <thead><tr><th scope="col">Дата</th><th scope="col"><span class="visually-hidden">Операція</span></th><th scope="col">Кешбек</th></tr></thead>
+              <caption class="visually-hidden">Історія бонусів</caption>
+              <thead><tr><th scope="col">Дата</th><th scope="col"><span class="visually-hidden">Операція</span></th><th scope="col">Tiare bonus</th></tr></thead>
               <tbody>{% for row in tc_acc.rows %}
                 <tr>
                   <td data-label="Дата">{{ row.date }}</td>
                   <td class="otable__desc">{{ row.description }}</td>
-                  <td class="otable__amount otable__amount--{% if row.plus %}plus{% else %}minus{% endif %}" data-label="Кешбек">{{ row.value }}</td>
+                  <td class="otable__amount otable__amount--{% if row.plus %}plus{% else %}minus{% endif %}" data-label="Tiare bonus">{{ row.value }}</td>
                 </tr>{% endfor %}
               </tbody>
             </table>
-            {% else %}<p class="acc-empty-text">Нарахувань поки немає.</p>{% endif %}{% if tc_acc.pager.pages|length > 1 %}
+            {% else %}<p class="acc-empty-text">Нарахувань поки немає.{% if tc_acc.referral %} Поділіться <a href="{{ tc_acc.referrals }}">реферальним посиланням</a>: бонуси з’являться після першої оплаченої покупки.{% endif %}</p>{% endif %}{% if tc_acc.pager.pages|length > 1 %}
           <nav class="pager pager--lg account__pager" aria-label="Сторінки">
             {% if tc_acc.pager.prev %}<a class="pager__btn pager__btn--arrow" href="{{ tc_acc.pager.prev }}" aria-label="Попередня сторінка"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></a>{% endif %}
-            {% for page in tc_acc.pager.pages %}{% if page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
+            {% for page in tc_acc.pager.pages %}{% if page.gap %}<span class="pager__gap" aria-hidden="true">…</span>{% elseif page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
             {% if tc_acc.pager.next %}<a class="pager__btn pager__btn--arrow" href="{{ tc_acc.pager.next }}" aria-label="Наступна сторінка"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></a>{% endif %}
           </nav>{% endif %}
           </section>

@@ -38,6 +38,7 @@
                       <span class="order-line__qty">х {{ line.quantity }}</span>
                       <span class="order-line__price">{% if line.old %}<s>{{ line.old }}</s>{% endif %}<b>{{ line.price }}</b></span>
                     </div>
+                    {% if line.review %}<a class="link-underline order-line__review" href="{{ line.review }}">Залишити відгук</a>{% endif %}
                   </div>
                 </li>{% endfor %}
               </ul>
@@ -57,6 +58,7 @@
               </section>
               <button class="btn btn--soft btn--block" type="button" data-reorder="{{ o.order_id }}">Повторити замовлення</button>
               {% if o.track %}<a class="btn btn--outline btn--block" href="{{ o.track }}" target="_blank" rel="noopener">Відстежити на Новій пошті</a>{% endif %}
+              {% if o.return %}<a class="link-underline order-side__return" href="{{ o.return }}">Оформити повернення</a>{% endif %}
             </div>
           </div>
         </div>

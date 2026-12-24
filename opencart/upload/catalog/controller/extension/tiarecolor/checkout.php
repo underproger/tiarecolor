@@ -8,6 +8,12 @@
  * (його кнопка #button-confirm натискається автоматично), він веде на checkout/success.
  */
 class ControllerExtensionTiarecolorCheckout extends Controller {
+	public function __construct($registry) {
+		parent::__construct($registry);
+		// попередження PHP (наприклад, коли поштовий сервер не відповідає) — лише в журнал: у відповіді на форму вони зламали б JSON
+		$this->config->set('config_error_display', 0);
+	}
+
 
 	public function index() {
 		if ($redirect = $this->cartRedirect()) {
@@ -47,13 +53,16 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			$customer['telephone'] = $this->customer->getTelephone();
 			$customer['email'] = $this->customer->getEmail();
 
-			$this->load->model('account/address');
+			// збережені адреси з кабінету: основна підставляється одразу, інші — кнопками
+			$data['addresses'] = $this->addresses();
 
-			$address = $this->model_account_address->getAddress($this->customer->getAddressId());
-
-			if ($address) {
-				$customer['city'] = $address['city'];
+			foreach ($data['addresses'] as $address) {
+				if ($address['main']) {
+					$customer = array_merge($customer, $address['fields']);
+				}
 			}
+		} else {
+			$data['addresses'] = array();
 		}
 
 		$data['customer'] = array_merge($customer, array_intersect_key($saved, $customer));
@@ -65,11 +74,12 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 		$data['shipping_methods'] = $this->shippingOptions();
 		$data['payment_methods'] = $this->paymentOptions();
 
-		if (!$data['customer']['shipping'] && $data['shipping_methods']) {
+		if ($data['shipping_methods'] && !in_array($data['customer']['shipping'], array_column($data['shipping_methods'], 'code'))) {
 			$data['customer']['shipping'] = $data['shipping_methods'][0]['code'];
 		}
 
-		if (!$data['customer']['payment'] && $data['payment_methods']) {
+		// збережений спосіб міг зникнути (наприклад, після списання бонусів платити вже нічого)
+		if ($data['payment_methods'] && !in_array($data['customer']['payment'], array_column($data['payment_methods'], 'code'))) {
 			$data['customer']['payment'] = $data['payment_methods'][0]['code'];
 		}
 
@@ -90,6 +100,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 		$info = $m->get('info');
 		$data['returns'] = isset($info['returns']) ? $this->url->link('information/information', 'information_id=' . (int)$info['returns']) : '';
+		$data['privacy'] = isset($info['privacy']) ? $this->url->link('information/information', 'information_id=' . (int)$info['privacy']) : '';
 
 		$data['column_left'] = $this->load->controller('common/column_left');
 		$data['column_right'] = $this->load->controller('common/column_right');
@@ -129,6 +140,8 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			'locker' => $p('locker'), 'address' => $p('address'), 'comment' => $p('comment')
 		);
 
+		$this->load->model('extension/tiarecolor/theme');
+
 		// введене зберігається лише на випадок невдалої спроби (помилка, оплата не пройшла) — для цього ж покупця і цього ж незавершеного замовлення
 		$this->session->data['tc_checkout'] = $form + array('customer_id' => (int)$this->customer->getId(), 'order_id' => 0);
 
@@ -140,8 +153,12 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			$json['error']['lastname'] = 'Вкажіть прізвище.';
 		}
 
-		if (utf8_strlen(preg_replace('/\D/', '', $form['telephone'])) < 10 || utf8_strlen($form['telephone']) > 32) {
-			$json['error']['telephone'] = 'Перевірте номер телефону.';
+		$phone = $this->model_extension_tiarecolor_theme->phone($form['telephone']);
+
+		if ($phone === '') {
+			$json['error']['telephone'] = $form['telephone'] === '' ? 'Вкажіть телефон.' : 'Перевірте номер: потрібно 10 цифр, наприклад 067 123 45 67.';
+		} else {
+			$form['telephone'] = $phone;
 		}
 
 		if (utf8_strlen($form['email']) > 96 || !filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
@@ -163,7 +180,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			if (!$shipping) {
 				$json['error']['shipping'] = 'Оберіть спосіб доставки.';
 			} else {
-				if (utf8_strlen($form['city']) < 2) {
+				if (utf8_strlen($form['city']) < 2 || !preg_match('/\p{L}{2}/u', $form['city'])) {
 					$json['error']['city'] = 'Вкажіть місто.';
 				}
 
@@ -178,7 +195,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 		}
 
 		if ($this->config->get('config_checkout_id') && empty($this->request->post['agree'])) {
-			$json['error']['agree'] = 'Потрібна згода з публічною офертою.';
+			$json['error']['agree'] = 'Поставте галочку: потрібна згода з офертою та політикою конфіденційності.';
 		}
 
 		if (!$json) {
@@ -238,6 +255,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			}
 
 			$order_id = $this->addOrder($form);
+			$this->rememberAddress($form, $shipping);
 			$this->session->data['order_id'] = $order_id;
 			$this->session->data['tc_checkout']['order_id'] = $order_id;
 
@@ -250,6 +268,72 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 	}
 
 	/* ---------- Допоміжне ---------- */
+	/* Збережені адреси покупця → поля форми. Адреса в кабінеті — один рядок («Відділення №12», «Поштомат 5432» або вулиця), телефон отримувача — в «Адреса 2» */
+	private function addresses() {
+		$this->load->model('account/address');
+
+		$main = (int)$this->customer->getAddressId();
+		$out = array();
+
+		foreach ($this->model_account_address->getAddresses() as $row) {
+			$text = html_entity_decode($row['address_1'], ENT_QUOTES, 'UTF-8');
+
+			if (preg_match('/поштомат|почтомат/iu', $text)) {
+				$kind = 'locker';
+			} elseif (!preg_match('/відділ|отдел/iu', $text) && preg_match('/(^|[\s,.])(вул|ул|просп|пр-т|бульв|б-р|пров|пл|шосе|буд|кв)([.\s]|$)/iu', $text)) {
+				$kind = 'courier';
+			} else {
+				$kind = 'branch';
+			}
+
+			$field = array('branch' => 'branch', 'locker' => 'locker', 'courier' => 'address');
+			$fields = array('city' => $row['city'], $field[$kind] => preg_replace('/^(Відділення|Поштомат):\s*/u', '', $row['address_1']), 'shipping' => 'tiarecolor_np.' . $kind);
+
+			// отримувач адреси (може бути не власник акаунта)
+			foreach (array('firstname' => 'firstname', 'lastname' => 'lastname', 'address_2' => 'telephone') as $from => $to) {
+				if (trim($row[$from]) !== '') {
+					$fields[$to] = $row[$from];
+				}
+			}
+
+			$plain = array();
+
+			foreach ($fields as $key => $value) {
+				$plain[$key] = html_entity_decode($value, ENT_QUOTES, 'UTF-8');
+			}
+
+			$out[] = array(
+				'main'   => (int)$row['address_id'] == $main,
+				'title'  => $row['city'] . ', ' . $row['address_1'],
+				'fields' => $fields,
+				'json'   => htmlspecialchars(json_encode($plain, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8')
+			);
+		}
+
+		return $out;
+	}
+
+	/* Перша покупка без збережених адрес: адресу запам'ятовуємо в кабінеті — наступного разу вона підставиться */
+	private function rememberAddress($form, $shipping) {
+		if (!$this->customer->isLogged() || !$shipping) {
+			return;
+		}
+
+		$this->load->model('account/address');
+
+		if ($this->model_account_address->getTotalAddresses()) {
+			return;
+		}
+
+		$text = $shipping['kind'] == 'branch' ? 'Відділення: ' . $form['branch'] : ($shipping['kind'] == 'locker' ? 'Поштомат: ' . $form['locker'] : $form['address']);
+
+		$this->model_account_address->addAddress($this->customer->getId(), array(
+			'firstname' => $form['firstname'], 'lastname' => $form['lastname'], 'company' => '', 'address_1' => utf8_substr($text, 0, 128), 'address_2' => $form['telephone'],
+			'postcode' => '', 'city' => $form['city'], 'country_id' => (int)$this->config->get('config_country_id'), 'zone_id' => (int)$this->config->get('config_zone_id'),
+			'custom_field' => array(), 'default' => 1
+		));
+	}
+
 	/**
 	 * Дані форми з попередньої спроби. Не показуються, якщо в браузері вже інший покупець (вихід / вхід в інший акаунт),
 	 * якщо замовлення з ними вже оформлене (має статус) або збережені старим кодом без прив'язки — щоб наступний відвідувач
@@ -418,21 +502,30 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			return (int)$a['sort_order'] - (int)$b['sort_order'];
 		});
 
-		// логотип у рядку способу оплати (як у макеті)
-		$logos = array('bank_transfer' => 'visa-mc', 'liqpay' => 'visa-mc', 'wayforpay' => 'visa-mc', 'fondy' => 'visa-mc', 'monobank' => 'visa-mc', 'portmone' => 'visa-mc', 'platon' => 'visa-mc', 'paypal' => 'visa-mc');
+		// логотип у рядку способу оплати (як у макеті). Онлайн-оплата — два рядки: картка і Apple Pay / Google Pay (обидва ведуть у той самий модуль)
+		$online = array('tiarecolor_card', 'liqpay', 'mono', 'plata', 'wayforpay', 'fondy', 'portmone', 'platon', 'paypal');
 		$options = array();
 
 		foreach ($methods as $method) {
 			$code = $method['code'];
 			$logo = '';
 
-			foreach ($logos as $prefix => $icon) {
+			// платити нічого (усе оплачено бонусами) — лишається тільки безкоштовне оформлення
+			if ($total <= 0 && $code != 'free_checkout') {
+				continue;
+			}
+
+			foreach ($online as $prefix) {
 				if (strpos($code, $prefix) === 0) {
-					$logo = $icon;
+					$logo = 'visa-mc';
 				}
 			}
 
 			$options[] = array('code' => $code, 'title' => $method['title'], 'terms' => isset($method['terms']) ? $method['terms'] : '', 'logo' => $logo, 'method' => $method);
+
+			if ($logo) {
+				$options[] = array('code' => $code . '#wallet', 'title' => 'Apple Pay / Google Pay', 'terms' => '', 'logo' => 'apple-gpay', 'method' => array_merge($method, array('title' => 'Apple Pay / Google Pay')));
+			}
 		}
 
 		return $options;
@@ -508,8 +601,14 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 		foreach ($this->cart->getProducts() as $product) {
 			$option_data = array();
+			$units = $product['option'] ? $this->model_extension_tiarecolor_theme->units($product['product_id']) : array();
 
 			foreach ($product['option'] as $option) {
+				// у замовленні «Модель» — штрихкод саме обраного відтінку: за ним менеджер збирає посилку
+				if (!empty($units[(int)$option['option_value_id']]['ean'])) {
+					$product['model'] = $units[(int)$option['option_value_id']]['ean'];
+				}
+
 				$option_data[] = array(
 					'product_option_id'       => $option['product_option_id'],
 					'product_option_value_id' => $option['product_option_value_id'],

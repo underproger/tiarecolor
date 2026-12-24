@@ -1,0 +1,40 @@
+{{ header }}
+  {{ tc_acc.sprite }}
+  <main id="main" class="account-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>
+          <li><a href="{{ tc.links.home }}">Головна</a></li>
+          <li><a href="{{ tc_acc.root }}">{{ tc_acc.section }}</a></li>
+          <li aria-current="page">{{ tc_acc.crumb }}</li>
+        </ol>
+      </nav>
+      <div class="account-head">
+        <h1 class="page-head__title">{{ tc_acc.section }}</h1>{% if tc_acc.master %}<span class="verified-badge"><svg class="icon icon--verified" aria-hidden="true"><use href="#i-verified"></use></svg>Підтверджено</span>{% endif %}
+      </div>
+      {% if success %}<p class="acc-alert" role="status">{{ success }}</p>{% endif %}
+      <div class="account">{{ tc_acc.nav }}
+        <div class="account__main">
+          <div class="fav__head">
+            <h2 class="acc-title">Повернення</h2>
+            <a class="btn btn--dark btn--sm" href="{{ tc.links.return_add }}">Нова заявка</a>
+          </div>
+          {% if returns %}
+          <table class="otable otable--refs">
+            <caption class="visually-hidden">Заявки на повернення</caption>
+            <thead><tr><th scope="col">№ заявки</th><th scope="col">Дата</th><th scope="col">Замовлення</th><th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Дія</span></th></tr></thead>
+            <tbody>{% for r in returns %}
+              <tr>
+                <td class="otable__num" data-label="№ заявки">#{{ r.return_id }}</td>
+                <td data-label="Дата">{{ r.date_added }}</td>
+                <td data-label="Замовлення">#{{ r.order_id }}</td>
+                <td data-label="Статус">{{ r.status }}</td>
+                <td class="otable__more"><a class="link-underline" href="{{ r.href }}">Детальніше</a></td>
+              </tr>{% endfor %}
+            </tbody>
+          </table>
+          {% else %}<p class="acc-empty-text">Заявок на повернення немає.</p>{% endif %}
+        </div>
+      </div>
+    </div>
+{{ footer }}

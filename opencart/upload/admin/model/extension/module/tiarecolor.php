@@ -21,17 +21,74 @@ class ModelExtensionModuleTiarecolor extends Model {
 	public function saveSettings($settings) {
 		$this->db->query("DELETE FROM " . DB_PREFIX . "setting WHERE store_id = '0' AND `key` = '" . self::KEY . "'");
 		$this->db->query("INSERT INTO " . DB_PREFIX . "setting SET store_id = '0', code = '" . self::CODE . "', `key` = '" . self::KEY . "', value = '" . $this->db->escape(json_encode($settings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', serialized = '1'");
+		$this->clearLists();
 	}
 
-	// новий відсоток реферального кешбеку — і для вже зареєстрованих майстрів
-	public function updateMasterCommission($customer_group_id, $commission) {
-		$this->db->query("UPDATE " . DB_PREFIX . "customer_affiliate ca INNER JOIN " . DB_PREFIX . "customer c ON (c.customer_id = ca.customer_id) SET ca.commission = '" . (float)$commission . "' WHERE c.customer_group_id = '" . (int)$customer_group_id . "'");
+	/* Кеш списків товарів і лічильників фільтра: змінились товари, об'єми або налаштування карток */
+	public function clearLists() {
+		$this->cache->delete('product');
+
+		if ($this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "ocfilter_cache'")->num_rows) {
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocfilter_cache`");
+		}
+	}
+
+	// новий відсоток реферального кешбеку — і для вже зареєстрованих учасників
+	public function updateCommission($commission) {
+		$this->db->query("UPDATE " . DB_PREFIX . "customer_affiliate SET commission = '" . (float)$commission . "'");
 	}
 
 	/* ---------- Заявки майстрів ---------- */
+	// товар: рекомендована ціна продажу (для майстрів) і група об'ємів
+	public function productTable() {
+		static $ready = false;
+
+		if ($ready) {
+			return;
+		}
+
+		$ready = true;
+		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_product` (`product_id` int(11) NOT NULL, `rrp` decimal(15,4) NOT NULL DEFAULT '0.0000', `variant` varchar(64) NOT NULL DEFAULT '', PRIMARY KEY (`product_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+		if (!$this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "tiarecolor_product` LIKE 'variant'")->num_rows) {
+			$this->db->query("ALTER TABLE `" . DB_PREFIX . "tiarecolor_product` ADD COLUMN `variant` varchar(64) NOT NULL DEFAULT ''");
+		}
+
+		// остання ціна, порахована із закупівлі: за нею видно, чи змінювали ціну вручну
+		if (!$this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "tiarecolor_product` LIKE 'price_calc'")->num_rows) {
+			$this->db->query("ALTER TABLE `" . DB_PREFIX . "tiarecolor_product` ADD COLUMN `price_calc` decimal(15,4) NOT NULL DEFAULT '0.0000', ADD COLUMN `master_calc` decimal(15,4) NOT NULL DEFAULT '0.0000'");
+		}
+
+		require_once(DIR_SYSTEM . 'library/tiarecolor/units.php');
+		$units = new TiarecolorUnits($this->registry);
+		$units->table();
+	}
+
+	public function videoTable() {
+		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_video` (
+			`video_id` int(11) NOT NULL AUTO_INCREMENT,
+			`type` varchar(16) NOT NULL DEFAULT 'learn',
+			`title` varchar(255) NOT NULL,
+			`author` varchar(160) NOT NULL DEFAULT '',
+			`text` text NOT NULL,
+			`link` varchar(500) NOT NULL DEFAULT '',
+			`file` varchar(255) NOT NULL DEFAULT '',
+			`poster` varchar(255) NOT NULL DEFAULT '',
+			`duration` int(11) NOT NULL DEFAULT '0',
+			`sort_order` int(11) NOT NULL DEFAULT '0',
+			`status` tinyint(1) NOT NULL DEFAULT '1',
+			`date_added` datetime NOT NULL,
+			PRIMARY KEY (`video_id`),
+			KEY `type` (`type`,`status`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+	}
+
+	public function subscriberTable() {
+		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_subscriber` (`subscriber_id` int(11) NOT NULL AUTO_INCREMENT, `email` varchar(96) NOT NULL, `status` tinyint(1) NOT NULL DEFAULT '1', `ip` varchar(45) NOT NULL DEFAULT '', `date_added` datetime NOT NULL, PRIMARY KEY (`subscriber_id`), UNIQUE KEY `email` (`email`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+	}
+
 	public function createTable() {
-		// рекомендована ціна продажу товару (для майстрів)
-		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_product` (`product_id` int(11) NOT NULL, `rrp` decimal(15,4) NOT NULL DEFAULT '0.0000', PRIMARY KEY (`product_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+		$this->productTable();
 		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "tiarecolor_verify` (
 			`customer_id` int(11) NOT NULL,
 			`status` varchar(16) NOT NULL DEFAULT 'wait',
@@ -157,7 +214,11 @@ class ModelExtensionModuleTiarecolor extends Model {
 			$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/model/blog/article/" . $method . "/after', action = 'extension/module/tiarecolor/blogsave', status = '1', sort_order = '0'");
 		}
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/mail/*/after', action = 'extension/tiarecolor/mail/view', status = '1', sort_order = '0'");
-		// рекомендована ціна продажу в товарі
+		// великі форми (товар зі 100+ відтінками, опція «Відтінок»): усі поля одним рядком, інакше PHP відкидає понад max_input_vars
+		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/common/header/before', action = 'extension/module/tiarecolor/adminhead', status = '1', sort_order = '0'");
+		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/controller/*/before', action = 'extension/module/tiarecolor/unpack', status = '1', sort_order = '0'");
+		// поля теми в товарі: об'єми, вкладки, рекомендована ціна
+		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/catalog/product_form/before', action = 'extension/module/tiarecolor/productformbefore', status = '1', sort_order = '0'");
 		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/catalog/product_form/after', action = 'extension/module/tiarecolor/productform', status = '1', sort_order = '0'");
 		foreach (array('addProduct', 'editProduct', 'deleteProduct') as $method) {
 			$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/model/catalog/product/" . $method . "/after', action = 'extension/module/tiarecolor/productsave', status = '1', sort_order = '0'");

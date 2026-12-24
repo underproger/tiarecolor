@@ -5,9 +5,11 @@
           <h2 class="subscribe__title">Підписуйтесь на розсилку</h2>
           <p class="subscribe__sub">щоб отримувати ексклюзивні пропозиції та новинки</p>
         </div>
-        <form class="subscribe__form" action="{{ tc.links.register }}" data-subscribe>
-          <input class="subscribe__input" type="email" name="email" placeholder="Ваш email" aria-label="Ваш email" required>
+        <form class="subscribe__form" action="{{ tc.links.home }}" method="post" data-subscribe novalidate>
+          <input class="subscribe__input" type="email" name="email" placeholder="Ваш email" aria-label="Ваш email" autocomplete="email" maxlength="96" required>
+          <input class="visually-hidden" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
           <button class="btn btn--dark subscribe__btn" type="submit">Підписатись</button>
+          <p class="subscribe__note" role="status" hidden data-subscribe-note></p>
         </form>
       </div>
     </section>
@@ -28,6 +30,7 @@
           {% if tc.schedule %}<li>{{ tc.schedule }}</li>{% endif %}
         </ul>
         <div class="socials footer__socials">{% for social in tc.socials %}<a class="socials__link" href="{{ social.href }}" target="_blank" rel="noopener" aria-label="{{ social.label }}"><svg class="icon icon--{{ social.key }}" aria-hidden="true"><use href="#i-{{ social.key }}"></use></svg></a>{% endfor %}</div>
+        {% if tc.instagram|length > 1 %}<ul class="footer__insta" aria-label="Наші сторінки в Instagram">{% for page in tc.instagram %}<li><a href="{{ page.href }}" target="_blank" rel="noopener">{{ page.tag }}</a></li>{% endfor %}</ul>{% endif %}
       </div>
       <nav class="footer__col" aria-label="Каталог">
         <div class="footer__title">Каталог</div>
@@ -53,7 +56,7 @@
           <li><svg class="icon icon--visa" aria-hidden="true"><use href="#i-visa"></use></svg><span class="visually-hidden">Visa</span></li>
           <li><svg class="icon icon--mastercard" aria-hidden="true"><use href="#i-mastercard"></use></svg><span class="visually-hidden">Mastercard</span></li>
           <li><svg class="icon icon--applepay" aria-hidden="true"><use href="#i-applepay"></use></svg><span class="visually-hidden">Apple Pay</span></li>
-          <li><svg class="icon icon--novapay" aria-hidden="true"><use href="#i-novapay"></use></svg><span class="visually-hidden">NovaPay</span></li>
+          <li><svg class="icon icon--googlepay" aria-hidden="true"><use href="#i-googlepay"></use></svg><span class="visually-hidden">Google Pay</span></li>
         </ul>
       </div>
     </div>
@@ -70,8 +73,9 @@
 
     <form class="auth__panel" id="auth-login" role="tabpanel" aria-labelledby="auth-tab-login" action="{{ tc.links.login }}" method="post" data-auth-form="login" novalidate>
       <p class="auth__error" role="alert" hidden data-auth-error></p>
+      <input class="visually-hidden" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="field"><span class="visually-hidden">E-mail</span><input type="email" name="email" placeholder="E-mail" autocomplete="username" required></label>
-      <label class="field"><span class="visually-hidden">Пароль</span><input type="password" name="password" placeholder="Пароль" autocomplete="current-password" required></label>
+      <div class="field field--eye"><label class="visually-hidden" for="auth-password">Пароль</label><span class="field__wrap"><input type="password" id="auth-password" name="password" placeholder="Пароль" autocomplete="current-password" required><button class="field__eye" type="button" aria-label="Показати пароль" aria-pressed="false" data-eye><svg class="icon icon--eye" aria-hidden="true"><use href="#i-eye"></use></svg><svg class="icon icon--eye-off" aria-hidden="true"><use href="#i-eye-off"></use></svg></button></span></div>
       <div class="auth__row">
         <label class="check auth__check"><input type="checkbox" name="remember" checked><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Запам'ятати мене</span></label>
         <button class="auth__link" type="button" data-auth-forgot-open>Забули пароль?</button>
@@ -82,26 +86,28 @@
     <form class="auth__panel auth__forgot" id="auth-forgot" aria-label="Відновлення пароля" data-auth-forgot novalidate hidden>
       <p class="auth__note">Вкажіть e-mail, з яким реєструвались, — надішлемо посилання для створення нового пароля.</p>
       <p class="auth__error" role="alert" hidden data-auth-error></p>
+      <input class="visually-hidden" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="field"><span class="visually-hidden">E-mail</span><input type="email" name="email" placeholder="E-mail" autocomplete="username" required></label>
       <button class="btn btn--soft btn--block" type="submit">Надіслати посилання</button>
-      <p class="auth__note auth__note--ok" hidden data-auth-forgot-done>Готово! Перевірте пошту — ми надіслали посилання для зміни пароля.</p>
+      <p class="auth__note auth__note--ok" hidden data-auth-forgot-done>Якщо акаунт із таким e-mail є, ми надіслали на нього посилання для зміни пароля. Перевірте пошту, зокрема папку «Спам».</p>
       <button class="auth__link auth__back" type="button" data-auth-forgot-close>Повернутися до входу</button>
     </form>
 
     <form class="auth__panel" id="auth-register" role="tabpanel" aria-labelledby="auth-tab-register" action="{{ tc.links.register }}" method="post" data-auth-form="register" novalidate hidden>
       <p class="auth__error" role="alert" hidden data-auth-error></p>
+      <input class="visually-hidden" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <fieldset class="auth__role">
         <legend class="visually-hidden">Хто ви: покупець чи майстер?</legend>
         <label class="pill"><input type="radio" name="role" value="client" checked><span>Покупець</span></label>
         <label class="pill"><input type="radio" name="role" value="master"><span>Майстер / салон</span></label>
       </fieldset>
-      <p class="auth__note" data-role-note="client">Накопичуйте beauty coins за покупки{% if tc.info.loyalty %} — <a href="{{ tc.info.loyalty.href }}">програма лояльності</a>{% endif %}.</p>
+      <p class="auth__note" data-role-note="client">Знижка росте з кожним оплаченим замовленням{% if tc.info.loyalty %} — <a href="{{ tc.info.loyalty.href }}">система лояльності</a>{% endif %}.</p>
       <p class="auth__note" data-role-note="master" hidden>Після реєстрації надішліть документ (диплом, сертифікат) — щойно ми його перевіримо, відкриються <a href="{{ tc.info.masters.href|default('#') }}">ціни для майстрів</a>. До того діють роздрібні ціни.</p>
       <label class="field"><span class="visually-hidden">Ім’я</span><input type="text" name="firstname" placeholder="Ім’я" autocomplete="given-name" maxlength="32" required></label>
       <label class="field"><span class="visually-hidden">Прізвище</span><input type="text" name="lastname" placeholder="Прізвище" autocomplete="family-name" maxlength="32" required></label>
-      <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="telephone" placeholder="Телефон" autocomplete="tel" inputmode="tel" required pattern="[+0-9 \(\)\-]{10,19}" data-phone></label>
+      <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="telephone" placeholder="Телефон" autocomplete="tel" inputmode="tel" required data-phone></label>
       <label class="field"><span class="visually-hidden">E-mail</span><input type="email" name="email" placeholder="E-mail" autocomplete="email" required></label>
-      <label class="field"><span class="visually-hidden">Пароль</span><input type="password" name="password" placeholder="Пароль (від 4 символів)" autocomplete="new-password" minlength="4" maxlength="40" required></label>
+      <div class="field field--eye"><label class="visually-hidden" for="reg-password">Пароль</label><span class="field__wrap"><input type="password" id="reg-password" name="password" placeholder="Пароль (від 8 символів)" autocomplete="new-password" minlength="8" maxlength="40" required><button class="field__eye" type="button" aria-label="Показати пароль" aria-pressed="false" data-eye><svg class="icon icon--eye" aria-hidden="true"><use href="#i-eye"></use></svg><svg class="icon icon--eye-off" aria-hidden="true"><use href="#i-eye-off"></use></svg></button></span></div>
       <div class="auth__row">
         <label class="check auth__check auth__check--agree"><input type="checkbox" name="agree" value="1" required><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Погоджуюсь з <a href="{{ tc.info.offer.href|default('#') }}" target="_blank">умовами</a> та <a href="{{ tc.info.privacy.href|default('#') }}" target="_blank">політикою конфіденційності</a></span></label>
       </div>
@@ -118,6 +124,29 @@
   {% endif %}
 
   {{ tc.minicart }}
+
+  {% if tc.chat %}
+  <!-- ============ КНОПКА ЗВ'ЯЗКУ: часті питання + менеджер ============ -->
+  <div class="helper" data-helper>
+    <button class="helper__btn" type="button" aria-expanded="false" aria-controls="helper-panel" aria-label="Допомога: часті питання і зв’язок з менеджером" data-helper-toggle><svg class="icon icon--chat helper__open" aria-hidden="true"><use href="#i-chat"></use></svg><svg class="icon icon--close helper__close" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    <section class="helper__panel" id="helper-panel" role="dialog" aria-label="{{ tc.chat_title }}" data-helper-panel hidden>
+      <header class="helper__head">
+        <span class="helper__avatar" aria-hidden="true"><svg class="icon icon--chat" aria-hidden="true"><use href="#i-chat"></use></svg></span>
+        <div class="helper__who"><p class="helper__title">{{ tc.chat_title }}</p><p class="helper__status" data-helper-status>{{ tc.schedule }}</p></div>
+        <button class="helper__x" type="button" aria-label="Закрити" data-helper-close><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </header>
+      <div class="helper__log" role="log" aria-live="polite" data-helper-log></div>
+      <form class="helper__form" data-helper-form novalidate>
+        <input class="helper__input" type="text" name="q" placeholder="Напишіть питання" aria-label="Ваше питання" autocomplete="off" maxlength="120">
+        <button class="helper__send" type="submit" aria-label="Знайти відповідь"><svg class="icon icon--send" aria-hidden="true"><use href="#i-send"></use></svg></button>
+      </form>
+      <footer class="helper__foot">
+        {% if tc.manager %}<a class="btn btn--dark helper__manager" href="{{ tc.manager.href }}"{% if tc.manager.blank %} target="_blank" rel="noopener"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-{{ tc.manager.key }}"></use></svg>Написати менеджеру</a>{% endif %}
+        <div class="helper__links">{% for m in tc.messengers %}{% if not tc.manager or m.key != tc.manager.key %}<a class="helper__link" href="{{ m.href }}"{% if m.blank %} target="_blank" rel="noopener"{% endif %} aria-label="{{ m.label }}"><svg class="icon" aria-hidden="true"><use href="#i-{{ m.key }}"></use></svg></a>{% endif %}{% endfor %}{% for page in tc.instagram|slice(0, 1) %}<a class="helper__link" href="{{ page.href }}" target="_blank" rel="noopener" aria-label="Instagram {{ page.tag }}"><svg class="icon icon--instagram" aria-hidden="true"><use href="#i-instagram"></use></svg></a>{% endfor %}{% if tc.phones %}<a class="helper__link" href="tel:{{ tc.phones[0].tel }}" aria-label="Подзвонити {{ tc.phones[0].label }}"><svg class="icon icon--phone" aria-hidden="true"><use href="#i-phone"></use></svg></a>{% endif %}</div>
+      </footer>
+    </section>
+  </div>
+  {% endif %}
 
   <script>window.TC_OC = {base: '{{ base }}', freeShipping: {{ tc.free_shipping }}, logged: {{ tc.logged ? 'true' : 'false' }}};</script>
   <script src="{{ tc.assets }}js/vendor/lenis.min.js" defer></script>

@@ -1,0 +1,54 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="pull-right"><a href="{{ csv }}" class="btn btn-default"><i class="fa fa-download"></i> CSV для Excel</a> <a href="{{ settings }}" class="btn btn-default" data-toggle="tooltip" title="Умови програми"><i class="fa fa-cog"></i></a></div>
+      <h1>Реферальна програма</h1>
+      <ul class="breadcrumb">{% for breadcrumb in breadcrumbs %}<li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-share-alt"></i> Учасники, запрошені покупці й бонуси</h3></div>
+      <div class="panel-body">
+        <p class="text-muted">Бонуси (tiare bonus) у гривнях: 1 бонус = 1 грн. «Нараховано» — кешбек з оплачених замовлень запрошених і ручні нарахування; «Використано» — списано в оплату власних замовлень. Нарахувати чи списати вручну — картка покупця → «Транзакції».</p>
+        <form action="{{ action }}" method="get" class="form-inline" style="margin-bottom:15px" id="form-ref-search">
+          <input type="text" name="q" value="{{ q }}" placeholder="Ім’я, e-mail, телефон або код" class="form-control" style="width:300px;max-width:100%" />
+          <button type="submit" class="btn btn-primary"><i class="fa fa-search"></i> Знайти</button>
+          {% if q %}<a href="{{ action }}" class="btn btn-default">Скинути</a>{% endif %}
+        </form>
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover">
+            <thead><tr><td>Учасник</td><td>Група</td><td class="text-right">Кешбек</td><td class="text-right">Запрошених покупців</td><td class="text-right">Замовлень</td><td class="text-right">На суму, грн</td><td class="text-right">Нараховано</td><td class="text-right">Використано</td><td class="text-right">Залишок</td><td></td></tr></thead>
+            <tbody>
+              {% for r in rows %}
+              <tr>
+                <td><a href="{{ r.edit }}">{{ r.name }}</a><br><span class="text-muted">{{ r.email }}{% if r.telephone %}, {{ r.telephone }}{% endif %}</span></td>
+                <td>{{ r.customer_group }}</td>
+                <td class="text-right">{% if r.tracking %}{{ r.commission }}%{% endif %}</td>
+                <td class="text-right">{{ r.buyers }}</td>
+                <td class="text-right">{{ r.orders }}</td>
+                <td class="text-right">{{ r.total }}</td>
+                <td class="text-right text-success">{{ r.plus }}</td>
+                <td class="text-right">{{ r.minus }}</td>
+                <td class="text-right"><b>{{ r.balance }}</b></td>
+                <td class="text-right"><a href="{{ r.href }}" class="btn btn-primary btn-sm">Детально</a></td>
+              </tr>
+              {% else %}<tr><td colspan="10" class="text-center">Нікого не знайдено.</td></tr>{% endfor %}
+            </tbody>
+            {% if rows %}<tfoot><tr><td colspan="3"><b>Разом: {{ totals.members }}</b></td><td class="text-right"><b>{{ totals.buyers }}</b></td><td class="text-right"><b>{{ totals.orders }}</b></td><td class="text-right"><b>{{ totals.total }}</b></td><td class="text-right"><b>{{ totals.plus }}</b></td><td class="text-right"><b>{{ totals.minus }}</b></td><td class="text-right"><b>{{ totals.balance }}</b></td><td></td></tr></tfoot>{% endif %}
+          </table>
+        </div>
+        {{ pagination }}
+      </div>
+    </div>
+  </div>
+  <script type="text/javascript"><!--
+  // GET-форма відкидає параметри з action — додаємо запит до адреси самі
+  $('#form-ref-search').on('submit', function (e) {
+    e.preventDefault();
+    location = '{{ action|replace({'&amp;': '&'}) }}&q=' + encodeURIComponent($(this).find('input[name="q"]').val());
+  });
+  //--></script>
+</div>
+{{ footer }}

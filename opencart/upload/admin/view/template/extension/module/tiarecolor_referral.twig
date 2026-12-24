@@ -1,0 +1,39 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="pull-right"><a href="{{ member.edit }}" class="btn btn-primary"><i class="fa fa-user"></i> Картка покупця</a> <a href="{{ back }}" class="btn btn-default"><i class="fa fa-reply"></i></a></div>
+      <h1>{{ member.name }}</h1>
+      <ul class="breadcrumb">{% for breadcrumb in breadcrumbs %}<li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    <div class="row">
+      {% for s in [['Запрошених покупців', member.buyers], ['Замовлень', member.orders], ['Нараховано, грн', member.plus], ['Використано, грн', member.minus], ['Залишок, грн', member.balance]] %}
+      <div class="col-sm-4 col-md-2"><div class="well well-sm text-center"><span class="text-muted">{{ s[0] }}</span><br><b style="font-size:20px">{{ s[1] }}</b></div></div>
+      {% endfor %}
+    </div>
+    {% if member.link %}<p>Кешбек {{ member.commission }}% · посилання: <code>{{ member.link }}</code></p>{% endif %}
+    <div class="row">
+      <div class="col-md-7">
+        <div class="panel panel-default">
+          <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-shopping-cart"></i> Замовлення за посиланням</h3></div>
+          <div class="table-responsive"><table class="table table-hover" style="margin:0">
+            <thead><tr><td>№</td><td>Дата</td><td>Покупець</td><td>Статус</td><td class="text-right">Сума</td><td class="text-right">Бонус</td></tr></thead>
+            <tbody>{% for o in orders %}<tr><td><a href="{{ o.href }}">{{ o.order_id }}</a></td><td>{{ o.date }}</td><td>{{ o.buyer }}</td><td>{{ o.status }}</td><td class="text-right">{{ o.total }}</td><td class="text-right">{% if o.wait %}<span class="text-muted" title="Нарахується після оплати">{{ o.wait }} (очікує)</span>{% else %}<b>{{ o.bonus }}</b>{% endif %}</td></tr>{% else %}<tr><td colspan="6" class="text-center">Замовлень ще немає.</td></tr>{% endfor %}</tbody>
+          </table></div>
+        </div>
+      </div>
+      <div class="col-md-5">
+        <div class="panel panel-default">
+          <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-exchange"></i> Рух бонусів</h3></div>
+          <div class="table-responsive"><table class="table table-hover" style="margin:0">
+            <thead><tr><td>Дата</td><td>Операція</td><td class="text-right">Бонуси</td></tr></thead>
+            <tbody>{% for m in moves %}<tr><td>{{ m.date }}</td><td>{{ m.text }}{% if m.order %} <a href="{{ m.order }}">№{{ m.order_id }}</a>{% endif %}</td><td class="text-right {% if m.plus %}text-success{% else %}text-danger{% endif %}"><b>{{ m.amount }}</b></td></tr>{% else %}<tr><td colspan="3" class="text-center">Операцій немає.</td></tr>{% endfor %}</tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{ footer }}

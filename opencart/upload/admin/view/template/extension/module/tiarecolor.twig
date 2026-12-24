@@ -71,14 +71,14 @@
                 <div class="form-group">
                   <label class="col-sm-2 control-label" for="input-topbar">Верхня смуга</label>
                   <div class="col-sm-10">
-                    <input type="text" name="tc[topbar]" value="{{ topbar }}" placeholder="Безкоштовна доставка Новою Поштою від 2000 ₴" id="input-topbar" class="form-control" />
-                    <p class="help-block">Чорна смуга над шапкою. Порожньо — смуга не показується.</p>
+                    <input type="text" name="tc[topbar]" value="{{ topbar }}" placeholder="Безкоштовна доставка Новою Поштою від {сума}" id="input-topbar" class="form-control" />
+                    <p class="help-block">Чорна смуга над шапкою. Порожньо — смуга не показується. <b>{сума}</b> — поріг безкоштовної доставки з вкладки «Каталог і меню»: майстру підставиться його сума, решті — роздрібна.</p>
                   </div>
                 </div>
               </fieldset>
               <fieldset>
                 <legend>Месенджери</legend>
-                <p class="tc-hint">Вкажіть нік або номер — посилання на чат складеться автоматично. Показуються на сторінці «Контакти».</p>
+                <p class="tc-hint">Вкажіть нік або номер — посилання на чат складеться автоматично. Показуються на сторінці «Контакти» і в кнопці зв’язку праворуч унизу; Telegram — ще й у підвалі та як «Зв’язатися з менеджером» у кабінеті майстра.</p>
                 {% for item in messengers %}
                 <div class="form-group">
                   <label class="col-sm-2 control-label" for="input-msg-{{ item.key }}">{{ item.label }}</label>
@@ -87,8 +87,52 @@
                 {% endfor %}
               </fieldset>
               <fieldset>
-                <legend>Соцмережі</legend>
-                <p class="tc-hint">Повні посилання на сторінки. Іконки — у підвалі; Instagram — ще й у блоці «Ми в Instagram» на головній.</p>
+                <legend>Кнопка зв’язку на сайті</legend>
+                <p class="tc-hint">Кругла кнопка праворуч унизу на всіх сторінках: відповідає на часті питання й переводить у месенджер до менеджера. Питання й відповіді беруться зі сторінки «Часті питання» — <a href="{{ faq_edit }}"><b>редагувати</b></a>.</p>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-chat-status">Показувати</label>
+                  <div class="col-sm-10"><div class="checkbox"><label><input type="checkbox" name="tc[chat_status]" value="1" id="input-chat-status"{% if chat_status %} checked{% endif %}> так</label></div></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-chat-title">Заголовок</label>
+                  <div class="col-sm-10"><input type="text" name="tc[chat_title]" value="{{ chat_title }}" id="input-chat-title" class="form-control" /></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-chat-greeting">Привітання</label>
+                  <div class="col-sm-10"><textarea name="tc[chat_greeting]" rows="2" id="input-chat-greeting" class="form-control">{{ chat_greeting }}</textarea></div>
+                </div>
+                <div class="form-group{% if errors.chat_time %} has-error{% endif %}">
+                  <label class="col-sm-2 control-label">Менеджер на зв’язку</label>
+                  <div class="col-sm-10">
+                    <div class="tc-mb">{% for d in chat_days %}<label class="checkbox-inline"><input type="checkbox" name="tc[chat_days][]" value="{{ d.day }}"{% if d.on %} checked{% endif %}> {{ d.label }}</label>{% endfor %}</div>
+                    <div class="form-inline">з <input type="text" name="tc[chat_from]" value="{{ chat_from }}" class="form-control" style="width:90px" /> до <input type="text" name="tc[chat_to]" value="{{ chat_to }}" class="form-control" style="width:90px" /></div>
+                    {% if errors.chat_time %}<div class="text-danger">{{ errors.chat_time }}</div>{% endif %}
+                    <p class="help-block">У неробочий час покупець бачить, що менеджер відповість у найближчий робочий день. Решта днів — вихідні. Час — за Києвом.</p>
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Instagram</legend>
+                <p class="tc-hint">Сторінок може бути скільки завгодно: досить ніка або посилання. Перша — іконка в підвалі; усі — у блоці «Слідкуйте за нами» на головній, у підвалі й на «Контактах».</p>
+                <div class="table-responsive">
+                  <table class="table table-bordered">
+                    <thead><tr><td style="width:32%">Нік</td><td>Посилання</td><td style="width:56px"></td></tr></thead>
+                    <tbody id="ipage-rows">
+                      {% for page in instagram_pages %}{% set i = loop.index0 %}
+                      <tr data-row>
+                        <td><input type="text" name="tc[instagram_pages][{{ i }}][tag]" value="{{ page.tag }}" placeholder="@tiarecolor.ua" class="form-control" /></td>
+                        <td><input type="text" name="tc[instagram_pages][{{ i }}][href]" value="{{ page.href }}" placeholder="https://www.instagram.com/…" class="form-control" /></td>
+                        <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                    <tfoot><tr><td colspan="2"></td><td><button type="button" class="btn btn-primary" data-add="ipage" title="Додати сторінку"><i class="fa fa-plus-circle"></i></button></td></tr></tfoot>
+                  </table>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Інші соцмережі</legend>
+                <p class="tc-hint">Повні посилання на сторінки. Іконки — у підвалі. «Telegram-канал» порожній — іконка Telegram веде в чат з месенджерів вище.</p>
                 {% for item in socials %}
                 <div class="form-group">
                   <label class="col-sm-2 control-label" for="input-soc-{{ item.key }}">{{ item.label }}</label>
@@ -209,21 +253,22 @@
 
               <fieldset>
                 <legend>Instagram</legend>
-                <div class="form-group">
-                  <label class="col-sm-2 control-label" for="input-instagram-tag">Нік</label>
-                  <div class="col-sm-10"><input type="text" name="tc[instagram_tag]" value="{{ instagram_tag }}" placeholder="@tiarecolor.ua" id="input-instagram-tag" class="form-control" /><p class="help-block">Посилання — з поля Instagram на вкладці «Контакти».</p></div>
-                </div>
-                <div class="form-group">
-                  <label class="col-sm-2 control-label">Фото</label>
-                  <div class="col-sm-10">
-                    <div id="instagram-rows" class="tc-thumbs">
+                <p class="tc-hint">Фото блоку «Слідкуйте за нами». Для кожного — з якої воно сторінки (список сторінок — вкладка «Контакти») і, якщо треба, посилання на сам пост; без посилання фото веде на сторінку.</p>
+                <div class="table-responsive">
+                  <table class="table table-bordered">
+                    <thead><tr><td style="width:110px">Фото</td><td style="width:30%">Сторінка</td><td>Посилання на пост (необов’язково)</td><td style="width:56px"></td></tr></thead>
+                    <tbody id="instagram-rows">
                       {% for item in instagram %}{% set i = loop.index0 %}
-                      <div class="tc-thumb" data-row><a href="" id="thumb-insta-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[instagram][{{ i }}]" value="{{ item.image }}" id="input-insta-{{ i }}" /><button type="button" class="btn btn-danger btn-xs" data-remove title="Видалити"><i class="fa fa-times"></i></button></div>
+                      <tr data-row>
+                        <td><a href="" id="thumb-insta-{{ i }}" data-toggle="image" class="img-thumbnail"><img src="{{ item.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[instagram][{{ i }}][image]" value="{{ item.image }}" id="input-insta-{{ i }}" /></td>
+                        <td><select name="tc[instagram][{{ i }}][page]" class="form-control">{% for k, name in instagram_names %}<option value="{{ k }}"{% if k == item.page %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></td>
+                        <td><input type="text" name="tc[instagram][{{ i }}][href]" value="{{ item.href }}" placeholder="https://www.instagram.com/p/…" class="form-control" /></td>
+                        <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+                      </tr>
                       {% endfor %}
-                    </div>
-                    <button type="button" class="btn btn-primary btn-sm" data-add="insta"><i class="fa fa-plus-circle"></i> Додати фото</button>
-                    <p class="help-block">Квадратні, 300×300 і більше. На сайті — 6–8 фото.</p>
-                  </div>
+                    </tbody>
+                    <tfoot><tr><td colspan="3"><p class="help-block">404×504 px (пропорція 4:5), на сайті — 6–8 фото.</p></td><td><button type="button" class="btn btn-primary" data-add="insta" title="Додати фото"><i class="fa fa-plus-circle"></i></button></td></tr></tfoot>
+                  </table>
                 </div>
               </fieldset>
 
@@ -245,13 +290,28 @@
             <div class="tab-pane" id="tab-catalog">
               <fieldset>
                 <legend>Доставка й позначки</legend>
-                <div class="form-group{% if errors.free_shipping %} has-error{% endif %}">
-                  <label class="col-sm-2 control-label" for="input-free">Безкоштовна доставка від, ₴</label>
+                <div class="form-group{% if errors.free_shipping or errors.free_shipping_master %} has-error{% endif %}">
+                  <label class="col-sm-2 control-label">Безкоштовна доставка від, ₴</label>
                   <div class="col-sm-10">
-                    <input type="number" min="0" step="1" name="tc[free_shipping]" value="{{ free_shipping }}" id="input-free" class="form-control" />
-                    {% if errors.free_shipping %}<div class="text-danger">{{ errors.free_shipping }}</div>{% endif %}
-                    <p class="help-block">Шкала в кошику й мінікошику, текст на картці товару, вартість «Нової Пошти». 0 — безкоштовної доставки немає.</p>
+                    <div class="row">
+                      <div class="col-sm-6"><label class="control-label" for="input-free">Роздрібні покупці</label><input type="number" min="0" step="1" name="tc[free_shipping]" value="{{ free_shipping }}" id="input-free" class="form-control" />{% if errors.free_shipping %}<div class="text-danger">{{ errors.free_shipping }}</div>{% endif %}</div>
+                      <div class="col-sm-6"><label class="control-label" for="input-free-master">Майстри</label><input type="number" min="0" step="1" name="tc[free_shipping_master]" value="{{ free_shipping_master }}" id="input-free-master" class="form-control" />{% if errors.free_shipping_master %}<div class="text-danger">{{ errors.free_shipping_master }}</div>{% endif %}</div>
+                    </div>
+                    <p class="help-block">Смуга над шапкою, шкала в кошику й мінікошику, текст на картці товару, вартість «Нової Пошти» і тексти сторінок. 0 — безкоштовної доставки немає.</p>
                   </div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-volumes-one">Об'єми товару</label>
+                  <div class="col-sm-10"><div class="checkbox"><label><input type="checkbox" name="tc[volumes_one]" value="1" id="input-volumes-one"{% if volumes_one %} checked{% endif %}> у каталозі показувати однією карткою, об'єм вибирають на ній</label></div>
+                    <p class="help-block">Товари одного бренду з однаковою назвою і різним об'ємом («…, 350 мл» і «…, 1000 мл») або з однаковою «Групою об'ємів» у формі товару. У пошуку й за фільтрами видно всі об'єми.</p></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-hide-empty">Порожні розділи</label>
+                  <div class="col-sm-10"><div class="checkbox"><label><input type="checkbox" name="tc[hide_empty]" value="1" id="input-hide-empty"{% if hide_empty %} checked{% endif %}> не показувати в меню й на головній розділи й бренди, у яких ще немає товарів</label></div></div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-reviews-buyers">Відгуки про товар</label>
+                  <div class="col-sm-10"><div class="checkbox"><label><input type="checkbox" name="tc[reviews_buyers]" value="1" id="input-reviews-buyers"{% if reviews_buyers %} checked{% endif %}> можуть залишати лише зареєстровані покупці, які купили цей товар у магазині (замовлення оплачене)</label></div></div>
                 </div>
                 <div class="form-group{% if errors.new_days %} has-error{% endif %}">
                   <label class="col-sm-2 control-label" for="input-new-days">Позначка «Новинка», днів</label>
@@ -259,6 +319,17 @@
                     <input type="number" min="0" max="3650" step="1" name="tc[new_days]" value="{{ new_days }}" id="input-new-days" class="form-control" />
                     {% if errors.new_days %}<div class="text-danger">{{ errors.new_days }}</div>{% endif %}
                     <p class="help-block">Скільки днів після додавання товар позначений «Новинка». 0 — позначки немає.</p>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Пошук</legend>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-synonyms">Словник пошуку</label>
+                  <div class="col-sm-10">
+                    <textarea name="tc[search_synonyms]" rows="7" id="input-synonyms" class="form-control">{{ search_synonyms }}</textarea>
+                    <p class="help-block">Пошук сам розуміє іншу розкладку, назви брендів кирилицею (фанола → Fanola) і помилки в них. Тут — слова, які покупці пишуть інакше, ніж у назвах товарів: по одному на рядок, «як шукають = як написано на сайті».</p>
                   </div>
                 </div>
               </fieldset>
@@ -420,11 +491,11 @@
                 <div class="form-group">
                   <label class="col-sm-2 control-label">Роздрібні покупці</label>
                   <div class="col-sm-10">
-                    <table class="table table-bordered" style="max-width:520px">
-                      <thead><tr><td>Сума оплачених замовлень від, грн</td><td style="width:160px">Знижка, %</td></tr></thead>
+                    <table class="table table-bordered" style="max-width:680px">
+                      <thead><tr><td>Сума оплачених замовлень від, грн</td><td style="width:130px">Знижка, %</td><td style="width:220px">Назва рівня</td></tr></thead>
                       <tbody>
                         {% for level in discount_retail %}{% set i = loop.index0 %}
-                        <tr><td><input type="text" name="tc[discount_retail][{{ i }}][from]" value="{{ level.from }}" class="form-control" /></td><td><input type="text" name="tc[discount_retail][{{ i }}][percent]" value="{{ level.percent }}" class="form-control" /></td></tr>
+                        <tr><td><input type="text" name="tc[discount_retail][{{ i }}][from]" value="{{ level.from }}" class="form-control" /></td><td><input type="text" name="tc[discount_retail][{{ i }}][percent]" value="{{ level.percent }}" class="form-control" /></td><td><input type="text" name="tc[discount_retail][{{ i }}][name]" value="{{ level.name }}" placeholder="Рівень {{ loop.index }}" maxlength="40" class="form-control" /></td></tr>
                         {% endfor %}
                       </tbody>
                     </table>
@@ -433,15 +504,15 @@
                 <div class="form-group">
                   <label class="col-sm-2 control-label">Майстри</label>
                   <div class="col-sm-10">
-                    <table class="table table-bordered" style="max-width:520px">
-                      <thead><tr><td>Сума оплачених замовлень від, грн</td><td style="width:160px">Знижка, %</td></tr></thead>
+                    <table class="table table-bordered" style="max-width:680px">
+                      <thead><tr><td>Сума оплачених замовлень від, грн</td><td style="width:130px">Знижка, %</td><td style="width:220px">Назва рівня</td></tr></thead>
                       <tbody>
                         {% for level in discount_master %}{% set i = loop.index0 %}
-                        <tr><td><input type="text" name="tc[discount_master][{{ i }}][from]" value="{{ level.from }}" class="form-control" /></td><td><input type="text" name="tc[discount_master][{{ i }}][percent]" value="{{ level.percent }}" class="form-control" /></td></tr>
+                        <tr><td><input type="text" name="tc[discount_master][{{ i }}][from]" value="{{ level.from }}" class="form-control" /></td><td><input type="text" name="tc[discount_master][{{ i }}][percent]" value="{{ level.percent }}" class="form-control" /></td><td><input type="text" name="tc[discount_master][{{ i }}][name]" value="{{ level.name }}" placeholder="Рівень {{ loop.index }}" maxlength="40" class="form-control" /></td></tr>
                         {% endfor %}
                       </tbody>
                     </table>
-                    <p class="help-block">Для покупців групи майстрів (нижче, «Група майстрів»). Знижка рахується від ціни майстра. До першого рівня знижки немає; порожній рядок не враховується. Рівні роздрібних покупців показуються на сторінці «Програма лояльності».</p>
+                    <p class="help-block">Для покупців групи майстрів (нижче, «Група майстрів»). Знижка рахується від ціни майстра. До першого рівня знижки немає; порожній рядок не враховується. Назви рівнів (необов’язково) й самі рівні показуються на сторінці «Система лояльності» і в кабінеті.</p>
                   </div>
                 </div>
                 <div class="form-group{% if errors.discount_statuses %} has-error{% endif %}">
@@ -465,28 +536,25 @@
                 </div>
               </fieldset>
               <fieldset>
-                <legend>Beauty coins (бонусні бали)</legend>
+                <legend>Реферальна програма (tiare bonus)</legend>
+                <p class="tc-hint">Окрема від накопичувальної знижки: учасник ділиться посиланням, а з кожної оплаченої покупки запрошеного отримує кешбек бонусами на баланс. 1 tiare bonus = 1 грн; у кошику учасник ставить галочку й оплачує бонусами до 100% замовлення. <a href="{{ referrals }}"><b>Зведення по рефералах</b></a> — хто скільки запросив, нараховано, використано, залишок.</p>
                 <div class="form-group">
-                  <label class="col-sm-2 control-label" for="input-coins-status">Нараховувати</label>
+                  <label class="col-sm-2 control-label" for="input-referral-for">Хто отримує посилання</label>
                   <div class="col-sm-10">
-                    <div class="checkbox"><label><input type="checkbox" name="tc[coins_status]" value="1" id="input-coins-status"{% if coins_status %} checked{% endif %}> так, автоматично</label></div>
-                    <p class="help-block">Окремо від знижки: бали на рахунок покупця (не майстра), коли замовлення отримує статус «виконано» (Система → Налаштування → «Опції» → «Статус завершеного замовлення»). На товари з акційною ціною не нараховуються, скасування замовлення знімає бали. 1 coin = 1 грн. Історія — Покупці → редагувати покупця → «Бонусні бали».</p>
+                    <select name="tc[referral_for]" id="input-referral-for" class="form-control">
+                      <option value="masters"{% if referral_for != 'all' %} selected{% endif %}>Лише підтверджені майстри</option>
+                      <option value="all"{% if referral_for == 'all' %} selected{% endif %}>Усі зареєстровані покупці</option>
+                    </select>
                   </div>
                 </div>
-                <div class="form-group">
-                  <label class="col-sm-2 control-label">Рівні балів</label>
-                  <div class="col-sm-10">
-                    <table class="table table-bordered" style="max-width:520px">
-                      <thead><tr><td>Сума виконаних замовлень від, грн</td><td style="width:160px">Нараховується, %</td></tr></thead>
-                      <tbody>
-                        {% for level in coins_levels %}{% set i = loop.index0 %}
-                        <tr><td><input type="text" name="tc[coins_levels][{{ i }}][from]" value="{{ level.from }}" class="form-control" /></td><td><input type="text" name="tc[coins_levels][{{ i }}][percent]" value="{{ level.percent }}" class="form-control" /></td></tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                    <p class="help-block">До першого рівня бали не нараховуються. Щоб нараховувати з першої покупки — додайте рівень «від 0». Порожній рядок не враховується.</p>
-                  </div>
+              <div class="form-group{% if errors.referral_commission %} has-error{% endif %}">
+                <label class="col-sm-2 control-label" for="input-commission">Кешбек, %</label>
+                <div class="col-sm-10">
+                  <input type="text" name="tc[referral_commission]" value="{{ referral_commission }}" id="input-commission" class="form-control" />
+                  {% if errors.referral_commission %}<div class="text-danger">{{ errors.referral_commission }}</div>{% endif %}
+                  <p class="help-block">Відсоток від покупок запрошених, який нараховується бонусами. Нараховується, коли замовлення оплачене (статуси — вище, «Оплачені замовлення»), і знімається, якщо його скасують.</p>
                 </div>
+              </div>
               </fieldset>
               <fieldset>
                 <legend>Майстри</legend>
@@ -500,14 +568,6 @@
                     {% endfor %}
                   </select>
                   <p class="help-block">Покупці цієї групи бачать ціни майстра (спецціни товару для групи), кабінет майстра й реферальну програму. Підтвердження заявки переводить покупця в цю групу.</p>
-                </div>
-              </div>
-              <div class="form-group{% if errors.referral_commission %} has-error{% endif %}">
-                <label class="col-sm-2 control-label" for="input-commission">Реферальний кешбек, %</label>
-                <div class="col-sm-10">
-                  <input type="text" name="tc[referral_commission]" value="{{ referral_commission }}" id="input-commission" class="form-control" />
-                  {% if errors.referral_commission %}<div class="text-danger">{{ errors.referral_commission }}</div>{% endif %}
-                  <p class="help-block">Відсоток від покупок рефералів, який нараховується майстру на баланс. Зміна застосовується до всіх майстрів. Нараховується, коли замовлення оплачене (статуси оплачених — нижче, «Накопичувальна знижка»), і знімається, якщо його скасують.</p>
                 </div>
               </div>
               <div class="form-group">
@@ -576,7 +636,19 @@
     </tr>
   </script>
   <script type="text/template" id="tpl-insta">
-    <div class="tc-thumb" data-row><a href="" id="thumb-insta-__i__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[instagram][__i__]" value="" id="input-insta-__i__" /><button type="button" class="btn btn-danger btn-xs" data-remove title="Видалити"><i class="fa fa-times"></i></button></div>
+    <tr data-row>
+      <td><a href="" id="thumb-insta-__i__" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a><input type="hidden" name="tc[instagram][__i__][image]" value="" id="input-insta-__i__" /></td>
+      <td><select name="tc[instagram][__i__][page]" class="form-control">{% for k, name in instagram_names %}<option value="{{ k }}">{{ name }}</option>{% endfor %}</select></td>
+      <td><input type="text" name="tc[instagram][__i__][href]" value="" placeholder="https://www.instagram.com/p/…" class="form-control" /></td>
+      <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+    </tr>
+  </script>
+  <script type="text/template" id="tpl-ipage">
+    <tr data-row>
+      <td><input type="text" name="tc[instagram_pages][__i__][tag]" value="" placeholder="@tiarecolor.ua" class="form-control" /></td>
+      <td><input type="text" name="tc[instagram_pages][__i__][href]" value="" placeholder="https://www.instagram.com/…" class="form-control" /></td>
+      <td><button type="button" class="btn btn-danger" data-remove title="Видалити"><i class="fa fa-minus-circle"></i></button></td>
+    </tr>
   </script>
 
   <style>
@@ -614,8 +686,8 @@
     });
 
     // нові рядки
-    var counters = { hero: {{ hero|length }}, tile: {{ tiles|length }}, ready: {{ ready|length }}, rgroup: {{ ready_groups|length }}, insta: {{ instagram|length }} };
-    var targets = { hero: '#hero-rows', tile: '#tiles-rows', ready: '#ready-rows', rgroup: '#ready-group-rows', insta: '#instagram-rows' };
+    var counters = { hero: {{ hero|length }}, tile: {{ tiles|length }}, ready: {{ ready|length }}, rgroup: {{ ready_groups|length }}, insta: {{ instagram|length }}, ipage: {{ instagram_pages|length }} };
+    var targets = { hero: '#hero-rows', tile: '#tiles-rows', ready: '#ready-rows', rgroup: '#ready-group-rows', insta: '#instagram-rows', ipage: '#ipage-rows' };
 
     $(document).on('click', '#form-tiarecolor [data-add]', function () {
       var kind = $(this).data('add');

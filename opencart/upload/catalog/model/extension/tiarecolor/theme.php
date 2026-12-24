@@ -8,6 +8,10 @@ class ModelExtensionTiarecolorTheme extends Model {
 	private $wishlist = null;
 	private $categories = null;
 	private $masters_root = null;
+	private $volume_map = null;
+	private $volume_groups = null;
+	private $volume_hidden = array();
+	private $retail_group = null;
 
 	/* ---------- Налаштування (module_tiarecolor_settings в oc_setting; значення за замовчуванням — system/library/tiarecolor/settings.php) ---------- */
 	public function settings() {
@@ -88,6 +92,11 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return $info;
 	}
 
+	/** Назва рівня: своя з налаштувань («Silver») або «Рівень 2» */
+	public function levelName($number, $name = '') {
+		return $name !== '' ? htmlspecialchars(html_entity_decode($name, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8') : 'Рівень ' . (int)$number;
+	}
+
 	// 2.5 → «2,5»; 2 → «2»
 	public function pct($value) {
 		return rtrim(rtrim(number_format((float)$value, 2, ',', ''), '0'), ',');
@@ -118,10 +127,30 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return isset($s[$key]) ? $s[$key] : $default;
 	}
 
+	/** Поріг безкоштовної доставки, грн: у майстрів свій. Без аргументу — для поточного покупця; 0 — безкоштовної доставки немає */
+	public function freeShipping($group_id = null) {
+		$master = $group_id === null ? $this->isMaster() : (int)$group_id == (int)$this->get('master_group_id');
+
+		return (int)$this->get($master ? 'free_shipping_master' : 'free_shipping');
+	}
+
+	/** Текст верхньої смуги: {сума} → поріг безкоштовної доставки цього покупця (порогу немає — смуга не показується) */
+	public function topbar() {
+		$text = (string)$this->get('topbar');
+
+		if (!preg_match('/\{(сума|sum)\}/iu', $text)) {
+			return $text;
+		}
+
+		$free = $this->freeShipping();
+
+		return $free > 0 ? preg_replace('/\{(сума|sum)\}/iu', TiarecolorSettings::sum($free), $text) : '';
+	}
+
 	/* Доставка «Нова Пошта» без API коштує в замовленні 0: «безкоштовно» від порогу з налаштувань теми (за сумою товарів), інакше — за тарифами перевізника.
-	   Те саме правило, що в кошику й моделі доставки; для листів і сторінки замовлення в кабінеті */
-	public function shippingText($goods) {
-		$free = (int)$this->get('free_shipping');
+	   Те саме правило, що в кошику й моделі доставки; для листів і сторінки замовлення в кабінеті ($group_id — група покупця в замовленні) */
+	public function shippingText($goods, $group_id = null) {
+		$free = $this->freeShipping($group_id);
 
 		return $free && (float)$goods >= $free ? 'безкоштовно' : 'за тарифами перевізника';
 	}
@@ -168,7 +197,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$links['verify']   = $this->url->link('extension/tiarecolor/account/verify', '', true);
 		$links['wishlist'] = $this->url->link('account/wishlist', '', true);
 		$links['order']    = $this->url->link('account/order', '', true);
-		$links['reward']   = $this->url->link('account/reward', '', true);
+		$links['return_add'] = $this->url->link('account/return/add', '', true);
+		$links['sitemap']  = $this->url->link('information/sitemap');
 		$links['logout']   = $this->url->link('account/logout', '', true);
 		$links['cart']     = $this->url->link('checkout/cart');
 		$links['checkout'] = $this->url->link('checkout/checkout', '', true);
@@ -193,12 +223,22 @@ class ModelExtensionTiarecolorTheme extends Model {
 				$children = array();
 
 				foreach ($this->model_catalog_category->getCategories($category['category_id']) as $child) {
+					$total = $this->countProducts($child['category_id']);
+
+					if (!$total && $this->get('hide_empty')) {
+						continue;
+					}
+
 					$children[] = array(
 						'category_id' => $child['category_id'],
 						'name'        => $child['name'],
 						'href'        => $this->url->link('product/category', 'path=' . $category['category_id'] . '_' . $child['category_id']),
-						'total'       => $this->countProducts($child['category_id'])
+						'total'       => $total
 					);
+				}
+
+				if ($this->get('hide_empty') && !$children && !$this->countProducts($category['category_id'])) {
+					continue;
 				}
 
 				$this->categories[] = array(
@@ -249,6 +289,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		$this->load->model('catalog/category');
+		$this->load->model('catalog/product');
 		$this->load->model('tool/image');
 
 		$root = $this->model_catalog_category->getCategory($root_id);
@@ -257,11 +298,21 @@ class ModelExtensionTiarecolorTheme extends Model {
 		foreach ($this->model_catalog_category->getCategories($root_id) as $group) {
 			$children = array();
 
+			$hide = (bool)$this->get('hide_empty');
+
 			foreach ($this->model_catalog_category->getCategories($group['category_id']) as $child) {
+				if ($hide && !$this->countProducts($child['category_id'])) {
+					continue;
+				}
+
 				$children[] = array(
 					'name' => $child['name'],
 					'href' => $this->url->link('product/category', 'path=' . $root_id . '_' . $group['category_id'] . '_' . $child['category_id'])
 				);
+			}
+
+			if ($hide && !$children && !$this->countProducts($group['category_id'])) {
+				continue;
 			}
 
 			$groups[] = array(
@@ -377,6 +428,354 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return $this->customer->isLogged() && (int)$this->customer->getGroupId() == (int)$this->get('master_group_id');
 	}
 
+	/** Група роздрібних покупців (config_customer_group_id OpenCart підміняє групою того, хто увійшов, тому читаємо з бази) */
+	public function retailGroup() {
+		if ($this->retail_group === null) {
+			$query = $this->db->query("SELECT value FROM " . DB_PREFIX . "setting WHERE store_id = '0' AND `key` = 'config_customer_group_id'");
+			$this->retail_group = $query->num_rows ? (int)$query->row['value'] : 1;
+		}
+
+		return $this->retail_group;
+	}
+
+	/** Чи діє зараз акція для роздрібних покупців. Для майстра спецціна — це «ціна майстра», а не акція */
+	public function onSale($product_id) {
+		return (bool)$this->db->query("SELECT product_special_id FROM " . DB_PREFIX . "product_special WHERE product_id = '" . (int)$product_id . "' AND customer_group_id = '" . $this->retailGroup() . "' AND (date_start = '0000-00-00' OR date_start < NOW()) AND (date_end = '0000-00-00' OR date_end > NOW()) LIMIT 1")->num_rows;
+	}
+
+	/* Напис замість «В наявності», коли залишок 0: статус з товару («Очікується», «Передзамовлення»…). «В наявності» там лишається випадково */
+	public function outOfStock($status) {
+		$status = trim((string)$status);
+
+		return $status === '' || utf8_strtolower($status) == 'в наявності' ? 'Немає в наявності' : $status;
+	}
+
+	/* ---------- tiare bonus: реферальний кешбек на балансі покупця, 1 бонус = 1 грн ---------- */
+	public function bonusBalance() {
+		if (!$this->customer->isLogged() || !$this->config->get('total_credit_status')) {
+			return 0.0;
+		}
+
+		return max(0, round((float)$this->customer->getBalance(), 2));
+	}
+
+	/** Чи бере покупець участь у реферальній програмі: майстри або (налаштування теми) усі покупці */
+	public function hasReferral() {
+		return $this->customer->isLogged() && ($this->get('referral_for') == 'all' || $this->isMaster());
+	}
+
+	// 1250.5 → «1 250,50»; 1250 → «1 250»
+	public function bonusText($value) {
+		$value = round((float)$value, 2);
+
+		return number_format($value, $value == floor($value) ? 0 : 2, ',', "\xc2\xa0");
+	}
+
+	/* ---------- Об'єми: той самий товар у різних упаковках — окремі товари (свій артикул, ціна, залишок), пов'язані між собою ----------
+	   Пов'язуються самі: той самий бренд і та сама назва без об'єму («…, 350 мл» / «…, 1000 мл»). Якщо назви різні —
+	   однаковий код у полі товару «Група об'ємів». */
+	/** «Шампунь X, 350 мл» → ['Шампунь X', '350 мл', 350]; без об'єму в назві — [назва, '', 0] */
+	public function splitName($name) {
+		$plain = html_entity_decode((string)$name, ENT_QUOTES, 'UTF-8');
+		$unit = '(?:мл|л|г|гр|кг|шт|ml|l|g|kg)';
+		$one = '\d+(?:[.,]\d+)?\s*' . $unit;
+
+		// у наборах («… 350 мл + крем 100 мл») об'єм — частина назви
+		if (preg_match('/^(.{3,}?)[\s,;\-–—(]+((?:\d+\s*[×xх*]\s*)?' . $one . '(?:\s*\+\s*' . $one . ')?)\.?\)?\s*$/iu', $plain, $m) && !preg_match('/\d\s*' . $unit . '(?!\p{L})/iu', $m[1])) {
+			$parts = array();
+			$total = 0;
+			$times = 1;
+
+			if (preg_match('/^(\d+)\s*[×xх*]\s*(.+)$/iu', $m[2], $x)) {
+				$times = (int)$x[1];
+				$m[2] = $x[2];
+			}
+
+			preg_match_all('/(\d+(?:[.,]\d+)?)\s*(' . $unit . ')/iu', $m[2], $all, PREG_SET_ORDER);
+
+			foreach ($all as $part) {
+				$volume = $this->volumeText($part[1], $part[2]);
+				$parts[] = $volume[0];
+				$total += $volume[1];
+			}
+
+			return array(htmlspecialchars(trim($m[1]), ENT_QUOTES, 'UTF-8'), ($times > 1 ? $times . ' × ' : '') . implode(' + ', $parts), $total * $times);
+		}
+
+		return array($name, '', 0);
+	}
+
+	/** Відтінки товару: option_value_id → array(ean, image); таблиці ще немає — порожньо */
+	public function units($product_id) {
+		$out = array();
+
+		try {
+			foreach ($this->db->query("SELECT option_value_id, ean, image FROM `" . DB_PREFIX . "tiarecolor_unit` WHERE product_id = '" . (int)$product_id . "'")->rows as $row) {
+				$out[(int)$row['option_value_id']] = array('ean' => $row['ean'], 'image' => $row['image']);
+			}
+		} catch (Exception $e) {
+			// оновлення бази ще не виконано
+		}
+
+		return $out;
+	}
+
+	private function volumeText($number, $unit) {
+		$units = array('ml' => 'мл', 'l' => 'л', 'g' => 'г', 'гр' => 'г', 'kg' => 'кг');
+		$unit = utf8_strtolower($unit);
+		$unit = isset($units[$unit]) ? $units[$unit] : $unit;
+		$value = (float)str_replace(',', '.', $number);
+		$text = rtrim(rtrim(number_format($value, 3, ',', ''), '0'), ',');
+
+		return array($text . ' ' . $unit, $value * ($unit == 'л' || $unit == 'кг' ? 1000 : 1));
+	}
+
+	/** Об'єм товару: з назви, інакше з характеристики «Об'єм, мл» ($attribute — її текст: «350» або «350 мл») */
+	private function volumeOf($name, $attribute) {
+		$split = $this->splitName($name);
+
+		if ($split[1] === '' && preg_match('/^\s*(\d+(?:[.,]\d+)?)\s*(мл|л|г|гр|кг|шт|ml|l|g|kg)?\.?\s*$/iu', html_entity_decode((string)$attribute, ENT_QUOTES, 'UTF-8'), $m)) {
+			$volume = $this->volumeText($m[1], !empty($m[2]) ? $m[2] : 'мл');
+			$split[1] = $volume[0];
+			$split[2] = $volume[1];
+		}
+
+		return $split;
+	}
+
+	// [product_id => [volume, [[product_id, text], …]]]; кеш «product.*» OpenCart скидає сам, коли змінюють товар
+	private function volumeMap() {
+		if ($this->volume_map !== null) {
+			return $this->volume_map;
+		}
+
+		$language_id = (int)$this->config->get('config_language_id');
+		$key = 'product.tcvolumes.' . (int)$this->config->get('config_store_id') . '.' . $language_id;
+		$map = $this->cache->get($key);
+
+		if (is_array($map)) {
+			return $this->volume_map = $map;
+		}
+
+		$variants = array();
+
+		try {
+			foreach ($this->db->query("SELECT product_id, variant FROM `" . DB_PREFIX . "tiarecolor_product` WHERE variant <> ''")->rows as $row) {
+				$variants[(int)$row['product_id']] = $row['variant'];
+			}
+		} catch (Exception $e) {
+			// поля ще немає (не виконано update-13) — лишаються назви
+		}
+
+		$volumes = array();
+		$rows = $this->db->query("SELECT pa.product_id, pa.text FROM " . DB_PREFIX . "product_attribute pa JOIN " . DB_PREFIX . "attribute_description ad ON (ad.attribute_id = pa.attribute_id AND ad.language_id = pa.language_id) WHERE pa.language_id = '" . $language_id . "' AND ad.name LIKE 'Об%м%'")->rows;
+
+		foreach ($rows as $row) {
+			$volumes[(int)$row['product_id']] = $row['text'];
+		}
+
+		$groups = array();
+		$map = array();
+		$stock = array();
+		$rows = $this->db->query("SELECT p.product_id, p.manufacturer_id, p.quantity, pd.name FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . $language_id . "') JOIN " . DB_PREFIX . "product_to_store p2s ON (p2s.product_id = p.product_id AND p2s.store_id = '" . (int)$this->config->get('config_store_id') . "') WHERE p.status = '1' AND p.date_available <= NOW()")->rows;
+
+		foreach ($rows as $row) {
+			$id = (int)$row['product_id'];
+			$stock[$id] = (int)$row['quantity'] > 0;
+			$split = $this->volumeOf($row['name'], isset($volumes[$id]) ? $volumes[$id] : '');
+
+			if ($split[1] === '') {
+				continue;
+			}
+
+			$map[$id] = array($split[1], array());
+			$name = isset($variants[$id])
+				? 'v:' . utf8_strtolower(trim($variants[$id]))
+				: 'n:' . (int)$row['manufacturer_id'] . ':' . preg_replace('/[^\p{L}\p{N}]+/u', ' ', utf8_strtolower(html_entity_decode($split[0], ENT_QUOTES, 'UTF-8')));
+			$groups[trim($name)][] = array($id, $split[1], $split[2]);
+		}
+
+		foreach ($groups as $items) {
+			if (count($items) < 2) {
+				continue;
+			}
+
+			usort($items, function ($a, $b) {
+				return $a[2] < $b[2] ? -1 : ($a[2] > $b[2] ? 1 : $a[0] - $b[0]);
+			});
+
+			$list = array_map(function ($item) { return array($item[0], $item[1]); }, $items);
+
+			// картка в каталозі — найменший об'єм, що є в наявності; решта — за вибором на ній
+			$main = $items[0][0];
+
+			foreach ($items as $item) {
+				if (!empty($stock[$item[0]])) {
+					$main = $item[0];
+
+					break;
+				}
+			}
+
+			foreach ($items as $item) {
+				$map[$item[0]][1] = $list;
+
+				if ($item[0] != $main) {
+					$map[$item[0]][2] = true;
+				}
+			}
+		}
+
+		$this->cache->set($key, $map);
+
+		return $this->volume_map = $map;
+	}
+
+	/** Об'єм товару текстом («350 мл») або порожньо */
+	public function volume($product_id) {
+		$map = $this->volumeMap();
+
+		return isset($map[(int)$product_id]) ? $map[(int)$product_id][0] : '';
+	}
+
+	/* Групи об'ємів: головний товар картки => усі товари групи (головний перший, далі від меншого об'єму) */
+	private function volumeGroups() {
+		if ($this->volume_groups === null) {
+			$this->volume_groups = array();
+
+			foreach ($this->volumeMap() as $id => $row) {
+				if (empty($row[2]) && count($row[1]) > 1) {
+					$this->volume_groups[(int)$id] = array_merge(array((int)$id), array_values(array_diff(array_map('intval', array_column($row[1], 0)), array((int)$id))));
+				}
+			}
+		}
+
+		return $this->volume_groups;
+	}
+
+	/**
+	 * Умова для списків товарів (catalog/model/catalog/product.php через tiarecolor.ocmod.xml): об'єми одного товару — однією карткою.
+	 * Картка — головний об'єм; якщо він не підходить під вибраний фільтр («Об'єм: 1000 мл», ціна) або його немає в цьому розділі,
+	 * картку показує інший об'єм, що підходить. У пошуку показуються всі: там можуть шукати саме інший об'єм.
+	 */
+	public function oneVolumeSql($data) {
+		if (!$this->get('volumes_one') || !empty($data['filter_name']) || !empty($data['filter_tag']) || !$this->volumeGroups()) {
+			return '';
+		}
+
+		$join = '';
+		$where = '';
+
+		if (!empty($data['filter_category_id'])) {
+			$join .= " JOIN " . DB_PREFIX . "product_to_category p2c ON (p2c.product_id = p.product_id)";
+
+			if (!empty($data['filter_sub_category'])) {
+				$join .= " JOIN " . DB_PREFIX . "category_path cp ON (cp.category_id = p2c.category_id)";
+				$where .= " AND cp.path_id = '" . (int)$data['filter_category_id'] . "'";
+			} else {
+				$where .= " AND p2c.category_id = '" . (int)$data['filter_category_id'] . "'";
+			}
+		}
+
+		if (!empty($data['filter_manufacturer_id'])) {
+			$where .= " AND p.manufacturer_id = '" . (int)$data['filter_manufacturer_id'] . "'";
+		}
+
+		if ($this->filterSelected()) {
+			$this->load->model('extension/module/ocfilter');
+			$part = $this->model_extension_module_ocfilter->getProductSearchSQL($this->ocfilter->api->getParamsArray(), true);
+			$join .= $part['join'] ? ' ' . $part['join'] : '';
+			$where .= $part['where'] ? ' AND ' . $part['where'] : '';
+
+			if ($this->ocfilter->config('only_instock')) {
+				$where .= " AND p.quantity > '0'";
+			}
+		}
+
+		$key = md5($join . $where);
+
+		if (!isset($this->volume_hidden[$key])) {
+			$fit = null;
+
+			if ($join . $where !== '') {
+				$fit = array();
+
+				foreach ($this->db->query("SELECT DISTINCT p.product_id FROM " . DB_PREFIX . "product p" . $join . " WHERE p.status = '1' AND p.date_available <= NOW() AND p.product_id IN (" . implode(',', array_merge(...array_values($this->volumeGroups()))) . ")" . $where)->rows as $row) {
+					$fit[(int)$row['product_id']] = true;
+				}
+			}
+
+			$hidden = array();
+
+			foreach ($this->volumeGroups() as $ids) {
+				$card = false;
+
+				foreach ($ids as $id) {
+					if ($fit !== null && !isset($fit[$id])) {
+						continue;
+					}
+
+					if ($card) {
+						$hidden[] = $id;
+					}
+
+					$card = true;
+				}
+			}
+
+			$this->volume_hidden[$key] = $hidden ? " AND p.product_id NOT IN (" . implode(',', $hidden) . ")" : '';
+		}
+
+		return $this->volume_hidden[$key];
+	}
+
+	/* Чи вибрано щось у фільтрі OCFilter — і чи це список, до якого він застосовується (так само перевіряє сам OCFilter) */
+	private function filterSelected() {
+		if (!$this->registry->get('ocfilter') || !$this->ocfilter->startup() || !$this->ocfilter->api->isSelected()) {
+			return false;
+		}
+
+		foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 16) as $call) {
+			if (isset($call['file']) && preg_match('#(product/(category|manufacturer|special|search)|extension/module/ocfilter)\.php#', str_replace('\\', '/', $call['file']))) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/** Лічильники OCFilter (tiarecolor.ocmod.xml): рахують картки, а не окремі об'єми — інакше «Fanola 85», а товарів у списку 59 */
+	public function volumeCountSql() {
+		$case = '';
+
+		if ($this->get('volumes_one') && empty($this->request->get['search'])) {
+			foreach ($this->volumeGroups() as $main => $ids) {
+				foreach ($ids as $id) {
+					$case .= $id != $main ? ' WHEN ' . $id . ' THEN ' . $main : '';
+				}
+			}
+		}
+
+		return $case === '' ? "COUNT(DISTINCT p.product_id)" : "COUNT(DISTINCT CASE p.product_id" . $case . " ELSE p.product_id END)";
+	}
+
+	/** Усі об'єми товару: [[product_id, text, href, active], …]; один об'єм — порожній список */
+	public function volumes($product_id) {
+		$map = $this->volumeMap();
+		$out = array();
+
+		foreach (isset($map[(int)$product_id]) ? $map[(int)$product_id][1] : array() as $item) {
+			$out[] = array(
+				'product_id' => $item[0],
+				'text'       => $item[1],
+				'href'       => $this->url->link('product/product', 'product_id=' . $item[0]),
+				'active'     => $item[0] == (int)$product_id
+			);
+		}
+
+		return $out;
+	}
+
 	/* ---------- Обране ---------- */
 	public function wishlistIds() {
 		if ($this->wishlist === null) {
@@ -404,7 +803,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 	public function flags($product) {
 		$flags = array();
 
-		if ((float)$product['special'] > 0 && (float)$product['special'] < (float)$product['price']) {
+		// у майстра спецціна є завжди — «акція» лише тоді, коли знижка діє і для роздрібу
+		if ((float)$product['special'] > 0 && (float)$product['special'] < (float)$product['price'] && (!$this->isMaster() || $this->onSale($product['product_id']))) {
 			$flags[] = 'sale';
 		}
 
@@ -419,6 +819,13 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		return $flags;
+	}
+
+	/** Картинка замість фото, якого ще немає */
+	public function noPhoto() {
+		$own = 'catalog/tiarecolor/no-photo.png';
+
+		return is_file(DIR_IMAGE . $own) ? $own : 'placeholder.png';
 	}
 
 	/* ---------- Картка товару ---------- */
@@ -436,13 +843,13 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 		list($w, $h) = $this->imageSize('product');
 
-		$image = $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $product['image'] : 'placeholder.png';
+		$image = $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $product['image'] : $this->noPhoto();
 		$thumb = $this->model_tool_image->resize($image, $w, $h);
 
 		$price = $special = false;
 		$discount = 0;
 
-		if ($this->showPrice()) {
+		if ($this->showPrice() && (float)$product['price'] > 0) {
 			$price = $this->money($product['price'], $product['tax_class_id']);
 
 			if ((float)$product['special'] > 0 && (float)$product['special'] < (float)$product['price']) {
@@ -454,8 +861,10 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$flags = $this->flags($product);
 		$brand = isset($product['manufacturer']) ? (string)$product['manufacturer'] : '';
 
-		// у картці бренд стоїть окремим рядком — прибираємо його з назви, щоб вона не повторювалась
-		$title = $product['name'];
+		// у картці бренд і об'єм стоять окремо — прибираємо їх з назви, щоб вона не повторювалась і не обрізалась
+		$volume = $this->volume($product['product_id']);
+		$split = $this->splitName($product['name']);
+		$title = $volume !== '' && $split[1] !== '' ? $split[0] : $product['name'];
 
 		if ($brand !== '') {
 			$short = trim(preg_replace('/\s{2,}/u', ' ', str_ireplace(' ' . $brand . ' ', ' ', ' ' . $title . ' ')));
@@ -465,38 +874,57 @@ class ModelExtensionTiarecolorTheme extends Model {
 			}
 		}
 
+		$volumes = $this->volumes($product['product_id']);
+
+		if (!$volumes && $volume !== '') {
+			$volumes[] = array('product_id' => (int)$product['product_id'], 'text' => $volume, 'href' => '', 'active' => true);
+		}
+
 		$swatch = '';
+		$shades = 0;
+		$from = false;   // відтінки коштують по-різному: на картці — «від …»
 
 		$options = $this->model_catalog_product->getProductOptions($product['product_id']);
 
 		foreach ($options as $option) {
+			$shades = max($shades, count((array)$option['product_option_value']));
+
 			foreach ((array)$option['product_option_value'] as $value) {
-				if (!empty($value['image']) && is_file(DIR_IMAGE . $value['image'])) {
+				if ($swatch === '' && !empty($value['image']) && is_file(DIR_IMAGE . $value['image'])) {
 					$swatch = $this->model_tool_image->resize($value['image'], 80, 80);
-					break 2;
 				}
+
+				$from = $from || ((float)$value['price'] > 0 && $value['price_prefix'] == '+');
 			}
 		}
+
+		// ціни ще немає (закупівля є, а курсу чи націнки — ні): «Ціна за запитом», у кошик не додається
+		$no_price = (float)$product['price'] <= 0;
 
 		return array(
 			'product_id' => (int)$product['product_id'],
 			'href'       => $this->url->link('product/product', 'product_id=' . $product['product_id']),
 			'name'       => $product['name'],
 			'title'      => $title,
+			'volumes'    => $volumes,
 			'brand'      => $brand,
 			'thumb'      => $thumb,
 			'width'      => $w,
 			'height'     => $h,
 			'price'      => $price,
+			'no_price'   => $no_price,
+			'from'       => $from,
+			'shades'     => $shades > 1 ? $shades . ' ' . $this->plural($shades, 'відтінок', 'відтінки', 'відтінків') : '',
 			'special'    => $special,
 			'discount'   => $discount,
 			'rating'     => (int)$product['rating'],
 			'reviews'    => (int)$product['reviews'],
-			'new'        => in_array('new', $flags) && !$special,
-			'sale'       => (bool)$special,
+			'new'        => in_array('new', $flags) && !in_array('sale', $flags),
+			'sale'       => $special && in_array('sale', $flags),
+			'master'     => $special && $this->isMaster(),
 			'hit'        => in_array('hit', $flags),
 			'in_stock'   => (int)$product['quantity'] > 0,
-			'stock'      => (int)$product['quantity'] > 0 ? '' : $product['stock_status'],
+			'stock'      => (int)$product['quantity'] > 0 ? '' : $this->outOfStock($product['stock_status']),
 			'has_options'=> (bool)$options,
 			'swatch'     => $swatch,
 			'wishlist'   => in_array((int)$product['product_id'], $this->wishlistIds()),
@@ -554,6 +982,148 @@ class ModelExtensionTiarecolorTheme extends Model {
 		array_unshift($ids, (int)$product_id);
 
 		$this->session->data['tc_viewed'] = array_slice($ids, 0, 16);
+	}
+
+	/* ---------- Форми ---------- */
+	/**
+	 * Телефон → «+38 (067) 254-56-45»; порожньо — номер неправильний. Приймає 0671234567, 380671234567, +38 067…;
+	 * номер іншої країни — лише з «+» і кодом («+40712345678»).
+	 */
+	public function phone($value) {
+		$value = trim(html_entity_decode((string)$value, ENT_QUOTES, 'UTF-8'));
+
+		if ($value === '' || preg_match('/[^\d\s()+.\-–]/u', $value)) {
+			return '';
+		}
+
+		$digits = preg_replace('/\D/', '', $value);
+
+		if (strlen($digits) == 10 && $digits[0] == '0') {
+			$digits = '38' . $digits;
+		}
+
+		if (strlen($digits) == 12 && strpos($digits, '380') === 0) {
+			return sprintf('+38 (%s) %s-%s-%s', substr($digits, 2, 3), substr($digits, 5, 3), substr($digits, 8, 2), substr($digits, 10, 2));
+		}
+
+		if ($value[0] == '+' && strpos($digits, '380') !== 0 && $digits !== '' && $digits[0] != '0' && strlen($digits) >= 9 && strlen($digits) <= 15) {
+			return '+' . $digits;
+		}
+
+		return '';
+	}
+
+	/** Підстановки в текстах сторінок: пороги безкоштовної доставки, відсоток кешбеку, найбільша накопичувальна знижка для покупців, e-mail магазину */
+	public function textTokens() {
+		$max = 0;
+
+		foreach (TiarecolorSettings::levelRows($this->get('discount_retail', array())) as $row) {
+			$max = max($max, $row[1]);
+		}
+
+		return array(
+			'{сума}'          => TiarecolorSettings::sum($this->get('free_shipping'), 'грн'),
+			'{сума_майстрам}' => TiarecolorSettings::sum($this->get('free_shipping_master'), 'грн'),
+			'{кешбек}'        => $this->pct($this->get('referral_commission')),
+			'{знижка}'        => $this->pct($max),
+			// e-mail з налаштувань теми: в оферті й політиці він завжди той самий, що в контактах
+			'{email}'         => (string)$this->get('email')
+		);
+	}
+
+	/** Питання й відповіді зі сторінки «Часті питання»: topics [{slug, name}], items [{q, a (HTML), t: [slug, …]}] */
+	public function faq() {
+		require_once(DIR_SYSTEM . 'library/tiarecolor/pages.php');
+
+		$saved = $this->page('faq');
+		$base = $this->request->server['HTTPS'] ? $this->config->get('config_ssl') : $this->config->get('config_url');
+		$p = TiarecolorPages::prepare(TiarecolorPages::schema('faq'), $saved !== null ? $saved : TiarecolorPages::defaults('faq'), $base, function ($path) { return $path; });
+		$tokens = $this->textTokens();
+		$plain = function ($text) use ($tokens) {
+			return trim(strtr(html_entity_decode((string)$text, ENT_QUOTES, 'UTF-8'), $tokens));
+		};
+		$slugs = array();
+		$out = array('topics' => array(), 'items' => array());
+		$used = array();
+
+		foreach ($p['topics'] as $i => $topic) {
+			$name = $plain($topic['name']);
+
+			if ($name !== '' && !isset($slugs[$name])) {
+				$slugs[$name] = 't' . ($i + 1);
+			}
+		}
+
+		foreach ($p['items'] as $item) {
+			$question = $plain($item['question']);
+			$topics = array();
+
+			foreach (array($item['topic'], $item['topic2']) as $topic) {
+				$topic = $plain($topic);
+
+				if (isset($slugs[$topic])) {
+					$topics[] = $slugs[$topic];
+					$used[$slugs[$topic]] = true;
+				}
+			}
+
+			if ($question !== '') {
+				$out['items'][] = array('q' => $question, 'a' => strtr($item['answer'], $tokens), 't' => array_values(array_unique($topics)));
+			}
+		}
+
+		foreach ($slugs as $name => $slug) {
+			if (isset($used[$slug])) {
+				$out['topics'][] = array('slug' => $slug, 'name' => $name);
+			}
+		}
+
+		return $out;
+	}
+
+	/* ---------- Кнопка зв'язку: коли відповідає менеджер ---------- */
+	/** open — зараз робочий час (за Києвом); note — коли відповімо; days — «Сб, Нд — вихідні» */
+	public function workHours() {
+		$days = (array)$this->get('chat_days');
+		$from = $this->get('chat_from');
+		$to = $this->get('chat_to');
+		$short = array(1 => 'Пн', 2 => 'Вт', 3 => 'Ср', 4 => 'Чт', 5 => 'Пт', 6 => 'Сб', 7 => 'Нд');
+		$on = array(1 => 'у понеділок', 2 => 'у вівторок', 3 => 'у середу', 4 => 'у четвер', 5 => 'у п’ятницю', 6 => 'у суботу', 7 => 'у неділю');
+
+		try {
+			$now = new DateTime('now', new DateTimeZone('Europe/Kiev'));
+		} catch (Exception $e) {
+			$now = new DateTime('now');
+		}
+
+		$today = (int)$now->format('N');
+		$time = $now->format('H:i');
+		$open = in_array($today, $days) && $time >= $from && $time < $to;
+		$hour = ltrim(substr($from, 0, 2), '0') . substr($from, 2);
+		$note = '';
+
+		if (!$open && $days) {
+			if (in_array($today, $days) && $time < $from) {
+				$note = 'Відповімо сьогодні з ' . $hour . '.';
+			} else {
+				for ($i = 1; $i <= 7; $i++) {
+					$day = ($today + $i - 1) % 7 + 1;
+
+					if (in_array($day, $days)) {
+						$note = 'Відповімо ' . ($i == 1 ? 'завтра' : $on[$day]) . ' з ' . $hour . '.';
+						break;
+					}
+				}
+			}
+		}
+
+		$off = array();
+
+		foreach (array_diff(range(1, 7), $days) as $day) {
+			$off[] = $short[$day];
+		}
+
+		return array('open' => $open, 'note' => $note, 'off' => $off && $days ? implode(', ', $off) . ' — ' . (count($off) > 1 ? 'вихідні' : 'вихідний') : '');
 	}
 
 	/* ---------- Кошик: підсумки (розширення «Підсумки замовлення») ---------- */
@@ -674,27 +1244,60 @@ class ModelExtensionTiarecolorTheme extends Model {
 			$rows[] = array('title' => $total['title'], 'text' => (float)$total['value'] < 0 ? '−' . $m->money(-(float)$total['value']) : $m->money($total['value']), 'code' => $total['code']);
 		}
 
-		$free = (int)$m->get('free_shipping');
+		$free = $m->freeShipping();
 
 		if (!$shipping) {
 			$shipping = $free && $actual >= $free ? 'безкоштовно' : 'за тарифами перевізника';
 		}
+
+		// майстру різниця з роздрібом — це «ціна майстра» (якщо вона діє: набрано мінімальну суму), а не акція
+		$state = isset($this->cart->tcMaster) ? $this->cart->tcMaster : null;
+		$master = $this->isMaster() && (!$state || !empty($state['applied']));
 
 		return array(
 			'items'      => $items,
 			'count'      => $count,
 			'regular'    => $m->money($regular),
 			'discount'   => $regular - $actual > 0.009 ? '−' . $m->money($regular - $actual) : '',
+			'discount_title' => $master ? 'Знижка майстра' : 'Знижка за акціями',
+			'is_master'  => $master,
+			'bonus'      => $this->bonusBlock($result),
 			'shipping'   => $shipping,
 			'rows'       => $rows,
 			'total'      => $m->money($result['total']),
 			'total_value'=> $result['total'],
 			'goods_total'=> $m->money($result['total'] - $ship_value),   // без доставки — для мінікошика
+			'goods_value'=> $result['total'] - $ship_value,
 			'count_text' => $count . ' ' . $this->plural($count, 'товар', 'товари', 'товарів'),
 			'ship_left'  => $free && $actual < $free ? $m->money($free - $actual) : '',
 			'ship_pct'   => $free ? min(100, (int)round($actual * 100 / $free)) : 100,
 			'free'       => $free,
 			'master_note'=> $this->masterNote()
+		);
+	}
+
+	/** Блок «Використати tiare bonus»: null — балансу немає; used — галочка стоїть, amount — скільки спишеться */
+	private function bonusBlock($result) {
+		$balance = $this->bonusBalance();
+
+		if ($balance < 0.01) {
+			return null;
+		}
+
+		$used = !empty($this->session->data['tc_bonus']);
+		$amount = 0;
+		$total = (float)$result['total'];
+
+		foreach ($result['totals'] as $row) {
+			if ($row['code'] == 'credit') {
+				$amount = -(float)$row['value'];
+			}
+		}
+
+		return array(
+			'balance' => $this->bonusText($balance),
+			'used'    => $used,
+			'amount'  => $this->bonusText($used ? $amount : min($balance, $total))
 		);
 	}
 
@@ -770,9 +1373,51 @@ class ModelExtensionTiarecolorTheme extends Model {
 					$next = $p['href'];
 				}
 			}
+
+			$pages = $this->pagerWindow($pages, $current, $m);
 		}
 
 		return array('pages' => $pages, 'prev' => $prev, 'next' => $next);
+	}
+
+	/* Багато сторінок → «1 … 4 5 6 … 57»: перша, остання й сусідні з поточною */
+	private function pagerWindow($pages, $current, $links) {
+		$known = array();
+		$last = 0;
+
+		foreach ($pages as $page) {
+			$known[$page['num']] = $page;
+			$last = max($last, $page['num']);
+		}
+
+		// остання сторінка — у посиланні «>|», його в списку номерів немає
+		$pattern = '';
+
+		foreach ($links as $row) {
+			if ($row[2] !== '' && preg_match('/^(.*[?&;]page=)(\d+)(.*)$/', $row[2], $x)) {
+				$last = max($last, (int)$x[2]);
+				$pattern = $x;
+			}
+		}
+
+		if ($last <= 7 || !$current || !$pattern) {
+			return $pages;
+		}
+
+		$from = max(2, min($current - 1, $last - 4));
+		$to = min($last - 1, max($current + 1, 5));
+		$out = array();
+
+		foreach (array_merge(array(1), range($from, $to), array($last)) as $i => $num) {
+			if ($out && $num - $before > 1) {
+				$out[] = array('gap' => true);
+			}
+
+			$out[] = isset($known[$num]) ? $known[$num] : array('num' => $num, 'href' => $num == 1 ? preg_replace('/[?&](?:amp;)?$/', '', preg_replace('/page=$/', '', $pattern[1])) . $pattern[3] : $pattern[1] . $num . $pattern[3], 'active' => $num == $current);
+			$before = $num;
+		}
+
+		return $out;
 	}
 
 	/* «Показано з 1 по 8 з 19 (всього 3 сторінок)» → [1, 8, 19, 3] незалежно від мовного пакета */

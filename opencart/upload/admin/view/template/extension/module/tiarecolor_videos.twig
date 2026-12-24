@@ -1,0 +1,60 @@
+{{ header }}{{ column_left }}
+<div id="content" class="tc-videos">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="pull-right"><a href="{{ blog }}" target="_blank" class="btn btn-default"><i class="fa fa-external-link"></i> Блог на сайті</a></div>
+      <h1>Відео</h1>
+      <ul class="breadcrumb">{% for breadcrumb in breadcrumbs %}<li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    <div id="tc-alert">{% if success %}<div class="alert alert-success alert-dismissible"><i class="fa fa-check-circle"></i> {{ success }} <button type="button" class="close" data-dismiss="alert">&times;</button></div>{% endif %}</div>
+    <div class="alert alert-info"><i class="fa fa-info-circle"></i> Відео показуються в розділі «Навчання та гайди»: кнопки над статтями, блоки з останніми відео внизу сторінки й окремі сторінки з усіма відео. Розділ з’являється, щойно в ньому є хоча б одне увімкнене відео.</div>
+    {% for group in groups %}
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <div class="pull-right">{% if group.rows %}<a href="{{ group.view }}" target="_blank" class="btn btn-default btn-sm"><i class="fa fa-external-link"></i> На сайті</a> {% endif %}{% if can_modify %}<a href="{{ group.add }}" class="btn btn-primary btn-sm"><i class="fa fa-plus"></i> Додати відео</a>{% endif %}</div>
+        <h3 class="panel-title" style="line-height:30px"><i class="fa fa-video-camera"></i> {{ group.name }}</h3>
+      </div>
+      <div class="panel-body">
+        {% if group.rows %}
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover" style="margin:0">
+            <thead><tr><td style="width:130px">Обкладинка</td><td>Назва</td><td style="width:170px">Джерело</td><td style="width:90px">Порядок</td><td style="width:110px">Статус</td><td style="width:110px">Додано</td><td style="width:110px"></td></tr></thead>
+            <tbody>{% for v in group.rows %}
+              <tr data-video="{{ v.video_id }}">
+                <td>{% if v.thumb %}<img src="{{ v.thumb }}" alt="" style="max-width:110px;max-height:110px;border-radius:4px" />{% else %}<span class="text-muted">немає</span>{% endif %}</td>
+                <td><a href="{{ v.edit }}"><b>{{ v.title }}</b></a>{% if v.author %}<br><span class="text-muted">{{ v.author }}</span>{% endif %}</td>
+                <td>{% if v.bad %}<span class="text-danger">{{ v.source }}</span>{% else %}{{ v.source }}{% endif %}{% if v.time %}<br><span class="text-muted">{{ v.time }}</span>{% endif %}</td>
+                <td>{{ v.sort_order }}</td>
+                <td>{% if v.status %}<span class="label label-success">На сайті</span>{% else %}<span class="label label-default">Приховано</span>{% endif %}</td>
+                <td>{{ v.date }}</td>
+                <td class="text-right"><a href="{{ v.edit }}" class="btn btn-primary btn-sm" title="Редагувати"><i class="fa fa-pencil"></i></a>{% if can_modify %} <button type="button" class="btn btn-danger btn-sm" title="Видалити" data-delete><i class="fa fa-trash-o"></i></button>{% endif %}</td>
+              </tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}<p class="text-muted" style="margin:0">Поки порожньо — на сайті цього розділу не видно.</p>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <script type="text/javascript"><!--
+  $('.tc-videos [data-delete]').on('click', function () {
+    var $row = $(this).closest('tr');
+
+    if (!confirm('Видалити відео «' + $.trim($row.find('b').text()) + '»? Завантажений файл теж видалиться.')) {
+      return;
+    }
+
+    $.post('{{ delete|replace({'&amp;': '&'}) }}', { video_id: $row.data('video') }, function (json) {
+      if (json['error']) {
+        $('#tc-alert').html($('<div class="alert alert-danger"></div>').text(json['error']));
+      } else {
+        location.reload();
+      }
+    }, 'json');
+  });
+  //--></script>
+</div>
+{{ footer }}

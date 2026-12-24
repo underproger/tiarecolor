@@ -22,8 +22,9 @@
             <div class="form-grid">
               <label class="field"><span class="field__label">Ім’я</span><input type="text" name="firstname" value="{{ tc_acc.form.firstname }}" autocomplete="given-name" maxlength="32" required></label>
               <label class="field"><span class="field__label">Прізвище</span><input type="text" name="lastname" value="{{ tc_acc.form.lastname }}" autocomplete="family-name" maxlength="32" required></label>
-              <label class="field"><span class="field__label">Телефон</span><input type="tel" name="telephone" value="{{ tc_acc.form.telephone }}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone pattern="[+0-9 \(\)\-]{10,19}"></label>
+              <label class="field"><span class="field__label">Телефон</span><input type="tel" name="telephone" value="{{ tc_acc.form.telephone }}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone></label>
               <label class="field"><span class="field__label">Email</span><input type="email" name="email" value="{{ tc_acc.form.email }}" autocomplete="email" required></label>
+              <label class="check acc-form__news"><input type="checkbox" name="newsletter" value="1"{% if tc_acc.form.newsletter %} checked{% endif %}><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Отримувати листи про новинки, акції та навчання</span></label>
               <button class="btn btn--soft btn--block acc-form__btn" type="submit">Зберегти</button>
             </div>
           </form>
@@ -31,8 +32,8 @@
             <h3 class="acc-card__subtitle">Зміна пароля</h3>
             <p class="auth__error" role="alert" hidden data-form-error></p>
             <div class="form-grid">
-              <label class="field"><span class="field__label">Новий пароль</span><input type="password" name="password" placeholder="******" autocomplete="new-password" minlength="4" maxlength="40" required></label>
-              <label class="field"><span class="field__label">Повторіть пароль</span><input type="password" name="password2" placeholder="******" autocomplete="new-password" minlength="4" maxlength="40" required></label>
+              <div class="field field--eye"><label class="field__label" for="acc-password">Новий пароль</label><span class="field__wrap"><input type="password" id="acc-password" name="password" placeholder="Від 8 символів" autocomplete="new-password" minlength="8" maxlength="40" required><button class="field__eye" type="button" aria-label="Показати пароль" aria-pressed="false" data-eye><svg class="icon icon--eye" aria-hidden="true"><use href="#i-eye"></use></svg><svg class="icon icon--eye-off" aria-hidden="true"><use href="#i-eye-off"></use></svg></button></span></div>
+              <div class="field field--eye"><label class="field__label" for="acc-password2">Повторіть пароль</label><span class="field__wrap"><input type="password" id="acc-password2" name="password2" placeholder="Ще раз той самий" autocomplete="new-password" minlength="8" maxlength="40" required><button class="field__eye" type="button" aria-label="Показати пароль" aria-pressed="false" data-eye><svg class="icon icon--eye" aria-hidden="true"><use href="#i-eye"></use></svg><svg class="icon icon--eye-off" aria-hidden="true"><use href="#i-eye-off"></use></svg></button></span></div>
               <button class="btn btn--outline btn--block acc-form__btn" type="submit">Оновити пароль</button>
             </div>
           </form>

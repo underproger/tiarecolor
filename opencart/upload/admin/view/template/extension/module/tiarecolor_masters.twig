@@ -50,7 +50,10 @@
                 </td>
                 <td>
                   {% for file in request.files %}
-                  <a href="{{ file.href }}"><i class="fa fa-{% if file.name|lower ends with '.pdf' %}file-pdf-o{% else %}file-image-o{% endif %}"></i> {{ file.name }}</a><br>
+                  <div class="tc-doc">
+                    <a href="{{ file.href }}" target="_blank" class="tc-doc__view" title="Відкрити"{% if file.image %} data-doc="{{ file.href }}"{% endif %}>{% if file.image %}<img src="{{ file.href }}" alt="" loading="lazy">{% else %}<i class="fa fa-file-pdf-o"></i>{% endif %}</a>
+                    <span><a href="{{ file.href }}" target="_blank"{% if file.image %} data-doc="{{ file.href }}"{% endif %}>{{ file.name }}</a><br><a href="{{ file.download }}" class="text-muted"><i class="fa fa-download"></i> завантажити</a></span>
+                  </div>
                   {% else %}<span class="text-muted">—</span>{% endfor %}
                 </td>
                 <td>
@@ -105,10 +108,24 @@
     .tc-masters .nav-tabs { margin-bottom: 15px; }
     .tc-masters .tc-badge-wait { background: #d9534f; }
     .tc-masters td .btn { margin: 2px 0; }
+    .tc-doc { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; word-break: break-word; }
+    .tc-doc__view { flex: none; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border: 1px solid #ddd; border-radius: 4px; overflow: hidden; background: #fafafa; font-size: 26px; color: #c0392b; }
+    .tc-doc__view img { width: 100%; height: 100%; object-fit: cover; }
+    #modal-doc img { display: block; max-width: 100%; max-height: 80vh; margin: 0 auto; }
   </style>
+  <div class="modal fade" id="modal-doc" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Документ</h4></div><div class="modal-body"><img src="" alt=""></div></div></div></div>
   <script type="text/javascript"><!--
   (function () {
     var current = 0;
+
+    // фото документа — у вікні поверх списку, PDF — у новій вкладці
+    $('[data-doc]').on('click', function (e) {
+      if (e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      $('#modal-doc img').attr('src', $(this).data('doc'));
+      $('#modal-doc .modal-title').text($.trim($(this).closest('.tc-doc').find('span a').first().text()));
+      $('#modal-doc').modal('show');
+    });
 
     function send(url, data, $btn) {
       $.ajax({

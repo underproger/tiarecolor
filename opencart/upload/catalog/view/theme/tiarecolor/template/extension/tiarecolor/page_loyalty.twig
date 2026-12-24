@@ -11,25 +11,31 @@
       {% if p.button %}<a class="btn {{ btn_class }}" href="{{ p.href }}">{{ p.button }}</a>{% endif %}
     </div>
   </section>
-  {% if p.steps %}<section class="loy-section">
+  {% if x.tables and p.referral_label and p.levels_label %}<nav class="loy-programs" aria-label="Програми">
+    <a class="loy-program" href="#referral"><span class="loy-program__icon"><svg class="icon icon--loy-userplus" aria-hidden="true"><use href="#i-loy-userplus"></use></svg></span><span class="loy-program__body"><b>{{ p.referral_label }}</b>{% if p.referral_short %}<span>{{ p.referral_short }}</span>{% endif %}</span></a>
+    <a class="loy-program" href="#levels"><span class="loy-program__icon"><svg class="icon icon--loy-calendar" aria-hidden="true"><use href="#i-loy-calendar"></use></svg></span><span class="loy-program__body"><b>{{ p.levels_label }}</b>{% if p.levels_short %}<span>{{ p.levels_short }}</span>{% endif %}</span></a>
+  </nav>{% endif %}
+  {% if p.steps or p.terms %}<section class="loy-section loy-section--ref" id="referral">
     {% if p.steps_title %}<h2 class="loy-title">{{ p.steps_title }}</h2>{% endif %}
-    <ol class="info-steps loy-steps{% if p.steps|length != 3 %} info-steps--auto{% endif %}">{% for step in p.steps %}{% if not loop.first %}<li class="info-steps__arrow" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></li>{% endif %}<li class="loy-step"><span class="info-step__num loy-step__num">{{ '%02d'|format(loop.index) }}</span>{% if step.icon %}<svg class="icon icon--{{ step.icon }}" aria-hidden="true"><use href="#i-{{ step.icon }}"></use></svg>{% endif %}<h3 class="loy-step__title">{{ step.title }}</h3>{% if step.text %}<p>{{ step.text }}</p>{% endif %}</li>{% endfor %}</ol>
+    {% if p.steps_lead %}<p class="loy-lead">{{ p.steps_lead }}</p>{% endif %}
+    {% if p.steps %}<ol class="info-steps loy-steps{% if p.steps|length != 3 %} info-steps--auto{% endif %}">{% for step in p.steps %}{% if not loop.first %}<li class="info-steps__arrow" aria-hidden="true"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></li>{% endif %}<li class="loy-step"><span class="info-step__num loy-step__num">{{ '%02d'|format(loop.index) }}</span>{% if step.icon %}<svg class="icon icon--{{ step.icon }}" aria-hidden="true"><use href="#i-{{ step.icon }}"></use></svg>{% endif %}<h3 class="loy-step__title">{{ step.title }}</h3>{% if step.text %}<p>{{ step.text }}</p>{% endif %}</li>{% endfor %}</ol>{% endif %}
+    {% if p.terms %}{% if p.terms_title %}<h3 class="loy-subtitle">{{ p.terms_title }}</h3>{% endif %}
+    {% if p.terms_lead %}<p class="loy-lead">{{ p.terms_lead }}</p>{% endif %}
+    <ul class="loy-terms">{% for term in p.terms %}<li class="loy-term">{% if term.icon %}<svg class="icon icon--{{ term.icon }}" aria-hidden="true"><use href="#i-{{ term.icon }}"></use></svg>{% endif %}<h4 class="loy-term__title">{{ term.title }}</h4>{% if term.text %}<p>{{ term.text }}</p>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    <p class="loy-who">{% if x.masters_only %}{% if x.tc.is_master %}Ваше персональне посилання — у кабінеті, розділ <a href="{{ x.referrals }}">«Реферальна програма»</a>.{% else %}Персональне посилання отримують майстри після підтвердження документів. <a href="{{ x.tc.masters_cta.href }}"{% if x.tc.masters_cta.auth %} data-auth-open="register-master"{% endif %}>Стати майстром</a>{% endif %}{% elseif x.tc.logged %}Ваше персональне посилання — у кабінеті, розділ <a href="{{ x.referrals }}">«Реферальна програма»</a>.{% else %}Персональне посилання з’являється в кабінеті одразу після реєстрації. <a href="{{ x.tc.links.register }}" data-auth-open="register">Зареєструватися</a>{% endif %}</p>
   </section>{% endif %}
-  {% if x.levels %}<section class="loy-section">
+  {% if x.tables %}<section class="loy-section loy-section--levels" id="levels">
     {% if p.levels_title %}<h2 class="loy-title">{{ p.levels_title }}</h2>{% endif %}
-    <ol class="loy-levels" style="--n: {{ x.levels|length }}">
-      {% for level in x.levels %}
+    {% if p.levels_lead %}<p class="loy-lead">{{ p.levels_lead }}</p>{% endif %}
+    {% for table in x.tables %}{% if x.tables|length > 1 %}<h3 class="loy-subtitle">{{ table.title }}</h3>{% endif %}
+    <ol class="loy-levels" style="--n: {{ table.levels|length }}">
+      {% for level in table.levels %}
       <li class="loy-level loy-level--{{ loop.index > 5 ? 5 : loop.index }}">
-        <h3 class="loy-level__name">Рівень {{ loop.index }}</h3>
+        <h4 class="loy-level__name">{{ level.name }}</h4>
         <p class="loy-level__range">{{ level.range }}</p>
         <p class="loy-level__pct">{{ level.percent }}&nbsp;%{% if p.levels_word %}<span>{{ p.levels_word }}</span>{% endif %}</p>
       </li>
       {% endfor %}
-    </ol>
-  </section>{% endif %}
-  {% if p.terms or p.terms_title %}<section class="loy-section">
-    {% if p.terms_title %}<h2 class="loy-title">{{ p.terms_title }}</h2>{% endif %}
-    {% if p.terms_lead %}<p class="loy-lead">{{ p.terms_lead }}</p>{% endif %}
-    {% if p.terms %}<ul class="loy-terms">{% for term in p.terms %}<li class="loy-term">{% if term.icon %}<svg class="icon icon--{{ term.icon }}" aria-hidden="true"><use href="#i-{{ term.icon }}"></use></svg>{% endif %}<h3 class="loy-term__title">{{ term.title }}</h3>{% if term.text %}<p>{{ term.text }}</p>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    </ol>{% endfor %}
   </section>{% endif %}
 </div>

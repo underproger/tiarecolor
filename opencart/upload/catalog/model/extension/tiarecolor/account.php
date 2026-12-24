@@ -2,8 +2,8 @@
 /**
  * Tiarecolor — дані кабінету покупця й майстра: меню, статистика, замовлення, адреси, реферальна програма, верифікація.
  * Майстер — покупець у групі master_group_id (налаштування теми). Реферальна програма — стандартна партнерська програма
- * OpenCart (oc_customer_affiliate, комісія в замовленні), бонуси майстра — баланс транзакцій (списується в кошику як «кредит магазину»),
- * beauty coins покупця — бонусні бали OpenCart.
+ * OpenCart (oc_customer_affiliate, комісія в замовленні), tiare bonus — баланс транзакцій покупця (списується в кошику за галочкою).
+ * Програма доступна майстрам або, якщо так вибрано в налаштуваннях теми, усім покупцям.
  */
 class ModelExtensionTiarecolorAccount extends Model {
 	private $customer_info = null;
@@ -107,8 +107,8 @@ class ModelExtensionTiarecolorAccount extends Model {
 				array('Огляд майстра', $links['account'], array('account/account')),
 				array('Замовлення за спец-цінами', $links['order'], array('account/order', 'account/order/info')),
 				array('Обране', $links['wishlist'], array('account/wishlist')),
-				array('Реферали', $this->url->link('extension/tiarecolor/account/referrals', '', true), array('extension/tiarecolor/account/referrals')),
-				array('Бонуси', $this->url->link('account/transaction', '', true), array('account/transaction')),
+				array('Реферальна програма', $this->url->link('extension/tiarecolor/account/referrals', '', true), array('extension/tiarecolor/account/referrals')),
+				array('Tiare bonus', $this->url->link('account/transaction', '', true), array('account/transaction')),
 				array('Статус і верифікація', $this->url->link('extension/tiarecolor/account/verify', '', true), array('extension/tiarecolor/account/verify')),
 				array('Особисті дані', $this->url->link('account/edit', '', true), array('account/edit', 'account/password')),
 				array('Адреси доставки', $this->url->link('account/address', '', true), array('account/address'))
@@ -120,8 +120,10 @@ class ModelExtensionTiarecolorAccount extends Model {
 				array('Обране', $links['wishlist'], array('account/wishlist')),
 				array('Особисті дані', $this->url->link('account/edit', '', true), array('account/edit', 'account/password')),
 				array('Адреси доставки', $this->url->link('account/address', '', true), array('account/address')),
-				array('Beauty coins', $links['reward'], array('account/reward')),
-				array('Програма лояльності', $info_link('loyalty'), array()),
+				array('Реферальна програма', $this->theme()->hasReferral() ? $this->url->link('extension/tiarecolor/account/referrals', '', true) : '', array('extension/tiarecolor/account/referrals')),
+				// бонуси: учасникам реферальної програми або якщо на балансі щось є
+				array('Tiare bonus', $this->theme()->hasReferral() || $this->theme()->bonusBalance() > 0 ? $this->url->link('account/transaction', '', true) : '', array('account/transaction')),
+				array('Система лояльності', $info_link('loyalty'), array()),
 				array('Стати майстром', $this->url->link('extension/tiarecolor/account/verify', '', true), array('extension/tiarecolor/account/verify'))
 			);
 		}
@@ -294,13 +296,6 @@ class ModelExtensionTiarecolorAccount extends Model {
 		$row = $this->db->query("SELECT SUM(IF(amount > 0, amount, 0)) AS plus, SUM(IF(amount < 0, -amount, 0)) AS minus, SUM(amount) AS balance FROM " . DB_PREFIX . "customer_transaction WHERE customer_id = '" . $cid . "'")->row;
 
 		return array('plus' => (float)$row['plus'], 'minus' => (float)$row['minus'], 'balance' => (float)$row['balance']);
-	}
-
-	public function rewardStats() {
-		$cid = (int)$this->customer->getId();
-		$row = $this->db->query("SELECT SUM(IF(points > 0, points, 0)) AS plus, SUM(IF(points < 0, -points, 0)) AS minus, SUM(points) AS balance FROM " . DB_PREFIX . "customer_reward WHERE customer_id = '" . $cid . "'")->row;
-
-		return array('plus' => (int)$row['plus'], 'minus' => (int)$row['minus'], 'balance' => (int)$row['balance']);
 	}
 
 	public function translit($s) {

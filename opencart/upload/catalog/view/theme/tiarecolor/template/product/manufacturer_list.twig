@@ -1,0 +1,24 @@
+{{ header }}
+  <main id="main" class="info-page">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлібні крихти">
+        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
+          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        </ol>
+      </nav>
+    </div>
+    <div class="info">
+      <header class="info-head info-head--center">
+        <h1 class="info-head__title">Бренди</h1>
+        <p class="info-head__sub">Професійна косметика для волосся, яку ми постачаємо офіційно.</p>
+      </header>
+      {% if brands %}<ul class="brand-grid">{% for b in brands %}
+        <li><a class="brand-card" href="{{ b.href }}">
+          <span class="brand-card__logo">{% if b.src %}<img src="{{ b.src }}" alt="{{ b.name }}" loading="lazy">{% else %}<span class="brand-card__text">{{ b.name }}</span>{% endif %}</span>
+          <span class="brand-card__name">{{ b.name }}</span>
+          <span class="brand-card__count">{{ b.count }}</span>
+        </a></li>{% endfor %}
+      </ul>{% else %}<p class="acc-empty-text">Список брендів скоро з’явиться.</p>{% endif %}
+    </div>
+{{ footer }}

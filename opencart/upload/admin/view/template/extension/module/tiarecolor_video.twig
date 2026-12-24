@@ -1,0 +1,166 @@
+{{ header }}{{ column_left }}
+<div id="content" class="tc-video">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="pull-right">
+        <button type="submit" form="form-video" class="btn btn-primary" data-toggle="tooltip" title="Зберегти"><i class="fa fa-save"></i></button>
+        <a href="{{ cancel }}" class="btn btn-default" data-toggle="tooltip" title="Скасувати"><i class="fa fa-reply"></i></a>
+      </div>
+      <h1>{% if video_id %}Відео: {{ title }}{% else %}Нове відео{% endif %}</h1>
+      <ul class="breadcrumb">{% for breadcrumb in breadcrumbs %}<li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    {% if errors %}<div class="alert alert-danger"><i class="fa fa-exclamation-circle"></i> {{ errors.warning ? errors.warning : 'Перевірте поля форми.' }}</div>{% endif %}
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-pencil"></i> Дані відео</h3></div>
+      <div class="panel-body">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-video" class="form-horizontal">
+          <div class="form-group">
+            <label class="col-sm-2 control-label" for="input-type">Розділ</label>
+            <div class="col-sm-10"><select name="type" id="input-type" class="form-control">{% for t in types %}<option value="{{ t.key }}"{% if t.key == type %} selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
+          </div>
+          <div class="form-group required{% if errors.title %} has-error{% endif %}">
+            <label class="col-sm-2 control-label" for="input-title">Назва</label>
+            <div class="col-sm-10"><input type="text" name="title" value="{{ title }}" id="input-title" maxlength="200" class="form-control" />{% if errors.title %}<div class="text-danger">{{ errors.title }}</div>{% endif %}</div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label" for="input-author">Автор</label>
+            <div class="col-sm-10"><input type="text" name="author" value="{{ author }}" id="input-author" maxlength="120" placeholder="Ім’я майстра, місто або салон" class="form-control" /><p class="help-block">Для відео-відгуків — хто говорить. Необов’язково.</p></div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label" for="input-text">Короткий опис</label>
+            <div class="col-sm-10"><textarea name="text" rows="3" id="input-text" class="form-control">{{ text }}</textarea></div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Відео</label>
+            <div class="col-sm-10">
+              <label class="radio-inline"><input type="radio" name="source" value="link"{% if source != 'file' %} checked{% endif %}> Посилання</label>
+              <label class="radio-inline"><input type="radio" name="source" value="file"{% if source == 'file' %} checked{% endif %}> Файл</label>
+            </div>
+          </div>
+          <div class="form-group{% if errors.link %} has-error{% endif %}" data-source="link">
+            <label class="col-sm-2 control-label" for="input-link">Посилання</label>
+            <div class="col-sm-10"><input type="text" name="link" value="{{ link }}" id="input-link" placeholder="https://www.youtube.com/watch?v=…" class="form-control" />{% if errors.link %}<div class="text-danger">{{ errors.link }}</div>{% endif %}<p class="help-block">YouTube (зокрема Shorts), Vimeo, Instagram (reels або пост), TikTok, Facebook. Відео на YouTube не займає місця на хостингу — для довгих уроків це найкращий варіант.</p></div>
+          </div>
+          <div class="form-group{% if errors.file %} has-error{% endif %}" data-source="file">
+            <label class="col-sm-2 control-label" for="input-upload">Файл mp4 / webm</label>
+            <div class="col-sm-10">
+              <input type="file" id="input-upload" accept="video/mp4,video/webm,.mp4,.webm,.m4v" class="form-control" />
+              <input type="hidden" name="file" value="{{ file }}" id="input-file" />
+              <div class="progress" id="tc-progress" style="margin:10px 0 0;display:none"><div class="progress-bar progress-bar-striped active" style="width:0"></div></div>
+              <div id="tc-upload-note" class="help-block"></div>
+              {% if errors.file %}<div class="text-danger">{{ errors.file }}</div>{% endif %}
+              <video id="tc-preview" controls playsinline preload="metadata" style="display:{% if file_url %}block{% else %}none{% endif %};max-width:420px;max-height:320px;margin-top:10px;border-radius:6px;background:#000"{% if file_url %} src="{{ file_url }}"{% endif %}></video>
+              <p class="help-block">До {{ (max / 1048576)|round }} МБ. Файл вантажиться частинами, тому обмеження хостингу не заважає; не закривайте сторінку до кінця. Відео з iPhone (.mov) спершу збережіть як mp4.</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label">Обкладинка</label>
+            <div class="col-sm-10">
+              <a href="" id="thumb-poster" data-toggle="image" class="img-thumbnail"><img src="{{ thumb }}" alt="" style="max-width:240px;max-height:240px" data-placeholder="{{ placeholder }}" id="tc-poster-img" /></a>
+              <input type="hidden" name="poster" value="{{ poster }}" id="input-poster" />
+              <div data-source="file" style="margin-top:8px"><button type="button" class="btn btn-default btn-sm" id="button-frame"><i class="fa fa-camera"></i> Взяти кадр, що зараз у плеєрі</button></div>
+              <p class="help-block">Навчальне відео — горизонтальна, від 960×540; відео-відгук — вертикальна, від 540×960. Для файлу кадр підставиться сам, для YouTube — обкладинка звідти; для Instagram і TikTok завантажте фото.</p>
+            </div>
+          </div>
+          <input type="hidden" name="duration" value="{{ duration }}" id="input-duration" />
+          <div class="form-group">
+            <label class="col-sm-2 control-label" for="input-sort">Порядок</label>
+            <div class="col-sm-10"><input type="text" name="sort_order" value="{{ sort_order }}" id="input-sort" class="form-control" /><p class="help-block">Менше число — вище в списку. Однакові — новіші першими.</p></div>
+          </div>
+          <div class="form-group">
+            <label class="col-sm-2 control-label" for="input-status">Статус</label>
+            <div class="col-sm-10"><select name="status" id="input-status" class="form-control"><option value="1"{% if status %} selected{% endif %}>Показувати на сайті</option><option value="0"{% if not status %} selected{% endif %}>Приховати</option></select></div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script type="text/javascript"><!--
+  (function () {
+    var CHUNK = {{ chunk }}, MAX = {{ max }}, URL_UP = '{{ upload }}';
+    var $bar = $('#tc-progress'), $note = $('#tc-upload-note'), video = document.getElementById('tc-preview'), busy = false;
+
+    function sources() {
+      var s = $('input[name="source"]:checked').val();
+      $('[data-source]').each(function () { $(this).toggle($(this).data('source') === s); });
+    }
+
+    $('input[name="source"]').on('change', sources);
+    sources();
+
+    function note(text, bad) { $note.text(text).toggleClass('text-danger', !!bad); }
+
+    // кадр відео → обкладинка
+    function frame(done) {
+      if (!video.videoWidth) { done && done(); return; }
+      var k = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.round(video.videoWidth * k); c.height = Math.round(video.videoHeight * k);
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+      c.toBlob(function (blob) {
+        if (!blob) { done && done(); return; }
+        var fd = new FormData();
+        fd.append('poster', blob, 'kadr.jpg');
+        $.ajax({ url: URL_UP, type: 'post', data: fd, processData: false, contentType: false, dataType: 'json' }).done(function (json) {
+          if (json['poster']) { $('#input-poster').val(json['poster']); $('#tc-poster-img').attr('src', json['url']); }
+          done && done();
+        }).fail(function () { done && done(); });
+      }, 'image/jpeg', .88);
+    }
+
+    $('#button-frame').on('click', function () { frame(); });
+
+    function loaded(url) {
+      video.src = url;
+      video.style.display = 'block';
+      video.addEventListener('loadedmetadata', function () {
+        $('#input-duration').val(Math.round(video.duration) || 0);
+        video.currentTime = Math.min(1, (video.duration || 0) / 3);
+      }, { once: true });
+      if (!$('#input-poster').val()) video.addEventListener('seeked', function () { frame(); }, { once: true });
+    }
+
+    $('#input-upload').on('change', function () {
+      var file = this.files[0];
+      if (!file || busy) return;
+      if (file.size > MAX) { note('Файл завеликий: ' + Math.round(file.size / 1048576) + ' МБ. Викладіть відео на YouTube і вставте посилання.', true); return; }
+
+      var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 12), total = Math.max(1, Math.ceil(file.size / CHUNK)), tries = 0;
+      busy = true;
+      $('button[form="form-video"]').prop('disabled', true);
+      $bar.show().find('.progress-bar').css('width', 0).text('');
+      note('Завантаження…');
+
+      function finish(text, bad) { busy = false; $('button[form="form-video"]').prop('disabled', false); note(text, bad); if (bad) $bar.hide(); }
+
+      function send(i) {
+        var fd = new FormData();
+        fd.append('part', file.slice(i * CHUNK, (i + 1) * CHUNK), 'part.bin');
+        fd.append('id', id); fd.append('index', i); fd.append('total', total); fd.append('name', file.name);
+        $.ajax({ url: URL_UP, type: 'post', data: fd, processData: false, contentType: false, dataType: 'json', timeout: 180000 }).done(function (json) {
+          if (json['error']) { finish(json['error'], true); return; }
+          tries = 0;
+          var pct = Math.round((i + 1) * 100 / total) + '%';
+          $bar.find('.progress-bar').css('width', pct).text(pct);
+          if (json['file']) {
+            $('#input-file').val(json['file']);
+            finish('Завантажено: ' + file.name + ', ' + json['size'] + ' МБ. Не забудьте зберегти форму.');
+            if (!$('#input-title').val()) $('#input-title').val(file.name.replace(/\.[^.]+$/, ''));
+            loaded(json['url']);
+          } else send(i + 1);
+        }).fail(function () {
+          if (tries++ < 3 && i > 0) { setTimeout(function () { send(i); }, 1500 * tries); return; }
+          finish('Зв’язок перервався. Спробуйте завантажити файл ще раз.', true);
+        });
+      }
+
+      send(0);
+    });
+
+    window.addEventListener('beforeunload', function (e) { if (busy) { e.preventDefault(); e.returnValue = ''; } });
+  })();
+  //--></script>
+</div>
+{{ footer }}
