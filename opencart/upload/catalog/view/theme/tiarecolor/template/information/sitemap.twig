@@ -2,9 +2,9 @@
   <main id="main" class="info-page">
     <div class="container">
       <nav class="breadcrumbs" aria-label="Хлібні крихти">
-        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
-          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
-          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        <ol itemscope itemtype="https://schema.org/BreadcrumbList">{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page" itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><span itemprop="name">{{ breadcrumb.text }}</span><meta itemprop="position" content="{{ loop.index }}"></li>{% else %}
+          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="{{ breadcrumb.href }}"><span itemprop="name">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</span></a><meta itemprop="position" content="{{ loop.index }}"></li>{% endif %}{% endfor %}
         </ol>
       </nav>
     </div>

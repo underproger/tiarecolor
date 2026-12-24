@@ -1,0 +1,15 @@
+# Файли теми: у стилів і скриптів адреса міняється з кожною версією (?v=…), тому браузер може тримати їх довго й не перепитувати.
+# Діє на Apache; якщо статику віддає nginx, те саме вмикається в налаштуваннях сайту на хостингу («Кешування статики»).
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresDefault "access plus 30 days"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|woff2)$">
+    Header set Cache-Control "public, max-age=31536000"
+  </FilesMatch>
+</IfModule>

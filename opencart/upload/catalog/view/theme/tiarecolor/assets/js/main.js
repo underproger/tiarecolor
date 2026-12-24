@@ -913,6 +913,7 @@
   /* ---------- Кількість ---------- */
   $$('[data-qty]').forEach(function (q) {
     var input = $('input', q);
+    if (!input || !$('[data-qty-minus]', q)) return;
     var min = +input.min || 1, max = +input.max || 999;
     function set(v) {
       input.value = Math.max(min, Math.min(max, v || min));
@@ -1380,7 +1381,7 @@
     sidebar.classList.add('is-open');
     filtersBtn && filtersBtn.setAttribute('aria-expanded', 'true');
     showOverlay('drawer');
-    var c = $('[data-filters-close]', sidebar); c && c.focus();
+    var c = $('[data-filters-close]', sidebar); c && setTimeout(function () { c.focus(); }, 320);
   }
   function closeFilters() {
     if (!sidebar || !sidebar.classList.contains('is-open')) return;
@@ -1982,7 +1983,7 @@
       if (tab === 'register-master') { var asMaster = $('input[name="role"][value="master"]', auth); if (asMaster && !asMaster.checked) asMaster.click(); }
       document.documentElement.classList.add('has-modal');
       auth.showModal();
-      var first = $('.auth__panel:not([hidden]) input', auth);
+      var first = $('.auth__panel:not([hidden]) input[name="' + (tab === 'register' || tab === 'register-master' ? 'firstname' : 'email') + '"]', auth);
       if (first) first.focus();
     };
     var closeAuth = function () { auth.close(); };
@@ -2060,12 +2061,12 @@
     if (forgot) {
       $('[data-auth-forgot-open]', auth).addEventListener('click', function () {
         loginPanel.hidden = true; forgot.hidden = false;
-        var l = $('input[name="email"]', loginPanel).value;
-        $('input', forgot).value = l; $('input', forgot).focus();
+        var l = $('input[name="email"]', loginPanel).value, fm = $('input[name="email"]', forgot);
+        fm.value = l; fm.focus();
       });
       $('[data-auth-forgot-close]', forgot).addEventListener('click', function () {
         forgot.hidden = true; loginPanel.hidden = false; $('[data-auth-forgot-done]', forgot).hidden = true;
-        $('input', loginPanel).focus();
+        $('input[name="email"]', loginPanel).focus();
       });
       forgot.addEventListener('submit', function (e) {
         e.preventDefault();

@@ -4001,3 +4001,76 @@ body:has(.helper.is-open) .to-top { visibility: hidden; }
 @media (max-width: 480px) { .pager { gap: 4px; } .pager__btn { width: 34px; height: 34px; } }
 .price__current small { font-size: .72em; font-weight: 500; }
 /*endnobump*/
+/* ============================================================ ПЕРЕВІРКА ІНТЕРФЕЙСУ 24.12
+   Контраст: сірий і рожевий текст читається на білому, бежевому й блакитному тлі; у темному підвалі відтінки лишаються світлими */
+:root { --c-gray: #6b7076; --c-gray-dark: #646f7a; --c-accent: #b04f53; }
+.footer { --c-gray: #9ea2a7; --c-gray-dark: #78838f; }
+.tabs__tab.is-active, .faq-item[open] .faq-item__q, .blog-head__eyebrow, .about-head__eyebrow, .rating-summary__row a, .chips__clear,
+.addr-card.is-main .addr-card__label, .p-review__verified, .notice b, .field__label i, .drawer__group[open] .drawer__group-head,
+.drawer__panel-title span, .dprog__step.is-next .dprog__pct { color: var(--c-accent); }
+.tabs__tab.is-active { border-color: var(--c-accent); }
+.avatar { color: #99393e; }
+.verified-badge { color: #23704a; }
+.stock--in { color: #007f60; }
+.p-review__avatar { color: #99393e; }
+.status--paid, .otable__amount--plus { color: #23704a; }
+.status--cancelled { color: #b3262a; }
+.status--delivered { color: #56606a; }
+.addr-card__btn--del { color: #c92a3f; }
+/* білий текст на світло-рожевому банері не читався */
+.master-cta, .side-promo, .auth__promo { color: var(--c-text); }
+.master-cta__sub { opacity: 1; }
+/* стрілка на світлих картинках категорій була невидима */
+.cat-card__arrow { background: rgba(34, 34, 34, .34); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75); }
+.cat-card__count { padding-left: 1px; }
+.acc-note a { color: var(--c-text); text-decoration: underline; text-underline-offset: 3px; }
+.btn .acc-actions__icon { width: 18px; height: 18px; margin: 0; }
+.return-form .field__select { background-color: var(--c-beige); }
+.return-form > .check { margin-top: 20px; }
+/* переноси рядків із полів сторінки давали рядок з одним словом у вузьких картках */
+.loy-term p br, .loy-step p br, .mp-step p br, .mp-perk p br, .info-step p br { display: none; }
+.loy-step p, .mp-step p, .loy-term p, .mp-perk p { text-wrap: balance; }
+/* підписи іконок шапки на планшеті й телефоні приховані візуально, але лишаються для озвучення */
+@media (max-width: 1023px) {
+  .header-action__label { position: absolute; display: block; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .header-action::after { content: ""; position: absolute; inset: -11px -6px; }
+  .breadcrumbs ol { margin-block: -8px; }
+  .breadcrumbs a, .breadcrumbs [aria-current] { padding-block: 8px; }
+  .dots { gap: 10px; }
+  .dots__btn::before { inset: -12px -5px; }
+  .link-more, .sort__btn, .product__share, .product__rating-link, .cart-item__remove, .addr-card__btn, .post__share, .quick-cities button, .link-underline, .discount-banner__link, .vf-form__policy { position: relative; }
+  .link-more::after, .sort__btn::after, .product__share::after, .product__rating-link::after, .cart-item__remove::after, .addr-card__btn::after, .post__share::after, .quick-cities button::after, .link-underline::after, .discount-banner__link::after, .vf-form__policy::after { content: ""; position: absolute; inset: -9px -5px; }
+  .quick-cities { gap: 10px 18px; }
+}
+@media (max-width: 767px) {
+  /* ціна й кнопка — на одному рівні в усіх картках ряду */
+  .product-card__footer { margin-top: auto; }
+  .footer__docs { gap: 0 11px; }
+  .footer__docs > * { padding-block: 6px; }
+}
+/* «Мої замовлення»: довгий статус («Очікує оплати») не наїжджає на «Детальніше» */
+.otable--orders th:nth-child(3) { width: 27%; }
+.otable--orders th:nth-child(5) { width: 17%; }
+.otable--master th:nth-child(1) { width: 11.6%; }
+.otable--master th:nth-child(2) { width: 9.6%; }
+.otable--master th:nth-child(5) { width: 11.4%; }
+.otable--master th:nth-child(7) { width: 12.2%; }
+@media (max-width: 1023px) and (min-width: 768px) {
+  .otable--orders th:nth-child(1) { width: 15%; }
+  .otable--orders th:nth-child(2) { width: 12%; }
+  .otable--orders th:nth-child(3) { width: 25%; }
+  .otable--orders th:nth-child(4) { width: 15%; }
+  .otable--orders th:nth-child(5) { width: 19%; }
+}
+/* лупа в полі пошуку — кнопка: натискання шукає, а не лише Enter */
+.search__go { position: absolute; left: 0; top: 0; z-index: 1; display: grid; place-items: center; width: 46px; height: 100%; padding: 0; border: 0; border-radius: 20px 0 0 20px; background: none; cursor: pointer; }
+.search__go .search__icon { position: static; }
+.search__go:hover .search__icon { color: var(--c-text); }
+/* найвужчі телефони (320 px): заголовок із посиланням і підсумки замовлення не розсувають сторінку */
+@media (max-width: 359px) {
+  .section-head { gap: 8px; }
+  .section-head .link-more { font-size: 13px; letter-spacing: .03em; }
+  .order-side > * { min-width: 0; }
+  .order-side { grid-template-columns: minmax(0, 1fr); }
+  .order-total__rows dd { white-space: normal; text-align: right; }
+}

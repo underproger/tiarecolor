@@ -272,7 +272,8 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 
 		foreach ($m->referralOrders() as $order) {
 			$data['rows'][] = array(
-				'name'       => html_entity_decode($order['firstname'], ENT_QUOTES, 'UTF-8') . ' ' . utf8_substr(html_entity_decode($order['lastname'], ENT_QUOTES, 'UTF-8'), 0, 1) . '.',
+				// ім'я вводить покупець: після скорочення прізвища — знову екрануємо (шаблони OpenCart виводять як є)
+				'name'       => htmlspecialchars(html_entity_decode($order['firstname'], ENT_QUOTES, 'UTF-8') . ' ' . utf8_substr(html_entity_decode($order['lastname'], ENT_QUOTES, 'UTF-8'), 0, 1) . '.', ENT_QUOTES, 'UTF-8'),
 				'date'       => date('d.m.y', strtotime($order['date_added'])),
 				'total'      => $this->currency->format($order['total'], $order['currency_code'], $order['currency_value']),
 				'commission' => $money($order['commission'])

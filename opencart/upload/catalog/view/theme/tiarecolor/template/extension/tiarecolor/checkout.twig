@@ -35,7 +35,7 @@
                   {% if method.np %}<svg class="icon icon--np ship-opt__logo" aria-hidden="true"><use href="#i-np"></use></svg>{% endif %}
                 </label>
                 <div class="ship-opt__body">
-                  <div class="fields-2"><label class="field"><span class="visually-hidden">Місто</span><input type="text" name="city" value="{{ customer.city }}" placeholder="Місто" autocomplete="address-level2" required></label>{% if method.kind == 'branch' %}<label class="field"><span class="visually-hidden">Відділення</span><input type="text" name="branch" value="{{ customer.branch }}" placeholder="Номер або адреса відділення" required></label>{% elseif method.kind == 'locker' %}<label class="field"><span class="visually-hidden">Поштомат</span><input type="text" name="locker" value="{{ customer.locker }}" placeholder="Номер поштомату" required></label>{% else %}<label class="field"><span class="visually-hidden">Адреса</span><input type="text" name="address" value="{{ customer.address }}" placeholder="Вулиця, будинок, квартира" autocomplete="street-address" required></label>{% endif %}</div>
+                  <div class="fields-2"><label class="field"><span class="visually-hidden">Місто</span><input type="text" name="city" value="{{ customer.city }}" placeholder="Місто" autocomplete="address-level2" required></label>{% if method.kind == 'branch' %}<label class="field"><span class="visually-hidden">Відділення</span><input type="text" name="branch" value="{{ customer.branch }}" placeholder="Номер або адреса відділення" required></label>{% elseif method.kind == 'locker' %}<label class="field"><span class="visually-hidden">Поштомат</span><input type="text" name="locker" value="{{ customer.locker }}" placeholder="Номер поштомату" required></label>{% else %}<label class="field"><span class="visually-hidden">Адреса</span><input type="text" name="address" value="{{ customer.address }}" placeholder="Вулиця, будинок, квартира" autocomplete="address-line1" required></label>{% endif %}</div>
                   <div class="quick-cities">{% for city in cities %}<button type="button" data-city="{{ city }}" data-city-target="city">{{ city }}</button>{% endfor %}</div>
                 </div>
               </div>{% endfor %}
@@ -67,7 +67,7 @@
                 <div class="order-item__info">
                   <div class="order-item__brand">{{ item.brand }}</div>
                   <div class="order-item__name">{{ item.name }}{% for option in item.option %}<span class="minicart__option">{{ option.name }}: {{ option.value }}</span>{% endfor %}</div>
-                  <div class="order-item__bottom"><span class="order-item__qty">х {{ item.quantity }}</span><span class="order-item__price">{% if item.old %}<s>{{ item.old }}</s>{% endif %}<b>{{ item.price }}</b></span></div>
+                  <div class="order-item__bottom"><span class="order-item__qty">{{ item.quantity }} × {{ item.price }}</span><span class="order-item__price">{% if item.old %}<s>{{ item.line_old }}</s>{% endif %}<b>{{ item.line_total }}</b></span></div>
                 </div>
               </li>{% endfor %}
             </ul>

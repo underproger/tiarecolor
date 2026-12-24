@@ -38,14 +38,14 @@
             {% if tc_acc.orders %}
             <table class="otable {% if tc_acc.master %}otable--master{% else %}otable--orders{% endif %}">
               <caption class="visually-hidden">Замовлення</caption>
-              <thead><tr><th scope="col">№ замовлення</th><th scope="col">Дата</th><th scope="col">Товари</th>{% if tc_acc.master and full %}<th scope="col">Роздріб</th><th scope="col">Сплачено</th><th scope="col">Економія</th>{% else %}<th scope="col">Сума</th>{% endif %}<th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Дія</span></th></tr></thead>
+              <thead><tr><th scope="col">№ замовлення</th><th scope="col">Дата</th><th scope="col">Товари</th>{% if tc_acc.master and full %}<th scope="col">Роздріб</th><th scope="col">Сума</th><th scope="col">Економія</th>{% else %}<th scope="col">Сума</th>{% endif %}<th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Дія</span></th></tr></thead>
               <tbody>{% for order in tc_acc.orders %}
                 <tr data-status="{{ order.kind }}">
                   <td class="otable__num" data-label="№ замовлення">#{{ order.order_id }}</td>
                   <td data-label="Дата">{{ order.date }}</td>
                   <td class="otable__goods" data-label="Товари"><span class="order-thumbs">{% for thumb in order.thumbs %}{% if thumb %}<img src="{{ thumb }}" alt="" width="50" height="50" loading="lazy">{% endif %}{% endfor %}{% if order.more %}<span class="order-thumbs__more">+ {{ order.more }}</span>{% endif %}</span></td>
-                  {% if tc_acc.master and full %}<td class="otable__retail" data-label="Роздріб"><s>{{ order.retail }}</s></td>
-                  <td class="otable__sum" data-label="Сплачено">{{ order.total }}</td>
+                  {% if tc_acc.master and full %}<td class="otable__retail" data-label="Роздріб">{% if order.retail != order.total %}<s>{{ order.retail }}</s>{% else %}{{ order.retail }}{% endif %}</td>
+                  <td class="otable__sum" data-label="Сума">{{ order.total }}</td>
                   <td class="otable__sum" data-label="Економія">{{ order.saving|default('—') }}</td>{% else %}
                   <td class="otable__sum" data-label="Сума">{{ order.total }}</td>{% endif %}
                   <td data-label="Статус"><span class="status status--{{ order.kind }}">{{ order.status }}</span></td>

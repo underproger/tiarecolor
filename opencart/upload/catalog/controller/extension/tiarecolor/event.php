@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026122401';
+		$tc['ver'] = '2026122402';
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
 		$tc['topbar'] = $m->topbar();
@@ -172,6 +172,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		// «Для майстрів»: групи з картинкою категорії або іконкою теми (колба, ножиці, фартух, мисочка)
 		$tc['masters'] = $m->masters();
+		$m->saveCounts();
 
 		if ($tc['masters']) {
 			$icons = array('flask', 'scissors', 'apron', 'bowl');
@@ -324,6 +325,20 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	public function header(&$route, &$data) {
 		$data['tc'] = $this->common();
 		$data['tc']['body_class'] = $this->bodyClass();
+
+		$this->load->model('extension/tiarecolor/seo');
+		$data = $this->model_extension_tiarecolor_seo->head($this->route(), $data);
+
+		// стандартні календар і лайтбокс OpenCart (понад 300 КБ скриптів у шапці сторінки товару) темі не потрібні: лайтбокс у неї свій, полів із датою немає
+		foreach (array('scripts', 'styles') as $kind) {
+			foreach (isset($data[$kind]) ? (array)$data[$kind] : array() as $key => $file) {
+				$path = is_array($file) ? (string)$file['href'] : (string)$file;
+
+				if (strpos($path, 'javascript/jquery/datetimepicker/') !== false || ($this->route() == 'product/product' && strpos($path, 'javascript/jquery/magnific/') !== false)) {
+					unset($data[$kind][$key]);
+				}
+			}
+		}
 	}
 
 	/* view/common/footer/before */
@@ -523,6 +538,9 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$home['h1'] = $this->config->get('config_name');
 
 		$data['tc'] = $tc;
+		$this->load->model('extension/tiarecolor/seo');
+		$home['jsonld'] = $this->model_extension_tiarecolor_seo->organizationLd($this->common());
+
 		$data['home'] = $home;
 	}
 
@@ -677,6 +695,13 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$fixed = $this->registry->has('tc_search') ? $this->registry->get('tc_search') : null;
 		$list['typed'] = $fixed ? $fixed['typed'] : '';
 		$list['fixed'] = $fixed && $fixed['fixed'] !== $fixed['typed'] ? $fixed['fixed'] : '';
+		// «Готові рішення» ведуть на пошук за тегом: заголовок — назва рішення, а не слово «Пошук»
+		$list['tag_title'] = $list['typed'] === '' && $this->route() == 'product/search' && !empty($this->request->get['tag']) ? $m->tagTitle($this->request->get['tag']) : '';
+
+		if ($list['tag_title'] !== '' && !empty($data['breadcrumbs'])) {
+			$data['breadcrumbs'][count($data['breadcrumbs']) - 1]['text'] = $list['tag_title'];
+		}
+
 		$list['all_href'] = $tc['links']['latest'];
 		$list['all_total'] = $this->model_catalog_product->getTotalProducts(array());
 		$list['all_active'] = false;
@@ -938,6 +963,9 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$p['loyalty_href'] = isset($tc['info']['loyalty']) ? $tc['info']['loyalty']['href'] : '';
 		$p['delivery_href'] = isset($tc['info']['delivery']) ? $tc['info']['delivery']['href'] : '';
 		$p['returns_href'] = isset($tc['info']['returns']) ? $tc['info']['returns']['href'] : '';
+
+		$this->load->model('extension/tiarecolor/seo');
+		$p['jsonld'] = $this->model_extension_tiarecolor_seo->productLd($info, $data, $p['sku'], $p['rating_value']);
 
 		$data['tc'] = $tc;
 		$data['p'] = $p;
@@ -2004,7 +2032,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				'options'  => $options,
 				'quantity' => (int)$product['quantity'],
 				'price'    => $cur($product['price'] + ($this->config->get('config_tax') ? $product['tax'] : 0)),
-				'old'      => $base > (float)$product['price'] ? $cur($base) : '',
+				'total'    => $cur($product['total'] + ($this->config->get('config_tax') ? $product['tax'] * $product['quantity'] : 0)),
+				'old'      => $base > (float)$product['price'] ? $cur($base * $product['quantity']) : '',
 				'order_product_id' => $product['order_product_id']
 			);
 		}
@@ -2202,14 +2231,31 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	/* view/account/return_form/before — заявка на повернення (сторінка в оформленні сайту; товари — із замовлення покупця) */
 	public function returnform(&$route, &$data) {
 		$data['tc'] = $this->common();
+
+		// «Я погоджуюсь з умовами Обмін і повернення» → узгоджений текст, посилання те саме
+		if (!empty($data['text_agree']) && isset($data['tc']['info']['returns']) && preg_match('/href="([^"]+)"/', $data['text_agree'], $m)) {
+			$this->load->model('catalog/information');
+			$page = $this->model_catalog_information->getInformation((int)$this->config->get('config_return_id'));
+
+			if ($page && $page['title'] === $data['tc']['info']['returns']['name']) {
+				$data['text_agree'] = 'Погоджуюся з <a href="' . $data['tc']['info']['returns']['href'] . '" target="_blank">умовами обміну й повернення</a>';
+			}
+		}
 		$data['tc_products'] = array();
 
 		if ($this->customer->isLogged()) {
 			$order_id = !empty($data['order_id']) ? (int)$data['order_id'] : 0;
 
-			$rows = $this->db->query("SELECT o.order_id, o.date_added, op.product_id, op.name, op.model, op.quantity FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_product op ON (op.order_id = o.order_id) WHERE o.customer_id = '" . (int)$this->customer->getId() . "' AND o.order_status_id > '0'" . ($order_id ? " AND o.order_id = '" . $order_id . "'" : '') . " ORDER BY o.order_id DESC, op.order_product_id LIMIT 60")->rows;
+			$rows = $this->db->query("SELECT o.order_id, o.order_status_id, o.date_added, op.product_id, op.name, op.model, op.quantity FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_product op ON (op.order_id = o.order_id) WHERE o.customer_id = '" . (int)$this->customer->getId() . "' AND o.order_status_id > '0'" . ($order_id ? " AND o.order_id = '" . $order_id . "'" : '') . " ORDER BY o.order_id DESC, op.order_product_id LIMIT 60")->rows;
+
+			$this->load->model('extension/tiarecolor/account');
 
 			foreach ($rows as $row) {
+				// повернути можна те, що оплачено або отримано, — не скасоване й не те, що ще очікує оплати
+				if (!in_array($this->model_extension_tiarecolor_account->statusKind($row['order_status_id']), array('paid', 'delivered'))) {
+					continue;
+				}
+
 				$data['tc_products'][] = array(
 					'product_id' => (int)$row['product_id'],
 					'order_id'   => (int)$row['order_id'],

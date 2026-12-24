@@ -54,7 +54,7 @@
           <article class="video-card{% if v.tall %} video-card--tall{% endif %}">
             <a class="video-card__media" href="{{ v.href }}" target="_blank" rel="noopener" data-video{% if v.file %} data-file="{{ v.file }}"{% else %} data-embed="{{ v.embed }}"{% endif %}{% if v.frame_tall or (v.file and v.tall) %} data-tall{% endif %} aria-label="Дивитись відео: {{ v.title }}">
               {% if v.poster %}<img src="{{ v.poster }}" alt="" width="{% if v.tall %}270{% else %}480{% endif %}" height="{% if v.tall %}480{% else %}270{% endif %}" loading="lazy">{% else %}<span class="post-noimg"><svg class="icon icon--logo" aria-hidden="true"><use href="#i-logo"></use></svg></span>{% endif %}
-              <span class="video-card__play"><svg class="icon icon--play" aria-hidden="true"><use href="#i-play"></use></svg></span>{% if v.time %}<span class="video-card__time">{{ v.time }}</span>{% endif %}
+              <span class="video-card__play"><svg class="icon icon--play" aria-hidden="true"><use href="#i-play"></use></svg></span>{% if v.time %}<span class="video-card__time" aria-hidden="true">{{ v.time }}</span>{% endif %}
             </a>
             <h3 class="video-card__title">{{ v.title }}</h3>
             {% if v.author %}<p class="video-card__author">{{ v.author }}</p>{% endif %}

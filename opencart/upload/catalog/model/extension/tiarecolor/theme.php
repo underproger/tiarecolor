@@ -4,18 +4,25 @@
  * Сумісно з OpenCart 3.0.3.x–3.0.4.x, PHP 7.2–8.3.
  */
 class ModelExtensionTiarecolorTheme extends Model {
-	private $settings = null;
-	private $wishlist = null;
-	private $categories = null;
-	private $masters_root = null;
-	private $volume_map = null;
-	private $volume_groups = null;
-	private $volume_hidden = array();
-	private $retail_group = null;
+	// OpenCart створює для кожного методу моделі окремий екземпляр, тому пораховане за запит — у статичних полях, спільних для всіх
+	private static $settings = null;
+	private static $wishlist = null;
+	private static $categories = null;
+	private static $links = null;
+	private static $menu_key = null;
+	private static $counts = null;
+	private static $counts_key = '';
+	private static $counts_new = false;
+	private static $masters_root = null;
+	private static $volume_map = null;
+	private static $volume_groups = null;
+	private static $volume_hidden = array();
+	private static $retail_group = null;
+	private static $units_ready = null;
 
 	/* ---------- Налаштування (module_tiarecolor_settings в oc_setting; значення за замовчуванням — system/library/tiarecolor/settings.php) ---------- */
 	public function settings() {
-		if ($this->settings === null) {
+		if (self::$settings === null) {
 			require_once(DIR_SYSTEM . 'library/tiarecolor/settings.php');
 
 			$saved = $this->config->get('module_tiarecolor_settings');
@@ -24,10 +31,10 @@ class ModelExtensionTiarecolorTheme extends Model {
 				$saved = json_decode($saved, true);
 			}
 
-			$this->settings = TiarecolorSettings::upgrade($saved);
+			self::$settings = TiarecolorSettings::upgrade($saved);
 		}
 
-		return $this->settings;
+		return self::$settings;
 	}
 
 	/* ---------- Листи: бренд для шапки й підвалу (system/library/tiarecolor/mail.php) ---------- */
@@ -175,6 +182,10 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 	/* ---------- Посилання на службові сторінки ---------- */
 	public function links() {
+		if (self::$links !== null) {
+			return self::$links;
+		}
+
 		$info = $this->get('info');
 		$links = array();
 
@@ -207,59 +218,104 @@ class ModelExtensionTiarecolorTheme extends Model {
 		// «Навчання»: окрема сторінка з налаштувань теми або блог «Навчання та гайди»
 		$links['learn']    = $this->get('learn_href') ? html_entity_decode($this->get('learn_href'), ENT_QUOTES, 'UTF-8') : $links['blog'];
 
-		return $links;
+		return self::$links = $links;
+	}
+
+	/* Мітка дерева розділів: змінюється, коли розділ додають, видаляють або зберігають */
+	private function treeMark() {
+		$tree = $this->db->query("SELECT COUNT(*) AS total, MAX(date_modified) AS changed FROM " . DB_PREFIX . "category")->row;
+
+		return $tree['total'] . '|' . $tree['changed'];
+	}
+
+	/* Меню з посиланнями — у кеші: на кожне посилання йде кілька запитів до таблиці SEO-адрес, а розділів під вісім десятків. Ключ міняється разом
+	   із розділами, їхніми адресами, мовою, адресою сайту та налаштуваннями; після зміни товарів OpenCart скидає «product.*» сам */
+	private function menuCache($name, $rows = null) {
+		if (self::$menu_key === null) {
+			$seo = $this->db->query("SELECT COUNT(*) AS total, SUM(CRC32(CONCAT(query, '=', keyword))) AS mark FROM " . DB_PREFIX . "seo_url WHERE query LIKE 'category_id=%'")->row;
+			$mark = array($this->url->link('common/home'), (int)$this->config->get('config_language_id'), (int)$this->get('volumes_one'), (int)$this->get('hide_empty'), $this->mastersRoot(), $this->config->get('config_product_count'), $this->config->get('config_seo_url'), $this->treeMark(), $seo['total'], $seo['mark']);
+			self::$menu_key = 'product.tcmenu.' . (int)$this->config->get('config_store_id') . '.' . md5(implode('|', $mark));
+		}
+
+		if ($rows === null) {
+			return $this->cache->get(self::$menu_key . '.' . $name);
+		}
+
+		$this->cache->set(self::$menu_key . '.' . $name, $rows);
+	}
+
+	private function menuImage($image) {
+		return $image && is_file(DIR_IMAGE . $image) ? $this->model_tool_image->resize($image, 80, 80) : '';
 	}
 
 	/* ---------- Дерево категорій (2 рівні) з кількістю товарів ---------- */
 	public function categories() {
-		if ($this->categories === null) {
-			$this->load->model('catalog/category');
-			$this->load->model('catalog/product');
+		if (self::$categories === null) {
 			$this->load->model('tool/image');
+			$rows = $this->menuCache('categories');
 
-			$this->categories = array();
+			if (!is_array($rows)) {
+				$rows = $this->categoryRows();
+				$this->menuCache('categories', $rows);
+			}
 
-			foreach ($this->model_catalog_category->getCategories(0) as $category) {
-				$children = array();
+			foreach ($rows as &$row) {
+				$row['image'] = $this->menuImage($row['image']);
+			}
 
-				foreach ($this->model_catalog_category->getCategories($category['category_id']) as $child) {
-					$total = $this->countProducts($child['category_id']);
+			unset($row);
+			self::$categories = $rows;
+		}
 
-					if (!$total && $this->get('hide_empty')) {
-						continue;
-					}
+		return self::$categories;
+	}
 
-					$children[] = array(
-						'category_id' => $child['category_id'],
-						'name'        => $child['name'],
-						'href'        => $this->url->link('product/category', 'path=' . $category['category_id'] . '_' . $child['category_id']),
-						'total'       => $total
-					);
-				}
+	private function categoryRows() {
+		$this->load->model('catalog/category');
+		$this->load->model('catalog/product');
 
-				if ($this->get('hide_empty') && !$children && !$this->countProducts($category['category_id'])) {
+		$rows = array();
+
+		foreach ($this->model_catalog_category->getCategories(0) as $category) {
+			$children = array();
+
+			foreach ($this->model_catalog_category->getCategories($category['category_id']) as $child) {
+				$total = $this->countProducts($child['category_id']);
+
+				if (!$total && $this->get('hide_empty')) {
 					continue;
 				}
 
-				$this->categories[] = array(
-					'category_id' => $category['category_id'],
-					'name'        => $category['name'],
-					'top'         => (int)$category['top'],
-					'image'       => $category['image'] && is_file(DIR_IMAGE . $category['image']) ? $this->model_tool_image->resize($category['image'], 80, 80) : '',
-					'href'        => $this->url->link('product/category', 'path=' . $category['category_id']),
-					'total'       => $this->countProducts($category['category_id']),
-					'children'    => $children
+				$children[] = array(
+					'category_id' => $child['category_id'],
+					'name'        => $child['name'],
+					'href'        => $this->url->link('product/category', 'path=' . $category['category_id'] . '_' . $child['category_id']),
+					'total'       => $total
 				);
 			}
+
+			if ($this->get('hide_empty') && !$children && !$this->countProducts($category['category_id'])) {
+				continue;
+			}
+
+			$rows[] = array(
+				'category_id' => $category['category_id'],
+				'name'        => $category['name'],
+				'top'         => (int)$category['top'],
+				'image'       => $category['image'],
+				'href'        => $this->url->link('product/category', 'path=' . $category['category_id']),
+				'total'       => $this->countProducts($category['category_id']),
+				'children'    => $children
+			);
 		}
 
-		return $this->categories;
+		return $rows;
 	}
 
 	/* ---------- «Для майстрів»: корінь з налаштувань теми, інакше — категорія з SEO-адресою tovary-dlia-maistriv ---------- */
 	public function mastersRoot() {
-		if ($this->masters_root === null) {
-			$this->masters_root = 0;
+		if (self::$masters_root === null) {
+			self::$masters_root = 0;
 			$id = (int)$this->get('masters_category');
 
 			if (!$id) {
@@ -272,12 +328,12 @@ class ModelExtensionTiarecolorTheme extends Model {
 				$category = $this->model_catalog_category->getCategory($id);
 
 				if ($category && !(int)$category['parent_id']) {
-					$this->masters_root = $id;
+					self::$masters_root = $id;
 				}
 			}
 		}
 
-		return $this->masters_root;
+		return self::$masters_root;
 	}
 
 	/** Дерево розділу «Для майстрів»: групи (картинка 80×80) з пунктами. null — розділу немає або він порожній */
@@ -288,9 +344,30 @@ class ModelExtensionTiarecolorTheme extends Model {
 			return null;
 		}
 
+		$this->load->model('tool/image');
+		$tree = $this->menuCache('masters');
+
+		if (!is_array($tree)) {
+			$tree = $this->masterRows($root_id);
+			$this->menuCache('masters', $tree);
+		}
+
+		if (!$tree) {
+			return null;
+		}
+
+		foreach ($tree['groups'] as &$group) {
+			$group['image'] = $this->menuImage($group['image']);
+		}
+
+		unset($group);
+
+		return $tree;
+	}
+
+	private function masterRows($root_id) {
 		$this->load->model('catalog/category');
 		$this->load->model('catalog/product');
-		$this->load->model('tool/image');
 
 		$root = $this->model_catalog_category->getCategory($root_id);
 		$groups = array();
@@ -306,6 +383,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 				}
 
 				$children[] = array(
+					'category_id' => $child['category_id'],
 					'name' => $child['name'],
 					'href' => $this->url->link('product/category', 'path=' . $root_id . '_' . $group['category_id'] . '_' . $child['category_id'])
 				);
@@ -318,14 +396,14 @@ class ModelExtensionTiarecolorTheme extends Model {
 			$groups[] = array(
 				'category_id' => $group['category_id'],
 				'name'     => $group['name'],
-				'image'    => $group['image'] && is_file(DIR_IMAGE . $group['image']) ? $this->model_tool_image->resize($group['image'], 80, 80) : '',
+				'image'    => $group['image'],
 				'href'     => $this->url->link('product/category', 'path=' . $root_id . '_' . $group['category_id']),
 				'children' => $children
 			);
 		}
 
 		if (!$groups) {
-			return null;
+			return array();
 		}
 
 		return array('name' => $root['name'], 'href' => $this->url->link('product/category', 'path=' . $root_id), 'groups' => $groups);
@@ -387,12 +465,43 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return $out;
 	}
 
+	/* Меню питає кількість товарів у кожному розділі — це понад сотня запитів на сторінку, тому числа тримаємо в кеші: «product.*» OpenCart
+	   скидає сам, коли змінюють товар, а зміна розділів міняє ключ */
 	private function countProducts($category_id) {
 		if ($this->config->get('config_product_count') === '0') {
 			return 0;
 		}
 
-		return (int)$this->model_catalog_product->getTotalProducts(array('filter_category_id' => $category_id, 'filter_sub_category' => true));
+		$category_id = (int)$category_id;
+
+		if (self::$counts === null) {
+			self::$counts_key = 'product.tccounts.' . (int)$this->config->get('config_store_id') . '.' . md5(implode('|', array((int)$this->config->get('config_language_id'), (int)$this->get('volumes_one'), $this->treeMark())));
+			$cached = $this->cache->get(self::$counts_key);
+			self::$counts = is_array($cached) ? $cached : array();
+			self::$counts_new = false;
+		}
+
+		if (!isset(self::$counts[$category_id])) {
+			self::$counts[$category_id] = (int)$this->model_catalog_product->getTotalProducts(array('filter_category_id' => $category_id, 'filter_sub_category' => true));
+			self::$counts_new = true;
+		}
+
+		return self::$counts[$category_id];
+	}
+
+	/** Скільки карток у розділі (null — підрахунок вимкнено в налаштуваннях магазину) */
+	public function categoryTotal($category_id) {
+		$this->load->model('catalog/product');
+
+		return $this->config->get('config_product_count') === '0' ? null : $this->countProducts($category_id);
+	}
+
+	/** Записати пораховане в кеш — один раз, коли меню вже зібрано */
+	public function saveCounts() {
+		if (self::$counts_new) {
+			$this->cache->set(self::$counts_key, self::$counts);
+			self::$counts_new = false;
+		}
 	}
 
 	public function plural($n, $one, $few, $many) {
@@ -430,12 +539,12 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 	/** Група роздрібних покупців (config_customer_group_id OpenCart підміняє групою того, хто увійшов, тому читаємо з бази) */
 	public function retailGroup() {
-		if ($this->retail_group === null) {
+		if (self::$retail_group === null) {
 			$query = $this->db->query("SELECT value FROM " . DB_PREFIX . "setting WHERE store_id = '0' AND `key` = 'config_customer_group_id'");
-			$this->retail_group = $query->num_rows ? (int)$query->row['value'] : 1;
+			self::$retail_group = $query->num_rows ? (int)$query->row['value'] : 1;
 		}
 
-		return $this->retail_group;
+		return self::$retail_group;
 	}
 
 	/** Чи діє зараз акція для роздрібних покупців. Для майстра спецціна — це «ціна майстра», а не акція */
@@ -555,8 +664,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 	// [product_id => [volume, [[product_id, text], …]]]; кеш «product.*» OpenCart скидає сам, коли змінюють товар
 	private function volumeMap() {
-		if ($this->volume_map !== null) {
-			return $this->volume_map;
+		if (self::$volume_map !== null) {
+			return self::$volume_map;
 		}
 
 		$language_id = (int)$this->config->get('config_language_id');
@@ -564,7 +673,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$map = $this->cache->get($key);
 
 		if (is_array($map)) {
-			return $this->volume_map = $map;
+			return self::$volume_map = $map;
 		}
 
 		$variants = array();
@@ -638,7 +747,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 		$this->cache->set($key, $map);
 
-		return $this->volume_map = $map;
+		return self::$volume_map = $map;
 	}
 
 	/** Об'єм товару текстом («350 мл») або порожньо */
@@ -650,17 +759,50 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 	/* Групи об'ємів: головний товар картки => усі товари групи (головний перший, далі від меншого об'єму) */
 	private function volumeGroups() {
-		if ($this->volume_groups === null) {
-			$this->volume_groups = array();
+		if (self::$volume_groups === null) {
+			self::$volume_groups = array();
 
 			foreach ($this->volumeMap() as $id => $row) {
 				if (empty($row[2]) && count($row[1]) > 1) {
-					$this->volume_groups[(int)$id] = array_merge(array((int)$id), array_values(array_diff(array_map('intval', array_column($row[1], 0)), array((int)$id))));
+					self::$volume_groups[(int)$id] = array_merge(array((int)$id), array_values(array_diff(array_map('intval', array_column($row[1], 0)), array((int)$id))));
 				}
 			}
 		}
 
-		return $this->volume_groups;
+		return self::$volume_groups;
+	}
+
+	/**
+	 * Пошук (catalog/model/catalog/product.php через tiarecolor.ocmod.xml): де шукати слово, крім назви й тегів, — артикул, модель, бренд, штрихкод
+	 * товару чи відтінку, назва відтінку («7.4», «copper»). Коротке число («окисник 6», «маска 350») — це відсоток чи об'єм із назви: в артикулах і
+	 * штрихкодах такі цифри трапляються випадково. $word уже екрановане для LIKE.
+	 */
+	public function searchSql($word) {
+		$number = preg_match('/^\d+$/', $word) ? strlen($word) : 0;
+
+		if ($number == 1) {
+			return '';
+		}
+
+		// номер відтінку шукаємо з початку: «7.4» — це 7.4 і 7.43, але не 17.4
+		$shade = preg_match('/^\d+(?:[.,\/\-]\d+)*$/', $word) ? $word . '%' : '%' . $word . '%';
+		$sql = " OR p.product_id IN (SELECT tcv.product_id FROM " . DB_PREFIX . "product_option_value tcv JOIN " . DB_PREFIX . "option_value_description tcd ON (tcd.option_value_id = tcv.option_value_id AND tcd.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE tcd.name LIKE '" . $shade . "')";
+
+		if ($number && $number < 4) {
+			return $sql;
+		}
+
+		if (self::$units_ready === null) {
+			self::$units_ready = (bool)$this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "tiarecolor_unit'")->num_rows;
+		}
+
+		foreach (array('p.sku', 'p.model', 'p.ean') as $field) {
+			$sql .= " OR " . $field . " LIKE '%" . $word . "%'";
+		}
+
+		$sql .= " OR p.manufacturer_id IN (SELECT tcm.manufacturer_id FROM " . DB_PREFIX . "manufacturer tcm WHERE tcm.name LIKE '%" . $word . "%')";
+
+		return $sql . (self::$units_ready ? " OR p.product_id IN (SELECT tcu.product_id FROM " . DB_PREFIX . "tiarecolor_unit tcu WHERE tcu.ean LIKE '%" . $word . "%')" : '');
 	}
 
 	/**
@@ -704,7 +846,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 		$key = md5($join . $where);
 
-		if (!isset($this->volume_hidden[$key])) {
+		if (!isset(self::$volume_hidden[$key])) {
 			$fit = null;
 
 			if ($join . $where !== '') {
@@ -733,10 +875,10 @@ class ModelExtensionTiarecolorTheme extends Model {
 				}
 			}
 
-			$this->volume_hidden[$key] = $hidden ? " AND p.product_id NOT IN (" . implode(',', $hidden) . ")" : '';
+			self::$volume_hidden[$key] = $hidden ? " AND p.product_id NOT IN (" . implode(',', $hidden) . ")" : '';
 		}
 
-		return $this->volume_hidden[$key];
+		return self::$volume_hidden[$key];
 	}
 
 	/**
@@ -792,21 +934,21 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 	/* ---------- Обране ---------- */
 	public function wishlistIds() {
-		if ($this->wishlist === null) {
-			$this->wishlist = array();
+		if (self::$wishlist === null) {
+			self::$wishlist = array();
 
 			if ($this->customer->isLogged()) {
 				$this->load->model('account/wishlist');
 
 				foreach ($this->model_account_wishlist->getWishlist() as $row) {
-					$this->wishlist[] = (int)$row['product_id'];
+					self::$wishlist[] = (int)$row['product_id'];
 				}
 			} elseif (!empty($this->session->data['wishlist'])) {
-				$this->wishlist = array_map('intval', $this->session->data['wishlist']);
+				self::$wishlist = array_map('intval', $this->session->data['wishlist']);
 			}
 		}
 
-		return $this->wishlist;
+		return self::$wishlist;
 	}
 
 	public function wishlistCount() {
@@ -1234,6 +1376,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 				'quantity' => (int)$product['quantity'],
 				'price'    => $m->money($price, $product['tax_class_id']),
 				'old'      => $base > $price ? $m->money($base, $product['tax_class_id']) : '',
+				'line_old' => $base > $price ? $m->money($base * $product['quantity'], $product['tax_class_id']) : '',
 				'href'     => $this->url->link('product/product', 'product_id=' . $product['product_id'])
 			);
 		}
@@ -1389,9 +1532,44 @@ class ModelExtensionTiarecolorTheme extends Model {
 			}
 
 			$pages = $this->pagerWindow($pages, $current, $m);
+
+			foreach ($pages as &$p) {
+				if (isset($p['num']) && $p['num'] == 1) {
+					$p['href'] = $this->firstPage($p['href']);
+				}
+			}
+
+			unset($p);
+
+			$prev = $current == 2 ? $this->firstPage($prev) : $prev;
 		}
 
 		return array('pages' => $pages, 'prev' => $prev, 'next' => $next);
+	}
+
+	/* Адреса першої сторінки списку — без «?page=1» і зайвої скісної риски: інакше посилання веде через перенаправлення */
+	private function firstPage($href) {
+		list($path, $query) = array_pad(explode('?', (string)$href, 2), 2, '');
+		$parts = array_filter(preg_split('/&(?:amp;)?/', $query), function ($part) { return $part !== '' && $part !== 'page=1' && $part !== 'page='; });
+
+		if ($parts) {
+			return $path . '?' . implode('&amp;', $parts);
+		}
+
+		return substr_count($path, '/') > 3 ? rtrim($path, '/') : $path;
+	}
+
+	/** Назва добірки за тегом: з «Готових рішень» у налаштуваннях («Для сухого волосся»), інакше — сам тег з великої літери */
+	public function tagTitle($tag) {
+		$tag = trim(html_entity_decode((string)$tag, ENT_QUOTES, 'UTF-8'));
+
+		foreach ((array)$this->get('ready') as $row) {
+			if (!empty($row['tag']) && !empty($row['name']) && utf8_strtolower(trim(html_entity_decode($row['tag'], ENT_QUOTES, 'UTF-8'))) === utf8_strtolower($tag)) {
+				return $row['name'];
+			}
+		}
+
+		return htmlspecialchars(utf8_strtoupper(utf8_substr($tag, 0, 1)) . utf8_substr($tag, 1), ENT_QUOTES, 'UTF-8');
 	}
 
 	/* Багато сторінок → «1 … 4 5 6 … 57»: перша, остання й сусідні з поточною */

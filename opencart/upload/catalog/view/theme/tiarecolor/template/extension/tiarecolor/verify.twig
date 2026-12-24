@@ -28,7 +28,7 @@
                 <label class="field"><span class="field__label">Ім’я та прізвище <i aria-hidden="true">*</i></span><input type="text" name="name" value="{{ customer.name }}" autocomplete="name" required></label>
                 <label class="field"><span class="field__label">Телефон <i aria-hidden="true">*</i></span><input type="tel" name="phone" value="{{ customer.telephone }}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone required></label>
                 <label class="field"><span class="field__label">Назва салону / студії</span><input type="text" name="salon" value="{{ customer.salon }}" placeholder="Наприклад, Beauty Studio" autocomplete="organization" maxlength="64"></label>
-                <label class="field"><span class="field__label">Адреса місця роботи</span><input type="text" name="address" value="{{ customer.address }}" placeholder="Київ, вул. Шевченківська, 102" autocomplete="street-address" maxlength="128"></label>
+                <label class="field"><span class="field__label">Адреса місця роботи</span><input type="text" name="address" value="{{ customer.address }}" placeholder="Київ, вул. Шевченківська, 102" autocomplete="address-line1" maxlength="128"></label>
               </div>
               <div class="vf-upload" data-dropzone>
                 <span class="field__label" id="vf-doc-label">Документ (диплом / сертифікат / інше підтвердження) <i aria-hidden="true">*</i></span>
@@ -60,7 +60,7 @@
             <li class="verify-step{% if state != 'ok' %} is-pending{% endif %}"><span class="tick-circle">{% if state == 'ok' %}<svg class="icon icon--tick" aria-hidden="true"><use href="#i-tick"></use></svg>{% else %}<svg class="icon icon--cab-hourglass" aria-hidden="true"><use href="#i-cab-hourglass"></use></svg>{% endif %}</span><span class="verify-step__text">Підтверджено,<br>ціни відкрито</span></li>
           </ol>
           </section>
-          {% if request %}<div class="status-cols">
+          {% if request and (request.name or request.phone or request.files) %}<div class="status-cols">
             <section>
               <h2 class="acc-title">Надані дані</h2>
               <div class="acc-card status-data">

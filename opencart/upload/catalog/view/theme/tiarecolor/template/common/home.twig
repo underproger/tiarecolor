@@ -7,7 +7,7 @@
         <div class="hero__slide" role="group" aria-roledescription="слайд" aria-label="{{ loop.index }} з {{ home.hero|length }}">
           {% if slide.image %}<img class="hero__media" src="{{ slide.image }}" alt="" width="1440" height="491"{% if loop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>{% endif %}
           <div class="container hero__content">
-            {% if loop.first %}<h1 class="hero__title">{% else %}<h2 class="hero__title">{% endif %}{{ slide.title }}{% if slide.script %} <span class="hero__script">{{ slide.script }}</span>{% endif %}{% if loop.first %}</h1>{% else %}</h2>{% endif %}
+            {% if loop.first and not home.seo_title %}<h1 class="hero__title">{% else %}<h2 class="hero__title">{% endif %}{{ slide.title }}{% if slide.script %} <span class="hero__script">{{ slide.script }}</span>{% endif %}{% if loop.first and not home.seo_title %}</h1>{% else %}</h2>{% endif %}
             {% if slide.text %}<p class="hero__text">{{ slide.text }}</p>{% endif %}
             {% if slide.button %}<div class="hero__actions">
               <a class="btn btn--dark btn--lg" href="{{ slide.href }}">{{ slide.button }}</a>
@@ -178,7 +178,7 @@
     <!-- ============ SEO-ТЕКСТ ============ -->
     <section class="seo">
       <div class="container">
-        {% if home.seo_title %}<h2 class="seo__title">{{ home.seo_title }}</h2>{% endif %}
+        {% if home.seo_title %}<h1 class="seo__title">{{ home.seo_title }}</h1>{% endif %}
         <div class="seo__text" id="seo-text" data-readmore>{{ home.seo_text }}</div>
         <button class="link-more seo__toggle" type="button" aria-expanded="false" aria-controls="seo-text" data-readmore-toggle><span data-readmore-label>Читати повністю</span><svg class="icon icon--chevron-sm" aria-hidden="true"><use href="#i-chevron-sm"></use></svg></button>
       </div>
@@ -200,4 +200,5 @@
     </section>
     {% endif %}
 
+{{ home.jsonld }}
 {{ footer }}

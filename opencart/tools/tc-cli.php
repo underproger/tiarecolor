@@ -4,6 +4,7 @@
  *   php tc-cli.php <папка сайту> import <файл.xlsx> [--dry] [--qty=100] [--fresh]
  *   php tc-cli.php <папка сайту> photos <папка з фото або файл.zip>
  *   php tc-cli.php <папка сайту> prices <курс> <націнка роздріб %> [<націнка майстер %>] [<округлення>]
+ *   php tc-cli.php <папка сайту> sql <файл.sql> — виконати SQL-оновлення (префікс oc_ замінюється на префікс сайту)
  *   php tc-cli.php <папка сайту> refresh        — модифікатори (OCMOD) і кеш
  *   php tc-cli.php <папка сайту> cache          — лише кеш
  */
@@ -127,6 +128,20 @@ if ($command === 'import') {
 	$model = $registry->get('model_extension_module_tiarecolor_excel');
 	$model->units()->savePrices(array('rate' => $args[0], 'retail' => $args[1], 'master' => isset($args[2]) ? $args[2] : null, 'round' => isset($args[3]) ? $args[3] : 1));
 	echo json_encode($model->reprice(isset($flags['force']))), "\n";
+} elseif ($command === 'sql') {
+	$text = preg_replace('/^--.*$/m', '', str_replace('`oc_', '`' . DB_PREFIX, preg_replace('/\boc_(?=[a-z])/', DB_PREFIX, file_get_contents($args[0]))));
+	$done = 0;
+
+	// запити розділяє «;» поза лапками
+	foreach (preg_split('/;(?=(?:[^\'\\\\]|\\\\.|\'(?:[^\'\\\\]|\\\\.)*\')*$)/s', $text) ?: array() as $query) {
+		if (trim($query) !== '') {
+			$db->query(trim($query));
+			echo '  ', mb_substr(preg_replace('/\s+/', ' ', trim($query)), 0, 110), ' — змінено рядків: ', $db->countAffected(), "\n";
+			$done++;
+		}
+	}
+
+	echo basename($args[0]), ': запитів ', $done, "\n";
 } elseif ($command === 'refresh') {
 	require_once(DIR_APPLICATION . 'controller/marketplace/modification.php');
 	// список модифікаторів, який адмінка показує після оновлення, у консолі не потрібен

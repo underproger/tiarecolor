@@ -2,19 +2,19 @@
   <main id="main" class="catalog-page" data-oc-catalog>
     <div class="container">
       <nav class="breadcrumbs" aria-label="Хлібні крихти">
-        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
-          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
-          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        <ol itemscope itemtype="https://schema.org/BreadcrumbList">{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page" itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><span itemprop="name">{{ breadcrumb.text }}</span><meta itemprop="position" content="{{ loop.index }}"></li>{% else %}
+          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="{{ breadcrumb.href }}"><span itemprop="name">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</span></a><meta itemprop="position" content="{{ loop.index }}"></li>{% endif %}{% endfor %}
         </ol>
       </nav>
 
       <div class="catalog-head">
         <div>
-          <h1 class="catalog-head__title">{% if list.typed %}Пошук: «{{ list.typed }}»{% elseif tag %}{{ tag|capitalize }}{% else %}Пошук{% endif %}</h1>
+          <h1 class="catalog-head__title">{% if list.typed %}Пошук: «{{ list.typed }}»{% elseif list.tag_title %}{{ list.tag_title }}{% else %}Пошук{% endif %}</h1>
           <p class="catalog-head__sub">{% if list.total %}{{ list.count_text }}{% endif %}</p>
           {% if list.fixed and list.cards %}<p class="catalog-head__fixed">За цим запитом точних збігів немає. Показуємо результати для <b>«{{ list.fixed }}»</b>.</p>{% endif %}
         </div>
-        <div class="catalog-head__tools">
+        {% if list.cards or list.chips %}<div class="catalog-head__tools">
           <button class="catalog-head__filters" type="button" aria-controls="catalog-sidebar" aria-expanded="false" data-filters-open><svg class="icon icon--filter" aria-hidden="true"><use href="#i-filter"></use></svg>Фільтри<span class="catalog-head__badge"{% if not list.chips %} hidden{% endif %}>{{ list.chips|length }}</span></button>
           {% if list.sorts %}<div class="dropdown sort" data-dropdown data-sort>
             <span class="sort__label" id="sort-label">Сортувати:</span>
@@ -23,7 +23,7 @@
             </button>
             <ul class="dropdown__list" role="listbox" aria-labelledby="sort-label" tabindex="-1" hidden data-dropdown-list>{% for sort in list.sorts %}<li class="dropdown__option{% if sort.active %} is-selected{% endif %}" role="option" id="sort-{{ loop.index }}" aria-selected="{% if sort.active %}true{% else %}false{% endif %}" data-value="{{ sort.value }}" data-href="{{ sort.href }}">{{ sort.text }}</li>{% endfor %}</ul>
           </div>{% endif %}
-        </div>
+        </div>{% endif %}
       </div>
 
       <div class="catalog">
@@ -60,6 +60,7 @@
           {% if ocfilter_description_top %}<div class="ocf-description">{{ ocfilter_description_top }}</div>{% endif %}
           {% for group in ocfilter_pages.top %}<ul class="ocf-pages" aria-label="{{ group.name|default('Популярні фільтри') }}">{% for page in group.pages %}<li><a class="filter-pill{% if page.selected %} is-active{% endif %}" href="{{ page.href }}">{{ page.name }}</a></li>{% endfor %}</ul>{% endfor %}
           {% if list.cards %}
+          <h2 class="visually-hidden">Товари</h2>
           <div class="catalog__grid" data-catalog-grid>{% for card in list.cards %}{{ card }}{% endfor %}
           </div>
           {% else %}

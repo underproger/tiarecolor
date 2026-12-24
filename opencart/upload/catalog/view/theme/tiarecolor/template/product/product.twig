@@ -2,9 +2,9 @@
   <main id="main" class="product-page">
     <div class="container">
       <nav class="breadcrumbs" aria-label="Хлібні крихти">
-        <ol>{% for breadcrumb in breadcrumbs %}{% if loop.last %}
-          <li aria-current="page">{{ breadcrumb.text }}</li>{% else %}
-          <li><a href="{{ breadcrumb.href }}">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</a></li>{% endif %}{% endfor %}
+        <ol itemscope itemtype="https://schema.org/BreadcrumbList">{% for breadcrumb in breadcrumbs %}{% if loop.last %}
+          <li aria-current="page" itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><span itemprop="name">{{ breadcrumb.text }}</span><meta itemprop="position" content="{{ loop.index }}"></li>{% else %}
+          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="{{ breadcrumb.href }}"><span itemprop="name">{% if loop.first %}Головна{% else %}{{ breadcrumb.text }}{% endif %}</span></a><meta itemprop="position" content="{{ loop.index }}"></li>{% endif %}{% endfor %}
         </ol>
       </nav>
 
@@ -71,10 +71,10 @@
               <div class="option__label" id="opt-label-{{ option.product_option_id }}">{{ option.name }}: <span class="option__value" data-shade-name>{{ option.product_option_value[0].name }}</span></div>
               <div class="shade-select" data-shade-select>
                 <input type="hidden" name="option[{{ option.product_option_id }}]" value="{{ option.product_option_value[0].product_option_value_id }}" data-shade-input>
-                <button class="shade-select__btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="opt-label-{{ option.product_option_id }}" data-shade-toggle>
+                <button class="shade-select__btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="opt-label-{{ option.product_option_id }}{% if option.product_option_value[0].total %} shade-price-{{ option.product_option_id }}{% endif %}" data-shade-toggle>
                   <img class="shade-select__img" src="{{ option.product_option_value[0].image }}" alt="" width="35" height="35" data-shade-img>
                   <span class="shade-select__name" data-shade-name>{{ option.product_option_value[0].name }}</span>
-                  {% if option.product_option_value[0].total %}<b class="shade-select__price" data-shade-price>{{ option.product_option_value[0].total }}</b>{% endif %}
+                  {% if option.product_option_value[0].total %}<b class="shade-select__price" id="shade-price-{{ option.product_option_id }}" data-shade-price>{{ option.product_option_value[0].total }}</b>{% endif %}
                   <svg class="icon icon--chevron-sel shade-select__chevron" aria-hidden="true"><use href="#i-chevron-sel"></use></svg>
                 </button>
                 <ul class="shade-select__list" role="listbox" aria-labelledby="opt-label-{{ option.product_option_id }}" tabindex="-1" hidden data-shade-list>{% for value in option.product_option_value %}
@@ -160,7 +160,7 @@
               <div class="text">{{ description }}</div>
             </div>
 
-            <aside class="referral">
+            <aside class="referral" aria-label="Реферальна програма">
               <h2 class="referral__title">Реферальна програма{% if p.masters_only %} для майстрів{% endif %}</h2>
               <ol class="referral__steps">
                 <li><b>Запрошуйте</b><span>Поділіться персональним посиланням зі свого кабінету{% if p.masters_only %} з клієнтами{% else %} з друзями{% endif %}</span></li>
@@ -291,4 +291,5 @@
   </dialog>
   {% endif %}
 
+{{ p.jsonld }}
 {{ footer }}

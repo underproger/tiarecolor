@@ -2,7 +2,7 @@
 <modification>
   <name>Tiarecolor — оптова ціна разом з акцією, мінімальна сума для цін майстра, пошук за брендом і артикулом, листи в оформленні сайту</name>
   <code>tiarecolor_cart</code>
-  <version>1.6</version>
+  <version>1.7</version>
   <author>Tiarecolor</author>
   <link></link>
   <!--
@@ -97,8 +97,8 @@
     </operation>
     <operation>
       <search><![CDATA[$implode[] = "pd.name LIKE '%" . $this->db->escape($word) . "%'";]]></search>
-      <add position="replace"><![CDATA[$tc_word = $this->db->escape(addcslashes($word, '%_'));   // Tiarecolor: слово — у назві, тегах, артикулі, моделі або бренді
-					$implode[] = "(pd.name LIKE '%" . $tc_word . "%' OR pd.tag LIKE '%" . $tc_word . "%' OR p.sku LIKE '%" . $tc_word . "%' OR p.model LIKE '%" . $tc_word . "%' OR p.manufacturer_id IN (SELECT tcm.manufacturer_id FROM " . DB_PREFIX . "manufacturer tcm WHERE tcm.name LIKE '%" . $tc_word . "%'))";]]></add>
+      <add position="replace"><![CDATA[$tc_word = $this->db->escape(addcslashes($word, '%_'));   // Tiarecolor: слово — у назві, тегах, артикулі, моделі, бренді, штрихкоді або назві відтінку
+					$implode[] = "(pd.name LIKE '%" . $tc_word . "%' OR pd.tag LIKE '%" . $tc_word . "%'" . $this->model_extension_tiarecolor_theme->searchSql($tc_word) . ")";]]></add>
     </operation>
   </file>
   <file path="catalog/model/extension/module/ocfilter.php">
@@ -111,6 +111,24 @@
 
         return $this->model_extension_tiarecolor_theme->volumeCountSql();
       }
+]]></add>
+    </operation>
+  </file>
+  <!-- суми з пробілом між тисячами: «4 080 грн» (у мовному пакеті uk-ua роздільник порожній) -->
+  <file path="system/library/cart/currency.php">
+    <operation error="skip">
+      <search><![CDATA[$this->language->get('decimal_point'), $this->language->get('thousand_point'));]]></search>
+      <add position="replace"><![CDATA[$this->language->get('decimal_point'), $this->language->get('thousand_point') === '' ? "\xc2\xa0" : $this->language->get('thousand_point'));]]></add>
+    </operation>
+  </file>
+  <!-- /sitemap.xml: розділи з товарами, бренди, товари, блог і сторінки (стандартна карта показує порожні розділи й не знає про блог) -->
+  <file path="catalog/controller/extension/feed/google_sitemap.php">
+    <operation error="skip">
+      <search><![CDATA[public function index() {]]></search>
+      <add position="after"><![CDATA[
+		if (is_file(DIR_APPLICATION . 'controller/extension/tiarecolor/sitemap.php')) {
+			return $this->load->controller('extension/tiarecolor/sitemap');
+		}
 ]]></add>
     </operation>
   </file>

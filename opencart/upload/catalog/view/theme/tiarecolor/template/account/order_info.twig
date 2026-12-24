@@ -35,8 +35,8 @@
                     {% if line.href %}<a class="order-line__name" href="{{ line.href }}">{{ line.name }}</a>{% else %}<span class="order-line__name">{{ line.name }}</span>{% endif %}
                     {% for option in line.options %}<div class="minicart__option">{{ option.name }}: {{ option.value }}</div>{% endfor %}
                     <div class="order-line__bottom">
-                      <span class="order-line__qty">х {{ line.quantity }}</span>
-                      <span class="order-line__price">{% if line.old %}<s>{{ line.old }}</s>{% endif %}<b>{{ line.price }}</b></span>
+                      <span class="order-line__qty">{{ line.quantity }} × {{ line.price }}</span>
+                      <span class="order-line__price">{% if line.old %}<s>{{ line.old }}</s>{% endif %}<b>{{ line.total }}</b></span>
                     </div>
                     {% if line.review %}<a class="link-underline order-line__review" href="{{ line.review }}">Залишити відгук</a>{% endif %}
                   </div>
@@ -49,7 +49,7 @@
                 <dl class="order-total__rows">{% for row in o.rows %}
                   <div><dt>{{ row.title }}</dt><dd>{{ row.text }}</dd></div>{% endfor %}
                 </dl>
-                <div class="order-total__sum"><span>{% if o.paid %}Сплачено{% else %}До сплати{% endif %}</span><b>{{ o.total }}</b></div>
+                <div class="order-total__sum"><span>{% if o.kind == 'cancelled' %}Сума замовлення{% elseif o.paid %}Сплачено{% else %}До сплати{% endif %}</span><b>{{ o.total }}</b></div>
               </section>
               <section class="acc-card order-delivery">
                 <h3 class="acc-card__subtitle">Доставка та оплата</h3>

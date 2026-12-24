@@ -43,7 +43,8 @@ class ModelExtensionTiarecolorSearch extends Model {
 			$text = str_replace(' ' . $from . ' ', ' ' . $to . ' ', $text);
 		}
 
-		$parts = preg_split('/[\s,.;:\/+()]+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+		// крапка між цифрами — частина номера відтінку («7.4»), решта розділових знаків ділить слова
+		$parts = preg_split('/(?:[\s,;:\/+()]|(?<!\d)\.|\.(?!\d))+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
 		$skip = array('для', 'з', 'із', 'зі', 'та', 'и', 'с', 'со', 'от', 'від', 'в', 'у', 'на', 'під', 'под', 'до', 'за', 'по', 'the', 'of', 'for', 'and', 'мл', 'ml', 'л', 'г');
 		$found = array();
 
@@ -52,7 +53,11 @@ class ModelExtensionTiarecolorSearch extends Model {
 				continue;
 			}
 
-			$match = $this->known($word) ? $word : $this->nearest($word);
+			if (preg_match('/^\d+(?:[.\-]\d+)*$/', $word)) {
+				$match = $this->total($word) ? $word : '';   // номер відтінку, об'єм, штрихкод — або є, або ні: «схожих» чисел не буває
+			} else {
+				$match = $this->known($word) ? $word : $this->nearest($word);
+			}
 
 			if ($match !== '' && !in_array($match, $found, true)) {
 				$found[] = $match;
@@ -221,13 +226,13 @@ class ModelExtensionTiarecolorSearch extends Model {
 						if (!$allowed || abs($n - $t) > $allowed) {
 							// початок довгого слова з помилкою: «вондир» → «wonder…»
 							if ($allowed && $t > $n && $n >= 5) {
-								$d = levenshtein($key, substr($target, 0, $n));
+								$d = $this->distance($key, substr($target, 0, $n));
 								$s = $d <= 1 ? $d + 0.7 : 99;
 							} else {
 								continue;
 							}
 						} else {
-							$d = levenshtein($key, $target);
+							$d = $this->distance($key, $target);
 							$s = $d <= $allowed ? $d : 99;
 						}
 					}
@@ -244,6 +249,21 @@ class ModelExtensionTiarecolorSearch extends Model {
 		}
 
 		return $score < 90 ? $best : '';
+	}
+
+	/* Скільки помилок між словами; дві сусідні літери, переставлені місцями («мсака» → «маска»), — одна помилка, а не дві */
+	private function distance($a, $b) {
+		$d = levenshtein($a, $b);
+
+		if ($d == 2 && strlen($a) == strlen($b)) {
+			$i = strspn($a ^ $b, "\0");
+
+			if (isset($a[$i + 1]) && $a[$i] === $b[$i + 1] && $a[$i + 1] === $b[$i] && substr($a, $i + 2) === substr($b, $i + 2)) {
+				return 1;
+			}
+		}
+
+		return $d;
 	}
 
 	/* ---------- Звучання: кирилиця й латиниця → один запис. Англійські слова — і за буквами, і приблизно як читаються (line → «лайн») ---------- */
