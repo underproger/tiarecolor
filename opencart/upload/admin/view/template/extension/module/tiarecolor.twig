@@ -146,7 +146,7 @@
             <div class="tab-pane" id="tab-home">
               <fieldset>
                 <legend>Слайдер</legend>
-                <p class="tc-hint">Фото — 1440×491 (WebP або JPG), текст ліворуч — лишайте там світле тло. «Рукописне слово» — рожевий рукописний напис під заголовком (необов’язково). Посилання порожнє — кнопка веде на «Акції».</p>
+                <p class="tc-hint">Фото — 2880×982 (WebP або JPG), текст ліворуч — лишайте там світле тло. «Рукописне слово» — рожевий рукописний напис під заголовком (необов’язково). Посилання порожнє — кнопка веде на «Акції».</p>
                 {% if errors.hero %}<div class="alert alert-danger">{{ errors.hero }}</div>{% endif %}
                 <div id="hero-rows">
                   {% for slide in hero %}{% set i = loop.index0 %}
@@ -186,7 +186,7 @@
 
               <fieldset>
                 <legend>Плитки категорій</legend>
-                <p class="tc-hint">Перша плитка — велика. Категорія «Увесь каталог» — посилання на новинки з кількістю всіх товарів. Назва порожня — береться назва категорії. «Світлий текст» — для темних фото.</p>
+                <p class="tc-hint">Перша плитка — велика (фото 1200×830), решта — 664×400. Категорія «Увесь каталог» — посилання на новинки з кількістю всіх товарів. Назва порожня — береться назва категорії. «Світлий текст» — для темних фото.</p>
                 <div class="table-responsive">
                   <table class="table table-bordered table-hover">
                     <thead><tr><td style="width:120px">Фото</td><td>Категорія</td><td>Назва на плитці</td><td class="text-center" style="width:110px">Світлий текст</td><td style="width:56px"></td></tr></thead>
@@ -371,7 +371,7 @@
                     <tfoot><tr><td colspan="4"></td><td><button type="button" class="btn btn-primary" data-add="ready" title="Додати пункт"><i class="fa fa-plus-circle"></i></button></td></tr></tfoot>
                   </table>
                 </div>
-                <p class="tc-hint">Картинки груп: квадрат від 80×80 (у меню 64×64, у бургері кружечок). Без картинки — іконка теми. Назва — як у колонці «Група»; посилання — для заголовка групи (необов'язково).</p>
+                <p class="tc-hint">Картинки груп: квадрат 160×160 (у меню 64×64, у бургері кружечок). Без картинки — іконка теми. Назва — як у колонці «Група»; посилання — для заголовка групи (необов'язково).</p>
                 <div class="table-responsive">
                   <table class="table table-bordered">
                     <thead><tr><td style="width:110px">Картинка</td><td>Назва групи</td><td>Посилання заголовка</td><td style="width:56px"></td></tr></thead>
