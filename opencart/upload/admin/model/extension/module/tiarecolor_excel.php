@@ -530,6 +530,11 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 		$name = trim(preg_replace('/\s+/u', ' ', $name));
 		$volume = $this->volumeText($volume);
 
+		// набір «шампунь + маска по 100 мл»: об'єм — частина назви
+		if (preg_match('/\sпо\s+\d+(?:[.,]\d+)?\s*(?:мл|л|гр|г|кг)\.?$/iu', $name)) {
+			return array($name, '');
+		}
+
 		if (preg_match_all('/(?<![\p{L}\d.,])\d+(?:[.,]\d+)?\s*(?:мл|л|гр|г|кг|ml|kg|g)(?![\p{L}\d])\.*/iu', $name, $m) == 1) {
 			$inside = $this->volumeText(rtrim($m[0][0], '.'));
 

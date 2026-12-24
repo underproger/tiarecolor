@@ -480,8 +480,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$unit = '(?:мл|л|г|гр|кг|шт|ml|l|g|kg)';
 		$one = '\d+(?:[.,]\d+)?\s*' . $unit;
 
-		// у наборах («… 350 мл + крем 100 мл») об'єм — частина назви
-		if (preg_match('/^(.{3,}?)[\s,;\-–—(]+((?:\d+\s*[×xх*]\s*)?' . $one . '(?:\s*\+\s*' . $one . ')?)\.?\)?\s*$/iu', $plain, $m) && !preg_match('/\d\s*' . $unit . '(?!\p{L})/iu', $m[1])) {
+		// у наборах («… 350 мл + крем 100 мл», «шампунь + маска по 100 мл») об'єм — частина назви
+		if (!preg_match('/\sпо\s+' . $one . '\.?\s*$/iu', $plain) && preg_match('/^(.{3,}?)[\s,;\-–—(]+((?:\d+\s*[×xх*]\s*)?' . $one . '(?:\s*\+\s*' . $one . ')?)\.?\)?\s*$/iu', $plain, $m) && !preg_match('/\d\s*' . $unit . '(?!\p{L})/iu', $m[1])) {
 			$parts = array();
 			$total = 0;
 			$times = 1;
