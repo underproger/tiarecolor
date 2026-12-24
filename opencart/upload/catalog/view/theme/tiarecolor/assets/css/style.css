@@ -4048,6 +4048,8 @@ body:has(.helper.is-open) .to-top { visibility: hidden; }
   .footer__docs { gap: 0 11px; }
   .footer__docs > * { padding-block: 6px; }
 }
+/* відкрите меню, кошик чи вікно ховає смугу прокрутки — її місце лишається, сторінка не смикається вбік */
+html.has-modal body, body.is-locked { padding-right: var(--sbw, 0px); }
 /* «Мої замовлення»: довгий статус («Очікує оплати») не наїжджає на «Детальніше» */
 .otable--orders th:nth-child(3) { width: 27%; }
 .otable--orders th:nth-child(5) { width: 17%; }

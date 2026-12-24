@@ -2942,6 +2942,15 @@
     videoDlg.showModal();
   });
 
+  /* ---------- Ширина смуги прокрутки: коли меню, кошик чи вікно її ховає, сторінка не зсувається вбік (Windows) ---------- */
+  var barWidth = function () {
+    var root = document.documentElement;
+    if (root.classList.contains('has-modal') || document.body.classList.contains('is-locked')) return;
+    root.style.setProperty('--sbw', Math.max(0, window.innerWidth - root.clientWidth) + 'px');
+  };
+  ['load', 'resize', 'pointerdown', 'keydown'].forEach(function (name) { window.addEventListener(name, barWidth, { capture: true, passive: true }); });
+  barWidth();
+
   /* ---------- Повернення: товар зі списку заповнює номер замовлення, назву й артикул ---------- */
   var retForm = $('[data-return-form]');
   if (retForm) {
