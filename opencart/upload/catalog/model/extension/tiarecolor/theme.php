@@ -729,13 +729,17 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return $this->volume_hidden[$key];
 	}
 
-	/* Чи вибрано щось у фільтрі OCFilter — і чи це список, до якого він застосовується (так само перевіряє сам OCFilter) */
+	/**
+	 * Чи вибрано щось у фільтрі OCFilter — і чи це список, до якого він застосовується. OCFilter дивиться, хто викликав модель товарів:
+	 * список розділу — так, а, наприклад, «Усі товари 454» у бічному меню тієї самої сторінки — ні. Ті самі 6 кроків стеку, що й у нього
+	 * (ocfilter/api.php, setProductSQL); перші три — виклик звідси до моделі товарів.
+	 */
 	private function filterSelected() {
 		if (!$this->registry->get('ocfilter') || !$this->ocfilter->startup() || !$this->ocfilter->api->isSelected()) {
 			return false;
 		}
 
-		foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 16) as $call) {
+		foreach (array_slice(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 9), 3) as $call) {
 			if (isset($call['file']) && preg_match('#(product/(category|manufacturer|special|search)|extension/module/ocfilter)\.php#', str_replace('\\', '/', $call['file']))) {
 				return true;
 			}
