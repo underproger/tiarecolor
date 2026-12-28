@@ -1501,8 +1501,8 @@
       var promoError = function (text) { promo.classList.toggle('is-error', !!text); if (pErr) { pErr.textContent = text; pErr.hidden = !text; } else if (text) toast(text); };
       promoError('');
       // порожнє поле при застосованому купоні — скасувати купон
-      if (!v && !promo.classList.contains('is-applied')) { promoError('Введіть промокод'); $('input', promo).focus(); return; }
-      ocPost('extension/total/coupon/coupon', { coupon: v }).then(function (json) {
+      if (!v && !promo.classList.contains('is-applied')) { promoError('Введіть код'); $('input', promo).focus(); return; }
+      ocPost('extension/tiarecolor/ajax/promo', { code: v }).then(function (json) {
         if (json.error) { promo.classList.remove('is-applied'); promoError(ocError(json)); return; }
         cartReload();
       });

@@ -460,6 +460,18 @@ class TiarecolorUnits {
 		return true;
 	}
 
+	/** Нова характеристика товару → новий увімкнений фільтр: «Копіювання фільтрів» в OCFilter не потрібне. Службові (група «Вкладки товару») — не фільтри */
+	private function newFilters($product_ids) {
+		$rows = $this->db->query("SELECT DISTINCT a.attribute_id, a.sort_order FROM `" . DB_PREFIX . "product_attribute` pa JOIN `" . DB_PREFIX . "attribute` a ON (a.attribute_id = pa.attribute_id) JOIN `" . DB_PREFIX . "attribute_description` ad ON (ad.attribute_id = a.attribute_id AND ad.language_id = '" . $this->lang . "') LEFT JOIN `" . DB_PREFIX . "attribute_group_description` gd ON (gd.attribute_group_id = a.attribute_group_id AND gd.language_id = '" . $this->lang . "') LEFT JOIN `" . DB_PREFIX . "ocfilter_filter` f ON (f.filter_id = a.attribute_id AND f.source = '2') WHERE f.filter_id IS NULL AND pa.text <> '' AND pa.product_id IN (" . implode(',', $product_ids) . ") AND COALESCE(gd.name, '') <> 'Вкладки товару' AND ad.name NOT LIKE 'Короткий опис%' AND ad.name NOT LIKE 'Спосіб застосування%' AND ad.name NOT LIKE 'Склад%' AND ad.name NOT LIKE 'Інструкція%'")->rows;
+
+		foreach ($rows as $row) {
+			$id = (int)$row['attribute_id'];
+			$this->db->query("INSERT IGNORE INTO `" . DB_PREFIX . "ocfilter_filter` SET filter_id = '" . $id . "', source = '2', type = 'checkbox', status = '1', sort_order = '" . (int)$row['sort_order'] . "'");
+			$this->db->query("INSERT IGNORE INTO `" . DB_PREFIX . "ocfilter_filter_description` (filter_id, source, language_id, name) SELECT attribute_id, 2, language_id, name FROM `" . DB_PREFIX . "attribute_description` WHERE attribute_id = '" . $id . "'");
+			$this->db->query("INSERT IGNORE INTO `" . DB_PREFIX . "ocfilter_filter_to_store` SET filter_id = '" . $id . "', source = '2', store_id = '0'");
+		}
+	}
+
 	/** Значення характеристик товарів → у фільтри каталогу (OCFilter: фільтри з атрибутів, source = 2) */
 	public function filters($product_ids) {
 		$product_ids = array_filter(array_unique(array_map('intval', $product_ids)));
@@ -467,6 +479,8 @@ class TiarecolorUnits {
 		if (!$product_ids || !$this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "ocfilter_filter_value_to_product'")->num_rows) {
 			return;
 		}
+
+		$this->newFilters($product_ids);
 
 		$filters = array();
 

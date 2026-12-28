@@ -1038,6 +1038,52 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 	// model/catalog/product/{add,edit,delete}Product/after
 	public function productsave(&$route, &$args, &$output) {
 		$this->sub('product', 'save', array(&$route, &$args, &$output));
+		$this->seosave($route, $args, $output);
+	}
+
+	// model/catalog/{category,manufacturer,information}/{add,edit}…/after, model/blog/category/{add,edit}Category/after; товари й статті блогу — з productsave і blogsave.
+	// Порожня SEO-адреса складається з назви: сторінка одразу має ЧПУ, у вкладку SEO можна не заходити. Заповнена адреса не змінюється.
+	public function seosave(&$route, &$args, &$output) {
+		if (!preg_match('#(catalog|blog)/(product|category|manufacturer|information|article)/(add|edit)(Product|Category|Manufacturer|Information|Article)$#', $route, $m)) {
+			return;
+		}
+
+		$add = $m[3] == 'add';
+		$id = $add ? (int)$output : (isset($args[0]) ? (int)$args[0] : 0);
+		$data = $add ? (isset($args[0]) ? $args[0] : array()) : (isset($args[1]) ? $args[1] : array());
+
+		if (!$id || !is_array($data)) {
+			return;
+		}
+
+		$language_id = (int)$this->config->get('config_language_id');
+		$text = isset($data[$m[2] . '_description']) && is_array($data[$m[2] . '_description']) ? $data[$m[2] . '_description'] : array();
+		$text = isset($text[$language_id]) ? $text[$language_id] : (array)reset($text);
+		$name = $m[2] == 'manufacturer' && isset($data['name']) ? $data['name'] : (isset($text['name']) ? $text['name'] : (isset($text['title']) ? $text['title'] : ''));
+		$query = ($m[1] == 'blog' && $m[2] == 'category' ? 'blog_category' : $m[2]) . '_id=' . $id;
+
+		if ($this->db->query("SELECT 1 FROM `" . DB_PREFIX . "seo_url` WHERE query = '" . $this->db->escape($query) . "' AND keyword <> '' LIMIT 1")->num_rows) {
+			return;
+		}
+
+		require_once DIR_SYSTEM . 'library/tiarecolor/prose.php';
+
+		$slug = TiarecolorProse::slug(html_entity_decode((string)$name, ENT_QUOTES, 'UTF-8'));
+
+		if ($slug === '') {
+			return;
+		}
+
+		$slug = $query == 'blog_category_id=' . $id ? 'blog-' . $slug : $slug;   // рубрики блогу не збігаються з категоріями товарів
+		$keyword = $slug;
+
+		for ($n = 2; $this->db->query("SELECT 1 FROM `" . DB_PREFIX . "seo_url` WHERE keyword = '" . $this->db->escape($keyword) . "' LIMIT 1")->num_rows; $n++) {
+			$keyword = $slug . '-' . $n;
+		}
+
+		$this->db->query("DELETE FROM `" . DB_PREFIX . "seo_url` WHERE query = '" . $this->db->escape($query) . "' AND store_id = '0' AND language_id = '" . $language_id . "'");
+		$this->db->query("INSERT INTO `" . DB_PREFIX . "seo_url` SET store_id = '0', language_id = '" . $language_id . "', query = '" . $this->db->escape($query) . "', keyword = '" . $this->db->escape($keyword) . "'");
+		$this->cache->delete('seopro');
 	}
 
 	/* ====================================================================== Окремі сторінки: відео, реферали, підписники, документи майстрів */
@@ -1173,6 +1219,8 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 
 	/* Збереження полів теми (події admin/model/blog/article/addArticle|editArticle|deleteArticle/after) */
 	public function blogsave(&$route, &$args, &$output) {
+		$this->seosave($route, $args, $output);
+
 		if (!$this->articleTable()) {
 			return;
 		}

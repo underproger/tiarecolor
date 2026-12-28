@@ -223,6 +223,10 @@ class ModelExtensionModuleTiarecolor extends Model {
 		foreach (array('addProduct', 'editProduct', 'deleteProduct') as $method) {
 			$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/model/catalog/product/" . $method . "/after', action = 'extension/module/tiarecolor/productsave', status = '1', sort_order = '0'");
 		}
+		// порожня SEO-адреса складається з назви
+		foreach (array('catalog/category/addCategory', 'catalog/category/editCategory', 'catalog/manufacturer/addManufacturer', 'catalog/manufacturer/editManufacturer', 'catalog/information/addInformation', 'catalog/information/editInformation', 'blog/category/addCategory', 'blog/category/editCategory') as $method) {
+			$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/model/" . $method . "/after', action = 'extension/module/tiarecolor/seosave', status = '1', sort_order = '0'");
+		}
 	}
 
 	public function deleteEvents() {

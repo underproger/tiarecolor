@@ -22,7 +22,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026122802';
+		$tc['ver'] = '2026122804';
+		$tc['stock_checkout'] = (bool)$this->config->get('config_stock_checkout');
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
 		$tc['topbar'] = $m->topbar();
@@ -1348,8 +1349,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		$summary['like'] = $m->cards(array_slice($like, 0, 10));
-		$summary['coupon'] = isset($this->session->data['coupon']) ? $this->session->data['coupon'] : '';
-		$summary['coupon_enabled'] = (bool)$this->config->get('total_coupon_status');
+		$summary['coupon'] = implode(', ', array_filter(array(isset($this->session->data['coupon']) ? $this->session->data['coupon'] : '', isset($this->session->data['voucher']) ? $this->session->data['voucher'] : '')));
+		$summary['coupon_enabled'] = $this->config->get('total_coupon_status') || $this->config->get('total_voucher_status');
 		$summary['checkout'] = $this->url->link('extension/tiarecolor/checkout', '', true);
 		$summary['catalog'] = $tc['links']['latest'];
 		$summary['loyalty'] = isset($tc['info']['loyalty']) ? $tc['info']['loyalty']['href'] : '';
@@ -2286,6 +2287,43 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 					'active'     => !empty($data['product']) && html_entity_decode($data['product'], ENT_QUOTES, 'UTF-8') == html_entity_decode($row['name'], ENT_QUOTES, 'UTF-8')
 				);
 			}
+		}
+	}
+
+	/* model/account/return/addReturn/after — лист магазину про нову заявку на повернення (у самому OpenCart його немає) */
+	public function returnalert(&$route, &$args, &$output) {
+		if (!$output || empty($args[0]) || !filter_var($this->config->get('config_email'), FILTER_VALIDATE_EMAIL)) {
+			return;
+		}
+
+		$d = $args[0];
+		$t = function ($key) use ($d) {
+			return isset($d[$key]) ? trim(html_entity_decode((string)$d[$key], ENT_QUOTES, 'UTF-8')) : '';
+		};
+		$e = function ($text) {
+			return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
+		};
+
+		$reason = $this->db->query("SELECT name FROM `" . DB_PREFIX . "return_reason` WHERE return_reason_id = '" . (int)$t('return_reason_id') . "' AND language_id = '" . (int)$this->config->get('config_language_id') . "'");
+
+		require_once(DIR_SYSTEM . 'library/tiarecolor/mail.php');
+		$this->load->model('extension/tiarecolor/theme');
+		$m = TiarecolorMail::styles();
+
+		$name = trim($t('firstname') . ' ' . $t('lastname'));
+
+		try {
+			TiarecolorMail::send($this->config, $this->config->get('config_email'), 'Заявка на повернення №' . (int)$output . ': замовлення №' . (int)$t('order_id'), TiarecolorMail::layout($this->model_extension_tiarecolor_theme->mailBrand(), 'Заявка на повернення', '<h1 class="tc-h1" style="' . $m['h1'] . '">Заявка на повернення №' . (int)$output . '</h1>' . TiarecolorMail::rows(array(
+				'Замовлення' => '№' . (int)$t('order_id'),
+				'Покупець'   => $e($name),
+				'Телефон'    => $e($t('telephone')),
+				'E-mail'     => $e($t('email')),
+				'Товар'      => $e($t('product')) . ($t('quantity') ? ' × ' . (int)$t('quantity') : ''),
+				'Причина'    => $reason->num_rows ? $e($reason->row['name']) : '',
+				'Коментар'   => nl2br($e($t('comment')), false)
+			)) . '<p style="' . $m['p'] . '">Відкрийте заявку в адмінці: «Продажі» → «Повернення товару».</p>'), filter_var($t('email'), FILTER_VALIDATE_EMAIL) ? $t('email') : '');
+		} catch (\Throwable $e) {
+			$this->log->write('Tiarecolor, лист про повернення: ' . $e->getMessage());
 		}
 	}
 

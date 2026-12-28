@@ -129,6 +129,42 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		$this->json($json);
 	}
 
+	/* ---------- Кошик: одне поле для промокоду й коду подарункового сертифіката (разом — через кому); порожнє — скасувати обидва ---------- */
+	public function promo() {
+		$json = array();
+
+		if (!$this->isPost()) {
+			$json['error'] = 'Некоректний запит.';
+		} else {
+			$this->load->model('extension/total/coupon');
+			$this->load->model('extension/total/voucher');
+
+			$found = array();
+
+			foreach (array_slice(array_filter(array_map('trim', explode(',', (string)$this->post('code')))), 0, 5) as $code) {
+				if ($this->config->get('total_coupon_status') && $this->model_extension_total_coupon->getCoupon($code)) {
+					$found['coupon'] = $code;
+				} elseif ($this->config->get('total_voucher_status') && $this->model_extension_total_voucher->getVoucher($code)) {
+					$found['voucher'] = $code;
+				} else {
+					$json['error'] = 'Код «' . $code . '» не діє або його вже використано. Перевірте термін дії й мінімальну суму замовлення.';
+				}
+			}
+
+			if (!$json) {
+				unset($this->session->data['coupon'], $this->session->data['voucher']);
+
+				foreach ($found as $key => $code) {
+					$this->session->data[$key] = $code;
+				}
+
+				$json['success'] = true;
+			}
+		}
+
+		$this->json($json);
+	}
+
 	/* ---------- Кошик і оформлення: галочка «Використати tiare bonus» ---------- */
 	public function bonus() {
 		$json = array();

@@ -54,7 +54,7 @@
             <span class="ship-progress__bar"><span class="ship-progress__fill" data-ship-fill style="width:{{ tc_cart.ship_pct }}%"></span></span>
           </div>{% endif %}
           {% if tc_cart.coupon_enabled %}<div class="promo-box"><form class="promo-code{% if tc_cart.coupon %} is-applied{% endif %}" action="#" data-promo>
-            <input class="promo-code__input" type="text" name="coupon" value="{{ tc_cart.coupon }}" placeholder="Промокод" aria-label="Промокод" autocomplete="off">
+            <input class="promo-code__input" type="text" name="coupon" value="{{ tc_cart.coupon }}" placeholder="Промокод або сертифікат" aria-label="Промокод або код сертифіката" autocomplete="off">
             <button class="promo-code__btn" type="submit">Ок</button>
           </form><p class="field__error" role="alert" hidden data-promo-error></p></div>{% endif %}
           {% if tc_cart.bonus %}<label class="check bonus-use"><input type="checkbox" value="1" data-bonus{% if tc_cart.bonus.used %} checked{% endif %}><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label"><b>Використати tiare bonus</b><span class="bonus-use__sub">{% if tc_cart.bonus.used %}Списуємо {{ tc_cart.bonus.amount }} з {{ tc_cart.bonus.balance }}{% else %}Доступно {{ tc_cart.bonus.balance }} (1 бонус = 1 грн){% endif %}</span></span></label>{% endif %}

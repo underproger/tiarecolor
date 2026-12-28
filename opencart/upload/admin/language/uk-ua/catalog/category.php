@@ -6,7 +6,7 @@ $_['heading_title']          = 'Категорії';
 // Text
 $_['text_success']           = 'Налаштування змінені';
 $_['text_list']              = 'Список категорій';
-$_['text_add']               = 'Добавить';
+$_['text_add']               = 'Додати';
 $_['text_edit']              = 'Редагування';
 $_['text_default']           = 'За замовчуванням';
 $_['text_category_total']    = 'Всього категорій:';
@@ -27,7 +27,7 @@ $_['entry_meta_h1'] 	     = 'HTML-тег H1';
 $_['entry_meta_keyword'] 	 = 'Мета-тег Keywords';
 $_['entry_meta_description'] = 'Мета-тег Description';
 $_['entry_keyword']          = 'SEO URL';
-$_['entry_parent']           = 'Головна категорія';
+$_['entry_parent']           = 'Батьківська категорія';
 $_['entry_filter']           = 'Фільтри';
 $_['entry_store']            = 'Магазини';
 $_['entry_image']            = 'Зображення';

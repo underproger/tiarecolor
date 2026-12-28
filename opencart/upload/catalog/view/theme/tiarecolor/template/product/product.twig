@@ -119,14 +119,15 @@
               {% if p.is_master %}<div class="master-price">{% if p.master_min %}<p>Ціна майстра — при замовленні від <b>{{ p.master_min }}</b></p>{% endif %}<p>Рекомендована ціна продажу: <b{% if p.rrp_auto %} data-rrp{% endif %}>{{ p.rrp }}</b></p></div>{% endif %}
             </div>{% endif %}
 
-            {% if not p.no_price %}<label class="product__qty-label" for="qty">Кількість, шт:</label>{% endif %}
+            {% set out = not p.in_stock and not tc.stock_checkout %}{# немає в наявності, а замовляти «в мінус» заборонено #}
+            {% if not p.no_price and not out %}<label class="product__qty-label" for="qty">Кількість, шт:</label>{% endif %}
             <div class="product__buy">
-              {% if p.no_price %}<button class="btn-cart btn-cart--ask" type="button" data-ask-price="{{ heading_title }}"><span>Запитати ціну</span></button>{% else %}<div class="qty" data-qty>
+              {% if p.no_price %}<button class="btn-cart btn-cart--ask" type="button" data-ask-price="{{ heading_title }}"><span>Запитати ціну</span></button>{% elseif out %}<button class="btn-cart btn-cart--ask" type="button" data-ask-price="{{ heading_title }}" data-ask="Коли буде в наявності"><span>Запитати про наявність</span></button>{% else %}<div class="qty" data-qty>
                 <button class="qty__btn" type="button" aria-label="Менше" data-qty-minus><svg class="icon icon--minus" aria-hidden="true"><use href="#i-minus"></use></svg></button>
                 <input class="qty__input" id="qty" name="quantity" type="number" inputmode="numeric" min="{{ minimum }}" max="999" value="{{ minimum }}">
                 <button class="qty__btn" type="button" aria-label="Більше" data-qty-plus><svg class="icon icon--plus" aria-hidden="true"><use href="#i-plus"></use></svg></button>
               </div>
-              <button class="btn-cart" type="submit"{% if not p.in_stock and not tc.stock_checkout %} {% endif %}><svg class="icon icon--bag-lg" aria-hidden="true"><use href="#i-bag-lg"></use></svg><span>Купити</span></button>{% endif %}
+              <button class="btn-cart" type="submit"><svg class="icon icon--bag-lg" aria-hidden="true"><use href="#i-bag-lg"></use></svg><span>Купити</span></button>{% endif %}
               <button class="fav-btn" type="button" aria-label="{% if p.wishlist %}Видалити з обраного{% else %}Додати в обране{% endif %}" aria-pressed="{% if p.wishlist %}true{% else %}false{% endif %}" data-fav data-product-id="{{ product_id }}"><svg class="icon icon--heart" aria-hidden="true"><use href="#i-heart"></use></svg></button>
             </div>
             <p class="product__error" role="alert" hidden data-product-error></p>

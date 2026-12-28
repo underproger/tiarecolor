@@ -3,7 +3,8 @@
  * Tiarecolor — поля теми у формі товару (викликається подіями модуля extension/module/tiarecolor):
  *   вкладка «Загальне» — «Короткий опис», «Спосіб застосування», «Склад INCI», «Інструкція»: на сайті це вкладки товару.
  *     Зберігаються як атрибути групи «Вкладки товару» — на вкладці «Атрибути» вони більше не показуються, щоб не плутатись;
- *   вкладка «Дані» — «Рекомендована ціна продажу» (для майстрів) і «Група об'ємів».
+ *   вкладка «Дані» — «Рекомендована ціна продажу» (для майстрів) і «Група об'ємів»;
+ *   після збереження характеристики товару стають значеннями фільтрів каталогу (OCFilter).
  */
 class ControllerExtensionTiarecolorProduct extends Controller {
 	// поле → початок назви атрибута (за ним же атрибут шукає вітрина), назва для нового атрибута, підпис, висота, підказка
@@ -91,6 +92,18 @@ class ControllerExtensionTiarecolorProduct extends Controller {
 
 		$output = $this->tabFields($output, $product_id);
 		$output = $this->dataFields($output, $product_id);
+		$output = $this->filterHints($output);
+	}
+
+	/* підказки: характеристики самі стають фільтрами каталогу (вкладку OCFilter модуль додає скриптом) */
+	private function filterHints($output) {
+		$hint = function ($text) {
+			return '<div class="alert alert-info"><i class="fa fa-info-circle"></i> ' . $text . '</div>';
+		};
+		$output = preg_replace('#(<div[^>]*id="tab-attribute"[^>]*>)#', '$1' . $hint('Характеристики видно в картці товару, і після збереження вони одразу стають фільтрами каталогу. Кілька значень пишіть через кому: «Сухе, Тонке».'), $output, 1);
+		$script = 'var tcTries = 0, tcTimer = setInterval(function() { var $tab = $("#tab-ocfilter"); if ($tab.children().length) { clearInterval(tcTimer); $tab.prepend(' . json_encode($hint('Ця вкладка заповнюється сама з вкладки «Характеристики», коли ви зберігаєте товар. Позначайте тут лише ті фільтри, яких немає серед характеристик.'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . '); } else if (++tcTries > 60) { clearInterval(tcTimer); } }, 250);';
+
+		return strpos($output, '</body>') !== false ? str_replace('</body>', '<script>' . $script . '</script></body>', $output) : $output . '<script>' . $script . '</script>';
 	}
 
 	private function tabFields($output, $product_id) {
@@ -201,6 +214,11 @@ class ControllerExtensionTiarecolorProduct extends Controller {
 		if (isset($this->request->post['tc_tabs']) && is_array($this->request->post['tc_tabs'])) {
 			$this->saveTabs($product_id, $this->request->post['tc_tabs']);
 		}
+
+		// характеристики товару → фільтри каталогу (OCFilter), як після завантаження з Excel
+		require_once DIR_SYSTEM . 'library/tiarecolor/units.php';
+		$units = new TiarecolorUnits($this->registry);
+		$units->filters(array($product_id));
 
 		$this->model_extension_module_tiarecolor->clearLists();
 	}
