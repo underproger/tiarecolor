@@ -669,7 +669,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		$language_id = (int)$this->config->get('config_language_id');
-		$key = 'product.tcvolumes.' . (int)$this->config->get('config_store_id') . '.' . $language_id;
+		$key = 'product.tcvol15.' . (int)$this->config->get('config_store_id') . '.' . $language_id;
 		$map = $this->cache->get($key);
 
 		if (is_array($map)) {
