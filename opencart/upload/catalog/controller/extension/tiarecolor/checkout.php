@@ -354,7 +354,8 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			return $form['address'];
 		}
 
-		return preg_match('/^\s*(\p{L}+\s+)?(відділення|пункт|поштомат)/iu', $form[$kind]) ? $form[$kind] : $labels[$kind] . ': ' . $form[$kind];
+		// обране зі списку або вписане зі словом «Відділення…» лишаємо як є, до самого номера додаємо підпис
+		return preg_match('/^\s*(відд|поштомат|пункт|мобільне)|(відділення|пункт|поштомат)[^№]*№/iu', $form[$kind]) ? $form[$kind] : $labels[$kind] . ': ' . $form[$kind];
 	}
 
 	/* Перша покупка без збережених адрес: адресу запам'ятовуємо в кабінеті — наступного разу вона підставиться */

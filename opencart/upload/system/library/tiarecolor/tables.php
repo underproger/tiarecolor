@@ -46,6 +46,7 @@ class TiarecolorTables {
 			`street` varchar(120) NOT NULL DEFAULT '',
 			`house` varchar(20) NOT NULL DEFAULT '',
 			`flat` varchar(20) NOT NULL DEFAULT '',
+			`label` varchar(255) NOT NULL DEFAULT '',
 			`weight` decimal(8,2) NOT NULL DEFAULT '0.00',
 			`doc_number` varchar(20) NOT NULL DEFAULT '',
 			`doc_ref` varchar(36) NOT NULL DEFAULT '',

@@ -154,6 +154,8 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			'address'   => implode(', ', $address),
 			'payment'   => $info['payment_method'],
 			'pay'       => $admin ? '' : $this->payLink($order_id),
+			'vouchers'  => $info['payment_code'] == 'tiarecolor_card' && $this->card()->onlyVouchers($order_id),
+			'pay_wait'  => $admin && $info['payment_code'] == 'tiarecolor_card' && $this->payLink($order_id) !== '',
 			'comment'   => trim($info['comment']),
 			'status'    => $status ? $status['name'] : '',
 			'customer_id' => (int)$info['customer_id'],
@@ -166,9 +168,13 @@ class ControllerExtensionTiarecolorMail extends Controller {
 
 	// онлайн-оплату ввімкнено, а замовлення ще не оплачене — у листі є кнопка «Оплатити»
 	private function payLink($order_id) {
+		return str_replace('&', '&amp;', $this->card()->payLink($order_id));
+	}
+
+	private function card() {
 		$this->load->model('extension/payment/tiarecolor_card');
 
-		return str_replace('&', '&amp;', $this->model_extension_payment_tiarecolor_card->payLink($order_id));
+		return $this->model_extension_payment_tiarecolor_card;
 	}
 
 	private function dataOrderAdd($data) {
@@ -190,12 +196,25 @@ class ControllerExtensionTiarecolorMail extends Controller {
 		$this->load->model('extension/tiarecolor/account');
 		$kind = $status ? $this->model_extension_tiarecolor_account->statusKind($status['order_status_id']) : 'accepted';
 
+		// номер накладної в коментарі — у листі буде кнопка відстеження (як у кабінеті)
+		$ttn = preg_match('/\b(20\d{12}|59\d{12})\b/', isset($data['comment']) ? $data['comment'] : '', $match) ? $match[1] : '';
+
 		return array(
 			'tc_order'     => $order,
+			'tc_track'     => $ttn !== '' ? 'https://novaposhta.ua/tracking/?cargo_number=' . $ttn : '',
 			'tc_sum'       => $kind == 'accepted' ? 'До сплати' : ($kind == 'cancelled' ? 'Сума замовлення' : 'Сплачено'),
 			'tc_note'      => \TiarecolorMail::note(isset($data['comment']) ? $data['comment'] : '', $order ? $order['payment'] : ''),
 			'tc_title'     => 'Замовлення №' . $data['order_id'] . ': ' . $data['order_status'],
 			'tc_preheader' => 'Новий статус замовлення №' . $data['order_id'] . ': ' . $data['order_status'] . '.'
+		);
+	}
+
+	// код сертифіката приходить лише в готовому реченні text_redeem
+	private function dataVoucher($data) {
+		return array(
+			'tc_code'      => preg_match('/<b>([^<]+)<\/b>/', isset($data['text_redeem']) ? $data['text_redeem'] : '', $match) ? $match[1] : '',
+			'tc_title'     => $data['title'],
+			'tc_preheader' => $data['text_greeting'] . '. ' . $data['text_from']
 		);
 	}
 

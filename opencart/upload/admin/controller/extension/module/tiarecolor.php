@@ -968,6 +968,17 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 	public function adminhead(&$route, &$data) {
 		$file = 'view/javascript/tiarecolor/forms.js';
 		$data['scripts'][] = $file . '?v=' . (int)@filemtime(DIR_APPLICATION . $file);
+
+		// панель стану й список замовлень: заодно перевіряємо незавершені онлайн-оплати (сповіщення сервісу могло не дійти)
+		$page = isset($this->request->get['route']) ? $this->request->get['route'] : '';
+
+		if ($this->config->get('payment_tiarecolor_card_service') && in_array($page, array('sale/order', 'common/dashboard'))) {
+			require_once(DIR_SYSTEM . 'library/tiarecolor/pay.php');
+
+			$file = 'view/javascript/tiarecolor/pending.js';
+			$url = ($this->request->server['HTTPS'] ? HTTPS_CATALOG : HTTP_CATALOG) . 'index.php?route=extension/payment/tiarecolor_card/pending&key=' . TiarecolorPay::sign($this->config, 0);
+			$data['scripts'][] = $file . '?v=' . (int)@filemtime(DIR_APPLICATION . $file) . '&u=' . rawurlencode($url);
+		}
 	}
 
 	// controller/*/before — поле tc_packed (JSON з пар «назва, значення») → звичайний POST
@@ -1618,6 +1629,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		try {
 			$this->load->model('extension/module/tiarecolor');
 			$m = $this->model_extension_module_tiarecolor;
+			$this->orderEvent();
 			$settings = $this->upgrade($m->getSettings());
 			$wait = $m->getTotalRequests('wait', $settings['master_group_id']);
 		} catch (Exception $e) {
@@ -1655,6 +1667,18 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		}
 
 		unset($menu);
+	}
+
+	/* Файли оновили, а update-17.sql не виконали: подія для сторінки замовлення додається сама, перше ж відкриття вже з панелями */
+	private function orderEvent() {
+		if (!isset($this->request->get['route']) || strpos($this->request->get['route'], 'sale/order') !== 0) {
+			return;
+		}
+
+		if (!$this->db->query("SELECT 1 FROM `" . DB_PREFIX . "event` WHERE action = 'extension/tiarecolor/order/panel' LIMIT 1")->num_rows) {
+			$this->db->query("INSERT INTO `" . DB_PREFIX . "event` SET code = 'tiarecolor_admin', `trigger` = 'admin/view/sale/order_info/after', action = 'extension/tiarecolor/order/panel', status = '1', sort_order = '0'");
+			$this->event->register('view/sale/order_info/after', new Action('extension/tiarecolor/order/panel'));
+		}
 	}
 
 	/* ====================================================================== Встановлення */

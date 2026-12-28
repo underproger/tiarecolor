@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026122805';
+		$tc['ver'] = '2026122807';
 		$tc['stock_checkout'] = (bool)$this->config->get('config_stock_checkout');
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
@@ -344,6 +344,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 	/* view/common/footer/before */
 	public function footer(&$route, &$data) {
+		$this->payCheck();
+
 		$data['tc'] = $this->common();
 		$data['tc']['minicart'] = $this->load->controller('common/cart');
 	}
@@ -1427,6 +1429,35 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 	}
 
+	/* Сповіщення сервісу про оплату могло не дійти, а покупець — закрити вкладку. Раз на дві хвилини, вже після того як відвідувач отримав свою сторінку,
+	   перепитуємо сервіс про незавершені оплати. Де PHP так не вміє, їх перевіряє адмінка, коли менеджер відкриває замовлення */
+	private function payCheck() {
+		$finish = function_exists('fastcgi_finish_request') ? 'fastcgi_finish_request' : (function_exists('litespeed_finish_request') ? 'litespeed_finish_request' : '');
+		$file = DIR_CACHE . 'tcpay.pending';
+
+		if ($finish === '' || !$this->config->get('payment_tiarecolor_card_service') || (is_file($file) && filemtime($file) > time() - 120)) {
+			return;
+		}
+
+		@touch($file);
+		$this->load->model('extension/payment/tiarecolor_card');
+		$m = $this->model_extension_payment_tiarecolor_card;
+		$log = $this->log;
+
+		if ($m->online()) {
+			register_shutdown_function(function () use ($m, $log, $finish) {
+				$finish();
+				@set_time_limit(90);
+
+				try {
+					$m->pending();
+				} catch (\Throwable $error) {
+					$log->write('Tiarecolor, перевірка оплат: ' . $error->getMessage());
+				}
+			});
+		}
+	}
+
 	/* Онлайн-оплата на сторінці «Дякуємо»: оплачено, обробляється, ще не оплачено (з кнопкою) або посилання надішле менеджер */
 	private function payState($order_id) {
 		$this->load->model('extension/payment/tiarecolor_card');
@@ -1439,24 +1470,50 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$last = $order_id ? $m->last($order_id) : array();
 		$status = $last ? $last['status'] : '';
 
+		$this->load->model('extension/tiarecolor/account');
+		$order = $order_id ? $m->order($order_id) : array();
+		$kind = !$order || $m->payable($order['order_status_id']) ? 'accepted' : $this->model_extension_tiarecolor_account->statusKind($order['order_status_id']);
+		$where = $m->pay()->service() == 'mono' ? 'monobank' : 'LiqPay';
+
 		if ($status == 'paid') {
 			// поки покупець платив, менеджер міг скасувати замовлення
-			$this->load->model('extension/tiarecolor/account');
-			$order = $m->order($order_id);
-			$next = $this->model_extension_tiarecolor_account->statusKind($order['order_status_id']) == 'cancelled' ? 'Замовлення раніше було скасовано, тож менеджер зв’яжеться з вами: відновимо його або повернемо гроші.' : 'Збираємо замовлення, а номер накладної Нової пошти надішлемо на e-mail.';
+			if ($kind == 'cancelled') {
+				$next = 'Замовлення раніше було скасовано, тож менеджер зв’яжеться з вами: відновимо його або повернемо гроші.';
+			} elseif ($m->onlyVouchers($order_id)) {
+				$next = 'Код сертифіката надіслали на e-mail отримувача.';
+			} else {
+				$next = 'Збираємо замовлення, а номер накладної Нової пошти надішлемо на e-mail.';
+			}
+
 			$out['title'] = 'Оплату отримано, дякуємо!';
 			$out['text'] = '<p>Ваша оплата на суму <b>' . $this->currency->format($last['paid'] / 100, 'UAH', 1) . '</b> надійшла. ' . $next . '</p>' . ((int)$last['test'] ? '<p>Це тестова оплата: гроші не списано.</p>' : '');
 		} elseif ($status == 'refunded') {
 			$out['text'] = '<p>Гроші за це замовлення повернуто на картку, з якої була оплата.</p>';
+		} elseif ($kind == 'cancelled') {
+			$out['title'] = 'Замовлення скасовано';
+			$out['text'] = '<p>Оплачувати його не потрібно. Якщо скасування помилкове, напишіть нам: ми відновимо замовлення.</p>';
+		} elseif ($kind != 'accepted') {
+			$out['title'] = 'Замовлення вже оплачено';
+			$out['text'] = '<p>Дякуємо! Більше платити не потрібно.</p>';
 		} elseif ($status == 'wait') {
 			$out['title'] = 'Замовлення прийнято';
-			$out['text'] = '<p>Платіж обробляється банком, зазвичай це до хвилини. Сторінка оновиться сама, а підтвердження надійде на e-mail.</p>';
+			$out['link'] = $m->payLink($order_id);
 			$out['sync'] = $m->link('sync', $order_id);
 			$out['wait'] = true;
+
+			if ($m->taken($last)) {
+				$out['text'] = '<p>Гроші з картки вже списано, але платіж ще перевіряють. Платити ще раз не потрібно: щойно перевірка закінчиться, надішлемо підтвердження на e-mail.</p>';
+				$out['sync'] = '';
+			} elseif ($out['link']) {
+				// 10 хвилин без відповіді банку: дозволяємо заплатити ще раз
+				$out['text'] = '<p>Банк досі не підтвердив платіж. Якщо гроші вже списано, дочекайтеся листа від нас: повторна оплата не потрібна. Якщо ні, оплатіть ще раз.</p>';
+			} else {
+				$out['text'] = '<p>Платіж обробляється банком, зазвичай це до хвилини. Сторінка оновиться сама, а підтвердження надійде на e-mail.</p>';
+			}
 		} elseif ($order_id && $out['link'] = $m->payLink($order_id)) {
 			$out['title'] = 'Замовлення прийнято, залишилось оплатити';
 			$reason = $problem !== '' ? $problem : ($status == 'failed' ? 'Оплата не пройшла' . ($last['error'] !== '' ? ': ' . rtrim(mb_strtolower(mb_substr($last['error'], 0, 1)) . mb_substr($last['error'], 1), '. ') : '') . '. Спробуйте ще раз або іншою карткою.' : '');
-			$out['text'] = ($reason !== '' ? '<p class="success__warn" role="alert">' . htmlspecialchars($reason, ENT_QUOTES, 'UTF-8') . '</p>' : '') . '<p>Оплатити можна карткою, через Apple Pay або Google Pay на захищеній сторінці ' . ($m->pay()->service() == 'mono' ? 'monobank' : 'LiqPay') . '. Посилання для оплати також є в листі про замовлення' . ($this->customer->isLogged() ? ' й у вашому кабінеті' : '') . '.</p><p>Замовлення відправимо після оплати.</p>';
+			$out['text'] = ($reason !== '' ? '<p class="success__warn" role="alert">' . htmlspecialchars($reason, ENT_QUOTES, 'UTF-8') . '</p>' : '') . '<p>Оплатити можна карткою, через Apple Pay або Google Pay на захищеній сторінці ' . $where . '. Посилання для оплати також є в листі про замовлення' . ($this->customer->isLogged() ? ' й у вашому кабінеті' : '') . '.</p>' . ($m->onlyVouchers($order_id) ? '<p>Код сертифіката надішлемо одразу після оплати.</p>' : '<p>Замовлення відправимо після оплати.</p>');
 			$out['sync'] = $status == 'new' ? $m->link('sync', $order_id) : '';
 		} else {
 			$out['text'] = '<p>Ми зв’яжемося з вами найближчим часом, щоб підтвердити замовлення. Після підтвердження менеджер надішле посилання для оплати карткою, Apple Pay або Google Pay.</p>';

@@ -4,7 +4,7 @@
 <p style="{{ m.p }}">{{ tc_order.firstname }}, ми отримали ваше замовлення й незабаром зв’яжемося з вами, щоб підтвердити деталі.</p>
 <p style="{{ m.p }}margin-bottom:24px;">Статус: <span style="{{ m.badge }}">{{ order_status }}</span></p>
 {% if tc_note.lines or tc_note.title %}<div style="{{ m.note }}">{% if tc_note.title %}<p style="{{ m.td }}margin:0 0 6px;font-weight:700;">{{ tc_note.title }}</p>{% endif %}{% for line in tc_note.lines %}<p style="{{ m.td }}margin:{% if loop.first %}0{% else %}8px{% endif %} 0 0;">{{ line|e|nl2br }}</p>{% endfor %}</div>{% endif %}
-{% if tc_order.pay %}<div style="{{ m.note }}text-align:center;"><p style="{{ m.td }}margin:0 0 14px;">Відправимо замовлення після оплати. Якщо ви ще не оплатили, це можна зробити зараз: карткою, через Apple Pay або Google Pay.</p><a class="tc-btn" href="{{ tc_order.pay }}" style="{{ m.btn }}">Оплатити замовлення</a></div>{% endif %}
+{% if tc_order.pay %}<div style="{{ m.note }}text-align:center;"><p style="{{ m.td }}margin:0 0 14px;">{% if tc_order.vouchers %}Код сертифіката надішлемо одразу після оплати.{% else %}Відправимо замовлення після оплати.{% endif %} Якщо ви ще не оплатили, це можна зробити зараз: карткою, через Apple Pay або Google Pay.</p><a class="tc-btn" href="{{ tc_order.pay }}" style="{{ m.btn }}">Оплатити замовлення</a></div>{% endif %}
 <p style="{{ m.h2 }}margin:8px 0 0;">Склад замовлення</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0;">
   {% for item in tc_order.items %}

@@ -25,6 +25,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			$data['m'] = TiarecolorMail::styles();
 			$data['brand'] = $brand;
 			$data['tc_bonus'] = $brand['url'] . 'index.php?route=account/transaction';
+			$data['tc_code'] = isset($data['text_redeem']) && preg_match('/<b>([^<]+)<\/b>/', $data['text_redeem'], $match) ? $match[1] : '';   // подарунковий сертифікат
 
 			if (is_file(DIR_TEMPLATE . 'extension/tiarecolor/mail/' . $name . '.twig')) {
 				$body = $this->load->view('extension/tiarecolor/mail/' . $name, $data);
@@ -40,7 +41,8 @@ class ControllerExtensionTiarecolorMail extends Controller {
 				'return'           => 'Повернення' . (isset($data['return_id']) ? ' №' . $data['return_id'] : '') . ': статус оновлено',
 				'customer_approve' => 'Ваш акаунт активовано',
 				'customer_deny'    => 'Реєстрацію не підтверджено',
-				'forgotten'        => 'Відновлення пароля адмінки'
+				'forgotten'        => 'Відновлення пароля адмінки',
+				'voucher'          => 'Вам подарували сертифікат'
 			);
 			$subject = isset($subjects[$name]) ? $subjects[$name] : '';
 

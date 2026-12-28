@@ -11,8 +11,8 @@ window.tcNp = function (box, url) {
     input.autocomplete({
       source: function (q, response) {
         // обраного не шукаємо: показуємо весь список
-        var params = what === 'city' ? { what: 'city', q: q } : (what === 'street' ? { what: 'street', settlement: ref('settlement'), q: q } : { what: kind(), city: ref('city'), q: q === shown ? '' : q });
-        if ((what !== 'point' && q.length < 2) || (what === 'city' && q === shown) || (what === 'point' && !params.city)) { response([]); return; }
+        var params = what === 'city' ? { what: 'city', q: q } : (what === 'street' ? { what: 'street', settlement: ref('settlement'), q: q } : { what: kind(), settlement: ref('settlement'), city: ref('city'), q: q === shown ? '' : q });
+        if ((what !== 'point' && q.length < 2) || (what === 'city' && q === shown) || (what !== 'city' && !params.settlement)) { response([]); return; }
         $.ajax({ url: url, data: params, dataType: 'json' }).done(function (json) {
           items = {};
           response($.map(json.rows || [], function (r) { items[r.value] = r; return { value: r.value, label: esc(r.label) }; }));

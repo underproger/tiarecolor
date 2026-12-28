@@ -12,6 +12,7 @@ class TiarecolorNp {
 	const PRINT_URL = 'https://my.novaposhta.ua/orders/';
 	const POSTOMAT = 'f9316480-5f2d-425d-bc2c-ac7cd29decf0';
 	const DAY = 86400;
+	const LOCKER_COST = 29000;   // поштомат видає посилки з оголошеною вартістю до 29 000 грн (novaposhta.ua, «Отримати в поштоматі»)
 
 	// звичайні й вантажні відділення; пункти в магазинах і на АЗК — того самого типу, що й відділення
 	private static $branch_types = array('841339c7-591a-42e2-8233-7a0a00f0ed6f', '9a68df70-0267-42a8-bb5c-37f427e36ee4');
@@ -28,6 +29,7 @@ class TiarecolorNp {
 
 	public $error = '';      // текст останньої помилки для людини
 	public $network = false; // true — Нова Пошта не відповіла (а не відмовила)
+	public $warning = '';    // накладну створено, але менеджеру варто її перевірити
 	private $key;
 	private $log;
 	private $front;
@@ -50,7 +52,7 @@ class TiarecolorNp {
 
 	/** Населені пункти за початком назви («Іванівка херсон» — з районом чи областю); null — довідник недоступний */
 	public function cities($query, $limit = 20) {
-		$query = trim(preg_replace('/^(м|с|смт|сел|селище|село|місто|г|пгт)\.?\s+/iu', '', str_replace(',', ' ', $this->clean($query, 60))));
+		$query = $this->cityName(str_replace(',', ' ', $this->clean($query, 60)));
 
 		if (mb_strlen($query) < 2) {
 			return array();
@@ -109,18 +111,28 @@ class TiarecolorNp {
 				}
 
 				$region = trim((string)$row['Region']);
+				$code = isset($row['RegionTypesCode']) ? trim((string)$row['RegionTypesCode']) : 'р-н';
 				$area = trim((string)$row['Area']);
 				$town = $row['SettlementTypeCode'] == 'м.';
+				$label = ($town ? '' : $row['SettlementTypeCode'] . ' ') . $row['MainDescription'];
+
+				// в адресі замовлення: обласний центр — «Львів», «Ірпінь, Київська обл.», села — з районом і областю
+				if (!$town || $region !== '') {
+					$label .= ($region !== '' && !($town && $code == 'міськрада') ? ', ' . $region . ' ' . $code : '') . ($area !== '' ? ', ' . $area . ' обл.' : '');
+				}
 
 				$out[] = array(
-					'ref'        => $row['DeliveryCity'],
+					'ref'        => $row['DeliveryCity'],   // місто доставки: для села без відділень — найближче місто
 					'settlement' => $row['Ref'],
 					'name'       => $row['MainDescription'],
-					// в адресі замовлення: обласний центр — «Львів», решта — з районом і областю
-					'label'      => ($town ? '' : $row['SettlementTypeCode'] . ' ') . $row['MainDescription'] . ($town && $region === '' ? '' : ($region !== '' ? ', ' . $region . ' р-н' : '') . ($area !== '' ? ', ' . $area . ' обл.' : '')),
+					'label'      => $label,
 					'text'       => $row['Present'],
 					'points'     => (int)$row['Warehouses'],
-					'courier'    => !empty($row['AddressDeliveryAllowed'])
+					'courier'    => !empty($row['AddressDeliveryAllowed']),
+					'streets'    => !empty($row['StreetsAvailability']),
+					'area'       => $area,
+					'region'     => $region,
+					'type'       => $row['SettlementTypeCode']
 				);
 			}
 
@@ -144,28 +156,55 @@ class TiarecolorNp {
 	public function city($text, $settlement = '') {
 		$text = $this->clean($text, 120);
 		$parts = explode(',', $text, 2);
-		$name = trim(preg_replace('/^(м|с|смт|сел|селище|село|місто|г|пгт)\.?\s+/iu', '', $parts[0]));
+		$name = $this->cityName($parts[0]);
 		$rows = $this->cities($name, 150);
 
 		if ($rows === null) {
 			return null;
 		}
 
-		foreach ($rows as $row) {
-			if ($settlement !== '' && $row['settlement'] === $settlement) {
-				return $row;
+		$low = $this->norm($text);
+
+		// повна назва зі списку («с. Іванівка, … р-н, … обл.») важливіша за код: код міг лишитися від попереднього вибору
+		foreach (array('label', 'text') as $key) {
+			$same = array_values(array_filter($rows, function ($row) use ($key, $low) { return $this->norm($row[$key]) === $low; }));
+
+			if (count($same) == 1) {
+				return $same[0];
+			}
+
+			foreach ($same as $row) {
+				if ($settlement !== '' && $row['settlement'] === $settlement) {
+					return $row;
+				}
 			}
 		}
 
 		$same = array();
 
 		foreach ($rows as $row) {
-			if ($this->norm($row['label']) === $this->norm($text) || $this->norm($row['text']) === $this->norm($text)) {
-				return $row;
-			}
-
 			if ($this->norm($row['name']) === $this->norm($name) || isset(self::$ru[mb_strtolower($name)]) && self::$ru[mb_strtolower($name)] === $row['name']) {
 				$same[] = $row;
+			}
+		}
+
+		// дописали район чи область: «Городок, Львівська»
+		if (count($same) > 1 && isset($parts[1]) && trim($parts[1]) !== '') {
+			$words = $this->words(preg_replace('/(^|\s)(р-н|район|обл|область|міськрада)\.?(?=\s|,|$)/iu', ' ', $parts[1]));
+			$same = array_values(array_filter($same, function ($row) use ($words) {
+				foreach ($words as $word) {
+					if (mb_strpos($this->norm($row['text']), $word) === false) {
+						return false;
+					}
+				}
+
+				return true;
+			}));
+		} elseif ($settlement !== '') {
+			foreach ($same as $row) {
+				if ($row['settlement'] === $settlement) {
+					return $row;
+				}
 			}
 		}
 
@@ -189,11 +228,20 @@ class TiarecolorNp {
 		return false;
 	}
 
+	// «м. Львів» → «Львів»
+	private function cityName($text) {
+		return trim(preg_replace('/^\s*(м|с|смт|с-ще|сел|селище|село|місто|г|пгт)(\.\s*|\s+)(?=\p{L})/iu', '', $text));
+	}
+
 	/* ---------- Відділення й поштомати ---------- */
 
-	/** $kind: branch — відділення, locker — поштомати, any — і ті, й ті; null — довідник недоступний */
+	/**
+	 * $city — рядок з cities(): потрібні settlement і ref. $kind: branch — відділення, locker — поштомати, any — і ті, й ті.
+	 * У селі без відділень — відділення міста, з якого туди возять посилки: у назві стоїть це місто, у рядку — near.
+	 * null — довідник недоступний.
+	 */
 	public function points($city, $kind, $query = '', $limit = 40) {
-		if (!self::isRef($city)) {
+		if (!isset($city['settlement']) || !self::isRef($city['settlement'])) {
 			return array();
 		}
 
@@ -231,10 +279,12 @@ class TiarecolorNp {
 			return null;
 		}
 
+		$low = $this->norm($text);
 		$found = array();
 
 		foreach ($rows as $row) {
-			if ($ref !== '' && $row['ref'] === $ref) {
+			// назва зі списку без змін; код сам по собі не рахується: текст могли виправити, а код лишився
+			if ($this->norm($this->clean($row['title'], 160)) === $low || ($ref !== '' && $row['ref'] === $ref && $text === '')) {
 				return $row;
 			}
 
@@ -247,17 +297,19 @@ class TiarecolorNp {
 			$found = $this->rank($rows, $text);
 		}
 
+		$what = $kind == 'locker' ? 'поштомата' : 'відділення';
+
 		// той самий номер в іншому місті або відділення переїхало: дописана адреса має збігатися з довідником
 		if (count($found) == 1 && $number !== '') {
 			$long = array_filter($this->words(preg_replace('/^.*?' . $number . '/us', '', $text, 1)), function ($w) { return mb_strlen($w) >= 4; });
 			$same = !$long;
 
 			foreach ($long as $word) {
-				$same = $same || mb_strpos($this->norm($found[0]['title'] . ' ' . $found[0]['note']), mb_substr($word, 0, 4)) !== false;
+				$same = $same || mb_strpos($this->norm($found[0]['title']), mb_substr($word, 0, 4)) !== false;
 			}
 
 			if (!$same) {
-				$this->error = 'У цьому місті під № ' . $number . ' інша адреса: ' . trim(preg_replace('/^[^,]*,\s*/u', '', $found[0]['title'])) . '. Оберіть потрібне зі списку.';
+				$this->error = 'Під № ' . $number . ' у цьому місті інша адреса: ' . trim(preg_replace('/^.*?№\s*\d+,\s*/u', '', $found[0]['title'])) . '. Оберіть потрібне зі списку.';
 
 				return false;
 			}
@@ -267,38 +319,43 @@ class TiarecolorNp {
 			return $found[0];
 		}
 
-		$what = $kind == 'locker' ? 'поштомата' : 'відділення';
 		$this->error = $found ? 'За цією адресою кілька варіантів. Оберіть потрібний зі списку.' : 'Не знайшли такого ' . $what . ' в цьому місті. Оберіть його зі списку.';
 
 		return false;
 	}
 
 	private function branches($city) {
-		return $this->cached('branches.' . $city, self::DAY, function () use ($city) {
-			$out = array();
+		$load = function ($by, $ref) {
+			return $this->cached('branches.' . $by . '.' . $ref, self::DAY, function () use ($by, $ref) {
+				$out = array();
 
-			foreach (self::$branch_types as $type) {
-				for ($page = 1; $page <= 5; $page++) {
-					$data = $this->directory('Address', 'getWarehouses', array('CityRef' => $city, 'TypeOfWarehouseRef' => $type, 'Limit' => '1000', 'Page' => (string)$page, 'Language' => 'UA'), 15);
+				foreach (self::$branch_types as $type) {
+					for ($page = 1; $page <= 5; $page++) {
+						$data = $this->directory('Address', 'getWarehouses', array($by => $ref, 'TypeOfWarehouseRef' => $type, 'Limit' => '1000', 'Page' => (string)$page, 'Language' => 'UA'), 15);
 
-					if ($data === null) {
-						return null;
-					}
+						if ($data === null) {
+							return null;
+						}
 
-					foreach ($data as $row) {
-						if ($item = $this->compact($row)) {
-							$out[] = $item;
+						foreach ($data as $row) {
+							if ($item = $this->compact($row, $by == 'CityRef')) {
+								$out[] = $item;
+							}
+						}
+
+						if (count($data) < 1000) {
+							break;
 						}
 					}
-
-					if (count($data) < 1000) {
-						break;
-					}
 				}
-			}
 
-			return $out;
-		});
+				return $out;
+			});
+		};
+
+		$rows = $load('SettlementRef', $city['settlement']);
+
+		return $rows === array() && isset($city['ref']) && self::isRef($city['ref']) ? $load('CityRef', $city['ref']) : $rows;
 	}
 
 	// у великих містах тисячі поштоматів — шукаємо на боці Нової Пошти за найдовшим словом запиту, решту слів перевіряє rank()
@@ -315,52 +372,93 @@ class TiarecolorNp {
 			$word = '';
 		}
 
-		return $this->cached('lockers.' . $city . '.' . $word, self::DAY, function () use ($city, $word) {
-			$props = array('CityRef' => $city, 'TypeOfWarehouseRef' => self::POSTOMAT, 'Limit' => '500', 'Page' => '1', 'Language' => 'UA');
+		$load = function ($by, $ref, $word) {
+			return $this->cached('lockers.' . $by . '.' . $ref . '.' . $word, self::DAY, function () use ($by, $ref, $word) {
+				$props = array($by => $ref, 'TypeOfWarehouseRef' => self::POSTOMAT, 'Limit' => '500', 'Page' => '1', 'Language' => 'UA');
 
-			if ($word !== '') {
-				$props['FindByString'] = $word;
-			}
-
-			$data = $this->directory('Address', 'getWarehouses', $props, 12);
-
-			if ($data === null) {
-				return null;
-			}
-
-			$out = array();
-
-			foreach ($data as $row) {
-				if ($item = $this->compact($row)) {
-					$out[] = $item;
+				if ($word !== '') {
+					$props['FindByString'] = $word;
 				}
-			}
 
-			return $out;
-		});
+				$data = $this->directory('Address', 'getWarehouses', $props, 12);
+
+				if ($data === null) {
+					return null;
+				}
+
+				$out = array();
+
+				foreach ($data as $row) {
+					if ($item = $this->compact($row, $by == 'CityRef')) {
+						$out[] = $item;
+					}
+				}
+
+				return $out;
+			});
+		};
+
+		$rows = $load('SettlementRef', $city['settlement'], $word);
+
+		// порожньо: слово не знайшлося чи поштоматів тут немає взагалі?
+		if ($rows === array() && isset($city['ref']) && self::isRef($city['ref']) && ($word === '' || $load('SettlementRef', $city['settlement'], '') === array())) {
+			$rows = $load('CityRef', $city['ref'], $word);
+		}
+
+		return $rows;
 	}
 
-	// «Відділення №12 (до 30 кг): вул. Сяйво, 13» → назва для списку й адреси замовлення + примітка
-	private function compact($row) {
-		if (empty($row['Ref']) || (isset($row['WarehouseStatus']) && $row['WarehouseStatus'] != 'Working') || !empty($row['DenyToSelect']) || (isset($row['CategoryOfWarehouse']) && $row['CategoryOfWarehouse'] == 'Fulfillment')) {
+	// «Відділення №12 (до 30 кг): вул. Сяйво, 13» → назва для списку й адреси замовлення, примітка, межа ваги
+	private function compact($row, $near = false) {
+		$text = trim(preg_replace('/\s+/u', ' ', (string)(isset($row['Description']) ? $row['Description'] : '')));
+		$locker = isset($row['TypeOfWarehouse']) && $row['TypeOfWarehouse'] == self::POSTOMAT;
+		$category = isset($row['CategoryOfWarehouse']) ? $row['CategoryOfWarehouse'] : '';
+
+		if (empty($row['Ref']) || $text === '' || (isset($row['WarehouseStatus']) && $row['WarehouseStatus'] != 'Working') || !empty($row['DenyToSelect'])) {
 			return null;
 		}
 
-		$text = trim(preg_replace('/\s+/u', ' ', (string)$row['Description']));
-		$locker = $row['TypeOfWarehouse'] == self::POSTOMAT;
-		$home = (bool)preg_match('/ТІЛЬКИ ДЛЯ МЕШКАНЦІВ/u', $text);
-		$text = trim(preg_replace('/\s*\(\s*ТІЛЬКИ ДЛЯ МЕШКАНЦІВ\s*\)/u', '', $text));
-		$note = $home ? 'лише для мешканців будинку' : '';
+		// склади інших компаній: посилку там не видають
+		if (!$locker && (in_array($category, array('Fulfillment', 'OtherOperating')) || preg_match('/закритого типу|фулфілмент/iu', $text))) {
+			return null;
+		}
 
-		if (preg_match('/^(.*?)\s*№\s*(\d+)\s*(?:\(([^)]*)\))?\s*:\s*(.+)$/u', $text, $m)) {
-			$type = $locker ? 'Поштомат' : trim($m[1]);
-			$title = $type . ' №' . $m[2] . ', ' . $m[4];
-			$note = $note !== '' ? $note : trim($m[3]);
+		// поштомати в під'їздах, офісах і на закритих територіях сторонній не відкриє: показуємо їх останніми й пояснюємо чому
+		$only = '';
+
+		foreach ($locker ? array('/для\s+(мешканц|жител)/iu' => 'лише для мешканців будинку', '/для\s+(працівник|співробітник|персонал|технолог)/iu' => 'лише для працівників', '/для\s+студент/iu' => 'лише для студентів', '/закрит(ого типу|а територія)/iu' => 'закрита територія') : array() as $sign => $name) {
+			if (preg_match($sign, $text)) {
+				$only = $name;
+				break;
+			}
+		}
+
+		$text = trim(preg_replace('/\s*\(\s*(?:тільки\s+)?для мешканців(?: під.їзду)?\s*\)?/iu', '', $text));
+		$total = isset($row['TotalMaxWeightAllowed']) ? (float)$row['TotalMaxWeightAllowed'] : 0;
+		$place = isset($row['PlaceMaxWeightAllowed']) ? (float)$row['PlaceMaxWeightAllowed'] : 0;
+
+		if (preg_match('/^(.*?)\s*№\s*(\d+)\s*(?:\(([^):]*)\)?)?\s*:\s*(.+)$/u', $text, $m)) {
+			$title = ($locker ? 'Поштомат' : trim($m[1])) . ' №' . $m[2] . ', ' . $m[4];
 		} else {
 			$title = $text;
 		}
 
-		return array('ref' => $row['Ref'], 'number' => (int)$row['Number'], 'title' => $title, 'note' => $note, 'locker' => $locker, 'home' => $home);
+		// довідник обрізає довгі назви на 99 символах
+		if (mb_substr_count($title, '(') > mb_substr_count($title, ')')) {
+			$title .= '…)';
+		}
+
+		if ($near && !empty($row['CityDescription'])) {
+			$title = trim(preg_replace('/\s*\(.*$/u', '', $row['CityDescription'])) . ', ' . $title;
+		}
+
+		if ($locker) {
+			$note = $only;
+		} else {
+			$note = $total > 0 && $total <= 30 ? 'до ' . $total . ' кг' : ($place > 0 && $place <= 30 ? 'до ' . $place . ' кг на одне місце' : '');
+		}
+
+		return array('ref' => $row['Ref'], 'number' => (int)$row['Number'], 'title' => $title, 'note' => $note, 'locker' => $locker, 'home' => $only !== '', 'max' => $total, 'near' => $near);
 	}
 
 	private function rank($rows, $query) {
@@ -410,7 +508,8 @@ class TiarecolorNp {
 	/* ---------- Вулиці (кур'єр) ---------- */
 
 	public function streets($settlement, $query, $limit = 12) {
-		$query = $this->clean(preg_replace('/^(вул|вулиця|просп|проспект|пр-т|бульв|бульвар|б-р|пров|провулок|пл|площа|шосе|ул|улица)\.?\s+/iu', '', $this->clean($query, 80)), 60);
+		$query = $this->street($this->clean($query, 80));
+		$query = trim($query['name']);
 
 		if (!self::isRef($settlement) || mb_strlen($query) < 2) {
 			return array();
@@ -426,13 +525,55 @@ class TiarecolorNp {
 			$out = array();
 
 			foreach (isset($data[0]['Addresses']) ? (array)$data[0]['Addresses'] : array() as $row) {
-				$out[] = array('ref' => $row['SettlementStreetRef'], 'title' => $row['Present'], 'name' => $row['SettlementStreetDescription'], 'note' => '');
+				$out[] = array('ref' => $row['SettlementStreetRef'], 'title' => $row['Present']);
 			}
 
 			return $out;
 		});
 
 		return $rows === null ? null : array_slice($rows, 0, $limit);
+	}
+
+	// «бульвар Лесі Українки (Печерськ)» → тип «бул» і назва «лесі українки, печерськ»: у довідниках вулиць і населених пунктів їх пишуть по-різному
+	private function street($text) {
+		static $types = array(
+			'вул' => 'вул|вулиця|ул|улица', 'пров' => 'пров|провулок|пер|переулок', 'просп' => 'просп|проспект|пр-т|пр-кт', 'бул' => 'бул|бульв|бульвар|б-р',
+			'пл' => 'пл|площа|площадь', 'наб' => 'наб|набережна', 'майдан' => 'майд|майдан', 'шосе' => 'шосе|ш', 'жм' => 'ж\/м|мікрорайон|мкрн|мкр',
+			'узвіз' => 'узвіз', 'проїзд' => 'проїзд|пр-д', 'алея' => 'алея', 'тупик' => 'тупик|туп', 'лінія' => 'лінія', 'дорога' => 'дорога', 'в\'їзд' => 'в\'їзд', 'квартал' => 'квартал|кв-л'
+		);
+
+		$text = preg_replace('/\s*\(([^)]*)\)/u', ', $1', $this->norm($text));
+
+		foreach ($types as $type => $names) {
+			if (preg_match('/^(?:' . $names . ')(?:\.\s*|\s+)(?=[\p{L}\d])/u', $text, $m)) {
+				return array('type' => $type, 'name' => trim(mb_substr($text, mb_strlen($m[0]))));
+			}
+		}
+
+		return array('type' => '', 'name' => trim($text));
+	}
+
+	/** «вул. Хрещатик, 22, кв. 5» → вулиця (з типом), будинок, квартира */
+	public static function parseAddress($text) {
+		$text = trim(preg_replace('/\s+/u', ' ', $text), " ,\t");
+		$flat = '';
+
+		if (preg_match('/^(.*?)[,\s]+(?:кв|квартира|оф|офіс)\.?\s*№?\s*(\S+)\s*$/iu', $text, $m)) {
+			$text = $m[1];
+			$flat = $m[2];
+		}
+
+		$house = '(?:буд|будинок|д)?\.?\s*№?\s*(\d+[\p{L}\d\/\-]*(?:\s*(?:к|корп|корпус)\.?\s*\d+\p{L}?)?)';
+
+		// «Лесі Українки, 26, під'їзд 2» — будинок одразу після коми; «Шевченка, Біличі, 5» — після назви району; інакше — останнє число
+		$found = preg_match('/^((?:[^,]*\p{L}[\p{L}\s.\'’\-()]*?)(?:,\s*\p{L}[\p{L}\s.\'’\-]*)?)\s*,\s*' . $house . '(?:\s*,\s*(\d+\p{L}?)\s*$)?/iu', $text, $m)
+			|| preg_match('/^(.*?\p{L}[^,]*?)[,\s]+' . $house . '(?:[,\s]+(\d+\p{L}?))?\s*$/iu', $text, $m);
+
+		return array(
+			'street' => mb_substr(trim($found ? $m[1] : $text, ' ,'), 0, 120),
+			'house'  => $found ? mb_substr(trim($m[2]), 0, 20) : '',
+			'flat'   => mb_substr($flat !== '' ? $flat : (!empty($m[3]) ? $m[3] : ''), 0, 20)
+		);
 	}
 
 	/* ---------- Вартість ---------- */
@@ -489,77 +630,114 @@ class TiarecolorNp {
 	}
 
 	/**
-	 * Накладна. $s — відправник: sender, contact, phone, city, point; $r — отримувач: lastname, firstname, phone, kind, city, point, street, house, flat;
+	 * Накладна. $s — відправник: sender, contact, phone, city, point; $r — отримувач: lastname, firstname, phone, kind, city (рядок з cities()), point, street, house, flat;
 	 * $c — посилка: weight, seats, cost, description, payer (Recipient / Sender), payment (Cash / NonCash), date, width, length, height.
 	 */
 	public function createDocument($s, $r, $c) {
 		$phone = preg_replace('/\D/', '', $r['phone']);
-
-		$person = $this->request('Counterparty', 'save', array(
-			'FirstName' => $r['firstname'], 'MiddleName' => '', 'LastName' => $r['lastname'], 'Phone' => $phone, 'Email' => '',
-			'CounterpartyType' => 'PrivatePerson', 'CounterpartyProperty' => 'Recipient'
-		));
-
-		if (!is_array($person) || empty($person[0]['Ref']) || empty($person[0]['ContactPerson']['data'][0]['Ref'])) {
-			$this->error = $this->error ?: 'Нова Пошта не прийняла дані отримувача.';
-
-			return null;
-		}
-
-		$address = $r['point'];
-
-		if ($r['kind'] == 'courier') {
-			$street = $this->request('Address', 'getStreet', array('CityRef' => $r['city'], 'FindByString' => $r['street'], 'Page' => '1'));
-
-			if (!is_array($street) || !$street) {
-				$this->error = $this->error ?: 'Нова Пошта не знайшла вулицю «' . $r['street'] . '» у цьому місті.';
-
-				return null;
-			}
-
-			$pick = $street[0];
-
-			foreach ($street as $row) {
-				if ($this->norm($row['Description']) === $this->norm($r['street'])) {
-					$pick = $row;
-					break;
-				}
-			}
-
-			$saved = $this->request('Address', 'save', array('CounterpartyRef' => $person[0]['Ref'], 'StreetRef' => $pick['Ref'], 'BuildingNumber' => $r['house'], 'Flat' => $r['flat']));
-
-			if (!is_array($saved) || empty($saved[0]['Ref'])) {
-				$this->error = $this->error ?: 'Нова Пошта не прийняла адресу отримувача.';
-
-				return null;
-			}
-
-			$address = $saved[0]['Ref'];
-		}
+		$seats = max(1, (int)$c['seats']);
 
 		$props = array(
 			'PayerType' => $c['payer'], 'PaymentMethod' => $c['payer'] == 'Sender' ? $c['payment'] : 'Cash', 'DateTime' => $c['date'], 'CargoType' => 'Parcel',
-			'Weight' => (string)$c['weight'], 'ServiceType' => self::serviceType($r['kind']), 'SeatsAmount' => (string)$c['seats'],
+			'Weight' => (string)$c['weight'], 'ServiceType' => self::serviceType($r['kind']), 'SeatsAmount' => (string)$seats,
 			'Description' => $c['description'], 'Cost' => (string)$c['cost'],
 			'CitySender' => $s['city'], 'Sender' => $s['sender'], 'SenderAddress' => $s['point'], 'ContactSender' => $s['contact'], 'SendersPhone' => $s['phone'],
-			'CityRecipient' => $r['city'], 'Recipient' => $person[0]['Ref'], 'RecipientAddress' => $address, 'ContactRecipient' => $person[0]['ContactPerson']['data'][0]['Ref'], 'RecipientsPhone' => $phone
+			'RecipientsPhone' => $phone
 		);
 
 		// розміри: для поштомата обов'язкові, для решти — щоб вартість рахувалася за об'ємом коробки, а не за замовчуванням
-		$props['OptionsSeat'] = array_fill(0, max(1, (int)$c['seats']), array(
+		$props['OptionsSeat'] = array_fill(0, $seats, array(
 			'volumetricVolume' => (string)round($c['width'] * $c['length'] * $c['height'] / 1000000, 4), 'volumetricWidth' => (string)$c['width'],
-			'volumetricLength' => (string)$c['length'], 'volumetricHeight' => (string)$c['height'], 'weight' => (string)round($c['weight'] / max(1, (int)$c['seats']), 2)
+			'volumetricLength' => (string)$c['length'], 'volumetricHeight' => (string)$c['height'], 'weight' => (string)round($c['weight'] / $seats, 2)
 		));
 
-		$doc = $this->request('InternetDocument', 'save', $props, 20);
+		$street = $r['kind'] == 'courier' ? $this->findStreet($r['city'], $r['street']) : '';
+		$this->warning = $r['kind'] == 'courier' && $street === '' && !empty($r['city']['points']) ? 'Вулиці «' . $r['street'] . '» немає в довіднику Нової Пошти, тож адресу передано текстом. Звірте її з покупцем: у назві може бути помилка.' : '';
+
+		if ($street === null) {
+			return null;
+		}
+
+		if ($r['kind'] == 'courier' && $street === '') {
+			// вулиці немає в довіднику вулиць міста (села, райони в назві): адресу передаємо текстом
+			$props += array(
+				'NewAddress' => '1', 'RecipientCityName' => $r['city']['name'], 'RecipientArea' => $r['city']['area'], 'RecipientAreaRegions' => $r['city']['region'],
+				'RecipientAddressName' => $r['street'], 'RecipientHouse' => $r['house'], 'RecipientFlat' => $r['flat'],
+				'RecipientName' => trim($r['lastname'] . ' ' . $r['firstname']), 'RecipientType' => 'PrivatePerson'
+			);
+		} else {
+			$person = $this->request('Counterparty', 'save', array(
+				'FirstName' => $r['firstname'], 'MiddleName' => '', 'LastName' => $r['lastname'], 'Phone' => $phone, 'Email' => '',
+				'CounterpartyType' => 'PrivatePerson', 'CounterpartyProperty' => 'Recipient'
+			));
+
+			if (!is_array($person) || empty($person[0]['Ref']) || empty($person[0]['ContactPerson']['data'][0]['Ref'])) {
+				$this->error = $this->error ?: 'Нова Пошта не прийняла дані отримувача.';
+
+				return null;
+			}
+
+			$address = $r['point'];
+
+			if ($r['kind'] == 'courier') {
+				$saved = $this->request('Address', 'save', array('CounterpartyRef' => $person[0]['Ref'], 'StreetRef' => $street, 'BuildingNumber' => $r['house'], 'Flat' => $r['flat']));
+
+				if (!is_array($saved) || empty($saved[0]['Ref'])) {
+					$this->error = $this->error ?: 'Нова Пошта не прийняла адресу отримувача.';
+
+					return null;
+				}
+
+				$address = $saved[0]['Ref'];
+			}
+
+			$props += array('CityRecipient' => $r['city']['ref'], 'Recipient' => $person[0]['Ref'], 'RecipientAddress' => $address, 'ContactRecipient' => $person[0]['ContactPerson']['data'][0]['Ref']);
+		}
+
+		$doc = $this->request('InternetDocument', 'save', $props, 30);
 
 		if (!is_array($doc) || empty($doc[0]['IntDocNumber'])) {
-			$this->error = $this->error ?: 'Нова Пошта не створила накладну.';
+			// відповідь не дійшла, але накладну могли створити
+			$this->error = $this->network ? 'Нова Пошта не відповіла вчасно. Перевірте в її кабінеті, чи не з’явилася накладна, і лише тоді створюйте ще раз.' : ($this->error ?: 'Нова Пошта не створила накладну.');
 
 			return null;
 		}
 
 		return array('number' => $doc[0]['IntDocNumber'], 'ref' => $doc[0]['Ref'], 'cost' => (float)$doc[0]['CostOnSite'], 'date' => $doc[0]['EstimatedDeliveryDate']);
+	}
+
+	// код вулиці в довіднику міста; '' — точного збігу немає; null — Нова Пошта не відповіла. «Просп. Шевченка» й «вул. Шевченка» — різні адреси, тож тип теж має збігтися
+	private function findStreet($city, $text) {
+		// у село без відділень посилки возять із сусіднього міста, і ref — код того міста: його вулиці тут ні до чого
+		if (empty($city['points'])) {
+			return '';
+		}
+
+		$need = $this->street($text);
+		$main = trim(preg_replace('/,.*$/u', '', $need['name']));
+		$rows = $this->request('Address', 'getStreet', array('CityRef' => $city['ref'], 'FindByString' => $main, 'Page' => '1', 'Limit' => '100'));
+
+		if (!is_array($rows)) {
+			return $this->network ? null : '';
+		}
+
+		$exact = $close = array();
+
+		foreach ($rows as $row) {
+			$have = $this->street((isset($row['StreetsType']) ? $row['StreetsType'] . ' ' : '') . $row['Description']);
+
+			if ($need['type'] !== '' && $have['type'] !== $need['type']) {
+				continue;
+			}
+
+			if ($have['name'] === $need['name']) {
+				$exact[] = $row['Ref'];
+			} elseif ($main === $need['name'] && trim(preg_replace('/,.*$/u', '', $have['name'])) === $main) {
+				$close[] = $row['Ref'];   // «просп. Науки» і «просп. Науки (Леніна)»
+			}
+		}
+
+		return count($exact) == 1 ? $exact[0] : (!$exact && count($close) == 1 ? $close[0] : '');
 	}
 
 	public function deleteDocument($ref) {
@@ -607,7 +785,7 @@ class TiarecolorNp {
 
 		$pause = DIR_CACHE . 'tcnp.down';
 
-		if ($this->front && is_file($pause) && filemtime($pause) > time() - 90) {
+		if ($this->front && is_file($pause) && filemtime($pause) > time() - 60) {
 			$this->network = true;
 
 			return null;

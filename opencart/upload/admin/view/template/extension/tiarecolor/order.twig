@@ -22,6 +22,7 @@
         {% else %}
         <p>Онлайн-платежів за цим замовленням немає.</p>
         {% endif %}
+        {% if pay.twice %}<p class="text-danger">За це замовлення заплатили кілька разів. Зайву оплату поверніть у кабінеті {{ pay.service }}.</p>{% endif %}
         {% if pay.test %}<p class="text-danger">Це тестовий платіж: гроші не списано.</p>{% endif %}
         {% if pay.tries %}<ul class="list-unstyled text-muted">{% for line in pay.tries %}<li>{{ line|e }}</li>{% endfor %}</ul>{% endif %}
         {% if pay.link %}
@@ -44,7 +45,8 @@
         <p id="tc-np-error" class="text-danger" role="alert" style="display:none;"></p>
         {% if np.number %}
         <p style="font-size:18px;">ТТН <b>{{ np.number }}</b></p>
-        <p>{{ np.address|e }}{% if np.doc_date or np.doc_cost %}<br /><span class="text-muted">{% if np.doc_date %}Орієнтовна дата доставки: {{ np.doc_date }}{% endif %}{% if np.doc_date and np.doc_cost %}, {% endif %}{% if np.doc_cost %}вартість доставки {{ np.doc_cost }}{% endif %}</span>{% endif %}</p>
+        <p>{{ np.address|e }}{% if np.doc_date or np.doc_cost %}<br /><span class="text-muted">{% if np.doc_date %}Орієнтовна дата доставки: {{ np.doc_date|e }}{% endif %}{% if np.doc_date and np.doc_cost %}, {% endif %}{% if np.doc_cost %}вартість доставки {{ np.doc_cost }}{% endif %}</span>{% endif %}</p>
+        {% if np.moved %}<p class="text-danger">Адресу в замовленні змінено вже після створення накладної. У накладній: {{ np.moved|e }}. Якщо посилка має їхати на нову адресу, видаліть накладну й створіть її ще раз.</p>{% endif %}
         <p>
           <a class="btn btn-primary" href="{{ pdf }}&type=label" target="_blank" rel="noopener"><i class="fa fa-print"></i> Наклейка 100×100</a>
           <a class="btn btn-default" href="{{ pdf }}&type=doc" target="_blank" rel="noopener"><i class="fa fa-print"></i> Накладна A4</a>
@@ -59,6 +61,7 @@
         <p>{{ np.address|e }}</p>
         {% else %}
         <p>Адреса із замовлення: <b>{{ np.address|e }}</b></p>
+        {% if np.unpaid %}<p style="color:#8a5a00;"><i class="fa fa-exclamation-triangle"></i> Замовлення ще не оплачено (статус «{{ np.unpaid }}»). Накладну можна підготувати, але відправляйте після оплати.</p>{% endif %}
         {% if np.free %}<p class="text-success">Безкоштовна доставка: накладну оплачує магазин.</p>{% endif %}
         <form id="tc-np-form" class="form-horizontal">
           <input type="hidden" name="settlement_ref" value="{{ np.settlement_ref }}" data-np-ref="settlement" />
@@ -87,13 +90,13 @@
           <div class="row">
             <div class="col-sm-2 col-xs-6 form-field"><label for="np-weight">Вага, кг</label><input type="text" inputmode="decimal" name="weight" id="np-weight" value="{{ np.weight }}" class="form-control" /></div>
             <div class="col-sm-2 col-xs-6 form-field"><label for="np-seats">Місць</label><input type="number" min="1" name="seats" id="np-seats" value="1" class="form-control" /></div>
-            <div class="col-sm-5 form-field"><label for="np-length">Довжина × ширина × висота, см</label>
+            <div class="col-xs-12 col-sm-5 form-field"><label for="np-length">Довжина × ширина × висота, см</label>
               <div class="row" style="margin:0 -4px;">
                 <div class="col-xs-4" style="padding:0 4px;"><input type="text" inputmode="decimal" name="length" id="np-length" value="{{ np.length }}" class="form-control" /></div>
                 <div class="col-xs-4" style="padding:0 4px;"><input type="text" inputmode="decimal" name="width" value="{{ np.width }}" class="form-control" aria-label="Ширина, см" /></div>
                 <div class="col-xs-4" style="padding:0 4px;"><input type="text" inputmode="decimal" name="height" value="{{ np.height }}" class="form-control" aria-label="Висота, см" /></div>
               </div></div>
-            <div class="col-sm-3 form-field"><label for="np-cost">Оголошена вартість</label><input type="text" inputmode="numeric" name="cost" id="np-cost" value="{{ np.cost }}" class="form-control" /></div>
+            <div class="col-xs-12 col-sm-3 form-field"><label for="np-cost">Оголошена вартість</label><input type="text" inputmode="numeric" name="cost" id="np-cost" value="{{ np.cost }}" class="form-control" /></div>
           </div>
           <div class="row">
             <div class="col-sm-3 form-field"><label for="np-payer">Доставку оплачує</label>
@@ -121,12 +124,12 @@
     var done = function () { b.html('<i class="fa fa-check"></i> Скопійовано'); };
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(input.value).then(done); else { input.select(); document.execCommand('copy'); done(); }
   });
-  $('#tc-pay-sync').on('click', function () {
+  $('#tc-pay-sync').on('click', function (e, quiet) {
     var b = $(this).prop('disabled', true), note = $('#tc-pay-note').text('Питаємо сервіс оплати…');
     $.ajax({ url: '{{ pay.sync }}', dataType: 'json' }).done(function (json) {
-      if (json.status && json.status !== '{{ pay.status }}') location.reload(); else note.text('Змін немає.');
-    }).fail(function () { note.text('Не вдалося перевірити.'); }).always(function () { b.prop('disabled', false); });
-  });
+      if (json.status && json.status !== '{{ pay.status }}') location.reload(); else note.text(quiet ? '' : 'Змін немає.');
+    }).fail(function () { note.text(quiet ? '' : 'Не вдалося перевірити.'); }).always(function () { b.prop('disabled', false); });
+  }){% if first %}.trigger('click', [true]){% endif %};   // сповіщення сервісу могло не дійти: відкрили замовлення — перевіряємо самі
   {% if np and can %}
   if (window.tcNp && $('#tc-np-form').length) tcNp('#tc-np-form', '{{ find }}');
   $('#tc-np-form').on('submit', function (e) {
@@ -136,6 +139,7 @@
     $.ajax({ url: '{{ create }}', type: 'post', dataType: 'json', data: $(this).serialize() }).done(function (json) {
       if (json.error) { fail(json.error); b.prop('disabled', false); return; }
       root.replaceWith(json.html);
+      if (json.warning) $('#tc-np-error').text(json.warning).show();
       // історія замовлення: лишилося натиснути «Додати історію», і покупець отримає лист із номером накладної
       $('a[href="#tab-history"]').tab('show');
       $('#input-order-status').val('{{ np.sent }}');

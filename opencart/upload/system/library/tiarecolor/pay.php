@@ -13,6 +13,10 @@ class TiarecolorPay {
 	const MONO = 'https://api.monobank.ua';
 	const LIQPAY = 'https://www.liqpay.ua/api/';
 	const NAMES = array('mono' => 'mono', 'liqpay' => 'LiqPay');
+	// LiqPay чекає покупця: не введено код банку, не відскановано QR… Для сайту це «не завершено», але покупець ще може підтвердити
+	const UNFINISHED = array('3ds_verify', 'captcha_verify', 'cvv_verify', 'ivr_verify', 'otp_verify', 'password_verify', 'phone_verify', 'pin_verify', 'senderapp_verify', 'wait_qr', 'wait_sender', 'prepared');
+	// гроші з картки вже списано або заблоковано, рішення — за банком чи магазином: платити вдруге не пропонуємо
+	const TAKEN = array('wait_accept', 'wait_card', 'wait_secure', 'wait_reserve', 'hold_wait', 'hold');
 
 	public $error = '';
 	private $config;
@@ -151,10 +155,22 @@ class TiarecolorPay {
 
 		// платежу ще немає: форму відкрили, але картку не ввели — це не відмова
 		if (empty($json['payment_id']) && (empty($json['status']) || in_array($json['status'], array('error', 'failure')))) {
-			return self::blank(isset($json['err_code']) ? $json['err_code'] : 'new');
+			$code = isset($json['err_code']) ? (string)$json['err_code'] : '';
+
+			// ключі змінили або видалили в кабінеті: без запису в журналі цього не помітити
+			if ($this->log && preg_match('/signature|public_key|access|merchant/i', $code)) {
+				$this->log->write('Tiarecolor, оплата LiqPay: ключі не приймаються (' . $code . ')');
+			}
+
+			return self::blank($code !== '' ? $code : 'new');
 		}
 
 		return $this->liqpayState($json);
+	}
+
+	/** Чи може стан спроби (рядок таблиці) ще змінитися: такі перепитуємо в сервісу */
+	public static function open($row) {
+		return in_array($row['status'], array('new', 'wait')) || ($row['status'] == 'failed' && in_array($row['state'], self::UNFINISHED));
 	}
 
 	private static function blank($state) {
@@ -244,6 +260,7 @@ class TiarecolorPay {
 	private function liqpayState($json) {
 		$state = (string)(isset($json['status']) ? $json['status'] : '');
 		$status = 'wait';
+		$unfinished = false;
 
 		// wait_compensation — платіж успішний, гроші зайдуть щоденною проводкою; wait_accept — гроші списані, але магазин ще не активований у LiqPay
 		if ($state == 'success' || $state == 'wait_compensation' || ($this->test('liqpay') && in_array($state, array('sandbox', 'wait_accept')))) {
@@ -252,6 +269,10 @@ class TiarecolorPay {
 			$status = 'failed';
 		} elseif ($state == 'reversed') {
 			$status = 'refunded';
+		} elseif (in_array($state, self::UNFINISHED)) {
+			// якщо покупець усе-таки підтвердить, спроба стане оплаченою
+			$status = 'failed';
+			$unfinished = true;
 		}
 
 		$amount = (int)round((float)(isset($json['amount']) ? $json['amount'] : 0) * 100);
@@ -265,9 +286,21 @@ class TiarecolorPay {
 		return array(
 			'status' => $status, 'state' => $state, 'amount' => $amount,
 			'refunded' => $status == 'refunded' ? $amount : (int)round((float)(isset($json['refund_amount']) ? $json['refund_amount'] : 0) * 100),
-			'method' => $method, 'error' => $status == 'failed' && !empty($json['err_description']) ? (string)$json['err_description'] : '',
+			'method' => $method, 'error' => $unfinished ? 'Оплату не завершено' : ($status == 'failed' && !empty($json['err_description']) ? (string)$json['err_description'] : ''),
 			'modified' => '', 'ccy' => isset($json['currency']) ? (string)$json['currency'] : 'UAH'
 		);
+	}
+
+	/** true — останній запит не дійшов: сервіс або мережа не відповідає */
+	public function down() {
+		return $this->http === 0;
+	}
+
+	/** Закрити неоплачений рахунок, щоб за ним не заплатили стару суму. У LiqPay закривати нічого: форма не має рахунку */
+	public function cancel($service, $id) {
+		if ($service == 'mono' && $id !== '') {
+			$this->mono('POST', '/api/merchant/invoice/remove', array('invoiceId' => $id));
+		}
 	}
 
 	/* ---------- Перевірка ключів з адмінки ---------- */

@@ -240,7 +240,7 @@ class ModelExtensionTiarecolorAccount extends Model {
 			'saving'   => $retail - $paid > 0.009 ? '−' . $money($retail - $paid) : '',
 			'status'   => $order['status'],
 			'kind'     => $kind,
-			'pay'      => $kind == 'accepted' ? $this->model_extension_payment_tiarecolor_card->payLink($order['order_id']) : '',
+			'pay'      => $this->model_extension_payment_tiarecolor_card->payable($order['order_status_id']) ? $this->model_extension_payment_tiarecolor_card->payLink($order['order_id']) : '',
 			'href'     => $this->url->link('account/order/info', 'order_id=' . $order['order_id'], true)
 		);
 	}

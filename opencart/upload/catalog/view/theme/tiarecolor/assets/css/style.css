@@ -1322,6 +1322,9 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .np-panel .select__empty { padding: 9px 14px; font-size: 14px; line-height: 18px; }
 .np-panel .select__option small { display: block; margin-top: 2px; font-size: 13px; line-height: 16px; color: var(--c-gray-dark); }
 .np-panel .select__option[aria-selected="true"] { background: var(--c-beige); }
+.np-panel .select__option[aria-disabled="true"] { background: none; color: var(--c-gray-dark); }
+.np-box { align-self: start; }   /* список — одразу під полем, навіть якщо сусіднє поле вище */
+.np-full { display: block; margin: 7px 20px 0; font-size: 14px; line-height: 18px; }
 .ship-opt__price { margin: 14px 0 0; font-size: 14px; line-height: 18px; }
 
 .co-options { display: grid; gap: 14px; }

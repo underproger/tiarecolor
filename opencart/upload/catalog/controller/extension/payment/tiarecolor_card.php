@@ -8,8 +8,9 @@
  *  back     — повернення покупця з оплати: перевіряє результат у сервісу й показує «Дякуємо»
  *  mono, liqpay — сповіщення сервісів (адреси передаються з кожним платежем, у кабінеті сервісу нічого вписувати не треба)
  *  sync     — JSON для сторінки «Дякуємо» й адмінки: перевірити стан зараз
+ *  pending  — перевірити всі незавершені оплати (адмінка, планувальник хостингу)
  *
- * go, back і sync працюють лише з підписом замовлення в адресі.
+ * go, back, sync і pending працюють лише з підписом в адресі.
  */
 class ControllerExtensionPaymentTiarecolorCard extends Controller {
 	private function model() {
@@ -67,6 +68,10 @@ class ControllerExtensionPaymentTiarecolorCard extends Controller {
 
 	public function go() {
 		if (!$order_id = $this->signed()) {
+			return;
+		}
+
+		if ($this->preview($order_id)) {
 			return;
 		}
 
@@ -134,6 +139,34 @@ class ControllerExtensionPaymentTiarecolorCard extends Controller {
 		$this->json($json);
 	}
 
+	public function pending() {
+		$this->config->set('config_error_display', 0);
+		$key = isset($this->request->get['key']) ? (string)$this->request->get['key'] : '';
+
+		$this->json(array('checked' => hash_equals($this->model()->key(0), $key) && $this->model()->online() ? $this->model()->pending() : 0));
+	}
+
+	/* Менеджер надсилає посилання у Viber чи Telegram — месенджер сам відкриває його, щоб показати картку. Рахунок для нього не створюємо, лише назва й сума.
+	   Вбудовані браузери месенджерів сюди не потрапляють: там уже справжній покупець */
+	private function preview($order_id) {
+		$agent = isset($this->request->server['HTTP_USER_AGENT']) ? (string)$this->request->server['HTTP_USER_AGENT'] : '';
+
+		// CUBOT — телефони, а не робот
+		if (isset($this->request->get['open']) || !preg_match('/(?<!cu)bot\b|crawler|spider|facebookexternalhit|skypeuripreview|^whatsapp|^viber/i', $agent)) {
+			return false;
+		}
+
+		$order = $this->model()->order($order_id);
+		$title = 'Оплата замовлення №' . $order_id . ', ' . html_entity_decode($this->config->get('config_name'), ENT_QUOTES, 'UTF-8');
+		$text = number_format($order['amount'] / 100, $order['amount'] % 100 ? 2 : 0, ',', ' ') . ' грн. Карткою, через Apple Pay або Google Pay';
+		$e = function ($s) { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); };
+
+		$this->response->addHeader('Cache-Control: no-store');
+		$this->response->setOutput('<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>' . $e($title) . '</title><meta property="og:title" content="' . $e($title) . '"><meta property="og:description" content="' . $e($text) . '"><meta property="og:type" content="website"></head><body><p>' . $e($title . ': ' . $text) . '</p><p><a rel="nofollow" href="' . $e($this->model()->link('go', $order_id) . '&open=1') . '">Перейти до оплати</a></p></body></html>');
+
+		return true;
+	}
+
 	public function mono() {
 		$hook = $this->model()->pay()->monoHook((string)file_get_contents('php://input'), isset($this->request->server['HTTP_X_SIGN']) ? $this->request->server['HTTP_X_SIGN'] : '');
 		$this->hook('mono', $hook);
@@ -156,7 +189,7 @@ class ControllerExtensionPaymentTiarecolorCard extends Controller {
 
 		// невідомий рахунок (наприклад, виставлений вручну в кабінеті сервісу) — підтверджуємо й нічого не робимо
 		if ($row = $this->model()->find($service, $hook['id'])) {
-			$this->model()->apply($row, $hook['state']);
+			$this->model()->hook($row, $hook['state']);
 		}
 
 		$this->response->setOutput('OK');

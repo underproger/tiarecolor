@@ -2,10 +2,11 @@
 /**
  * Tiarecolor — підказки «Нової Пошти» для оформлення замовлення й адрес у кабінеті (JSON).
  *   index.php?route=extension/tiarecolor/np/city&q=            — населені пункти
- *   index.php?route=extension/tiarecolor/np/point&city=&kind=&q= — відділення (branch), поштомати (locker) або все (any)
+ *   index.php?route=extension/tiarecolor/np/point&settlement=&city=&kind=&q= — відділення (branch), поштомати (locker) або все (any)
  *   index.php?route=extension/tiarecolor/np/street&settlement=&q= — вулиці
  *   index.php?route=extension/tiarecolor/np/price&city=&kind=   — орієнтовна вартість доставки цього кошика
  * exact=1 (місто й відділення) — не список, а одне: те, що покупець дописав сам, якщо воно однозначне.
+ * Відповідь — {"rows": [...], "note": "пояснення під списком"}; рядок з "off" обрати не можна (посилка для нього заважка).
  * {"off": true} — довідник недоступний: поля стають звичайними, покупець вписує адресу сам.
  */
 class ControllerExtensionTiarecolorNp extends Controller {
@@ -45,7 +46,7 @@ class ControllerExtensionTiarecolorNp extends Controller {
 		}
 
 		$this->rows($rows === null ? null : array_map(function ($row) {
-			return array('ref' => $row['ref'], 'settlement' => $row['settlement'], 'value' => $row['label'], 'title' => $row['text'], 'note' => $row['points'] ? '' : ($row['courier'] ? 'лише кур’єр' : 'немає доставки'), 'points' => $row['points'], 'courier' => $row['courier']);
+			return array('ref' => $row['ref'], 'settlement' => $row['settlement'], 'value' => $row['label'], 'title' => $row['text'], 'note' => $row['points'] ? '' : ($row['courier'] ? 'лише кур’єр' : 'немає доставки'), 'points' => $row['points'], 'streets' => $row['streets']);
 		}, $rows));
 	}
 
@@ -56,16 +57,40 @@ class ControllerExtensionTiarecolorNp extends Controller {
 
 		$kind = in_array($this->get('kind'), array('branch', 'locker', 'any')) ? $this->get('kind') : 'branch';
 
+		$city = array('settlement' => $this->get('settlement'), 'ref' => $this->get('city'));
+
 		if ($this->get('exact') && $kind != 'any') {
-			$row = $this->np()->point($this->get('city'), $kind, $this->get('q'));
+			$row = $this->np()->point($city, $kind, $this->get('q'));
 			$rows = $row ? array($row) : ($row === null ? null : array());
 		} else {
-			$rows = $this->np()->points($this->get('city'), $kind, $this->get('q'));
+			$rows = $this->np()->points($city, $kind, $this->get('q'));
 		}
 
-		$this->rows($rows === null ? null : array_map(function ($row) {
-			return array('ref' => $row['ref'], 'value' => $row['title'], 'title' => $row['title'], 'note' => $row['note'], 'locker' => $row['locker']);
-		}, $rows));
+		if ($rows === null) {
+			$this->rows(null);
+
+			return;
+		}
+
+		$out = array();
+		$near = '';
+		$blocked = 0;
+
+		foreach ($rows as $row) {
+			$limit = $kind == 'any' ? '' : $this->model_extension_shipping_tiarecolor_np->limit($row);
+			$near = $row['near'] ? trim(strtok($row['title'], ',')) : $near;
+			$blocked += $limit !== '';
+			$out[] = array('ref' => $row['ref'], 'value' => $row['title'], 'title' => $row['title'], 'note' => $limit !== '' ? $limit : $row['note'], 'off' => $limit !== '');
+		}
+
+		// усі відповіді однакові (поштомати не приймуть таку вагу) — одне пояснення замість сорока рядків
+		if ($blocked && $blocked == count($out) && $kind == 'locker') {
+			$this->rows(array(), $out[0]['note']);
+
+			return;
+		}
+
+		$this->rows($out, $near !== '' ? 'Тут немає ' . ($kind == 'locker' ? 'поштоматів' : 'відділень') . '. Найближче місто: ' . $near . '.' : '');
 	}
 
 	public function street() {
@@ -76,7 +101,7 @@ class ControllerExtensionTiarecolorNp extends Controller {
 		$rows = $this->np()->streets($this->get('settlement'), $this->get('q'));
 
 		$this->rows($rows === null ? null : array_map(function ($row) {
-			return array('ref' => $row['ref'], 'value' => $row['title'], 'title' => $row['title'], 'note' => '');
+			return array('ref' => $row['ref'], 'value' => $row['title'], 'title' => $row['title'], 'note' => '', 'off' => false);
 		}, $rows));
 	}
 
@@ -92,8 +117,8 @@ class ControllerExtensionTiarecolorNp extends Controller {
 		$this->json(array('text' => $this->model_extension_shipping_tiarecolor_np->priceText($this->get('city'), $kind)));
 	}
 
-	private function rows($rows) {
-		$this->json($rows === null ? array('off' => true) : array('rows' => $rows));
+	private function rows($rows, $note = '') {
+		$this->json($rows === null ? array('off' => true) : array('rows' => $rows, 'note' => $note));
 	}
 
 	private function json($json) {

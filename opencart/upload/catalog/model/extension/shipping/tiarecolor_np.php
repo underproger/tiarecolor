@@ -115,16 +115,18 @@ class ModelExtensionShippingTiarecolorNp extends Model {
 			}
 
 			$out['address'] = $this->plain(trim($text, " ,\t"));
-			$delivery = array_merge($delivery, $this->parseAddress($text));
+			$delivery = array_merge($delivery, TiarecolorNp::parseAddress($text));
 		} else {
-			$point = $np->point($city['ref'], $kind, $form[$name], $form[$name . '_ref']);
+			$point = $np->point($city, $kind, $form[$name], $form[$name . '_ref']);
 
 			if ($point === null) {
 				return $out;
 			}
 
-			if ($point === false) {
-				$out['errors'][$name] = $np->error;
+			$limit = $point ? $this->limit($point) : '';
+
+			if (!$point || $limit !== '') {
+				$out['errors'][$name] = $point ? $limit : $np->error;
 
 				return $out;
 			}
@@ -143,26 +145,19 @@ class ModelExtensionShippingTiarecolorNp extends Model {
 		return htmlspecialchars(utf8_substr($text, 0, 120), ENT_COMPAT, 'UTF-8');
 	}
 
-	// «вул. Хрещатик, 22, кв. 5» → вулиця, будинок, квартира; менеджер бачить і може виправити їх перед створенням накладної
-	public function parseAddress($text) {
-		$text = trim(preg_replace('/\s+/u', ' ', $text));
-		$flat = '';
+	/** Чому цю посилку тут не приймуть: заважка для відділення або задорога для поштомата; '' — усе гаразд */
+	public function limit($point) {
+		$kg = $this->weight(false);
 
-		if (preg_match('/^(.*?)[,\s]+(?:кв|квартира|оф|офіс)\.?\s*№?\s*(\S+)\s*$/iu', $text, $m)) {
-			$text = $m[1];
-			$flat = $m[2];
+		if ($point['max'] > 0 && $kg > $point['max']) {
+			return ($point['locker'] ? 'Поштомат приймає' : 'Тут приймають') . ' посилки до ' . $point['max'] . ' кг, а ваше замовлення важить близько ' . ceil($kg) . ' кг. ' . ($point['locker'] ? 'Оберіть відділення.' : 'Оберіть інше відділення.');
 		}
 
-		// «Лесі Українки, 26, під'їзд 2» — будинок одразу після коми; інакше — останнє число
-		$found = preg_match('/^([^,]*\p{L}[\p{L}\s.\'’\-]*?)\s*,\s*(?:буд|будинок|д)?\.?\s*№?\s*(\d+[\p{L}\d\/\-]*(?:\s*(?:к|корп|корпус)\.?\s*\d+\p{L}?)?)(?:\s*,\s*(\d+\p{L}?)\s*$)?/iu', $text, $m)
-			|| preg_match('/^(.*?\p{L}[^,]*?)[,\s]+(?:буд|будинок|д)?\.?\s*№?\s*(\d+[\p{L}\d\/\-]*(?:\s*(?:к|корп|корпус)\.?\s*\d+\p{L}?)?)(?:[,\s]+(\d+\p{L}?))?\s*$/iu', $text, $m);
-		$street = trim(preg_replace('/^(вул|вулиця|ул|просп|проспект|пр-т|бульв|бульвар|б-р|пров|провулок|пл|площа|шосе|узвіз|набережна|наб|тупик|проїзд)\.?\s+/iu', '', trim($found ? $m[1] : $text, ' ,')));
+		if ($point['locker'] && (float)$this->cart->getSubTotal() > TiarecolorNp::LOCKER_COST) {
+			return 'Поштомат видає посилки вартістю до ' . number_format(TiarecolorNp::LOCKER_COST, 0, '', "\xc2\xa0") . "\xc2\xa0грн. Оберіть відділення.";
+		}
 
-		return array(
-			'street' => mb_substr($street, 0, 120),
-			'house'  => $found ? mb_substr(trim($m[2]), 0, 20) : '',
-			'flat'   => mb_substr($flat !== '' ? $flat : (!empty($m[3]) ? $m[3] : ''), 0, 20)
-		);
+		return '';
 	}
 
 	public function saveDelivery($order_id, $delivery) {
@@ -181,13 +176,17 @@ class ModelExtensionShippingTiarecolorNp extends Model {
 			$set[] = $key . " = '" . $this->db->escape($delivery[$key]) . "'";
 		}
 
+		// для якої саме адреси ці коди: якщо менеджер потім змінить адресу в замовленні, вони не діятимуть
+		$order = $this->db->query("SELECT shipping_city, shipping_address_1 FROM `" . DB_PREFIX . "order` WHERE order_id = '" . (int)$order_id . "'")->row;
+		$set[] = "label = '" . $this->db->escape($order ? utf8_substr($order['shipping_city'] . '|' . $order['shipping_address_1'], 0, 255) : '') . "'";
+
 		$this->db->query("INSERT IGNORE INTO `" . DB_PREFIX . "tiarecolor_delivery` SET order_id = '" . (int)$order_id . "', weight = '" . (float)$this->weight() . "', " . implode(', ', $set) . ", date_modified = NOW()");
 	}
 
 	/* ---------- Вага й вартість ---------- */
 
-	/** Вага кошика, кг: з карток товарів, а де її не вписано — за об'ємом у назві («…, 350 мл»); з упаковкою */
-	public function weight() {
+	/** Вага кошика, кг: з карток товарів, а де її не вписано — за об'ємом у назві («…, 350 мл»); $box — разом з упаковкою */
+	public function weight($box = true) {
 		$total = 0;
 
 		foreach ($this->cart->getProducts() as $product) {
@@ -199,7 +198,7 @@ class ModelExtensionShippingTiarecolorNp extends Model {
 			$total += $kg > 0 ? $kg : $this->guess($product['name']) * $product['quantity'];
 		}
 
-		return round(max(0.3, $total * 1.1), 2);
+		return $box ? round(max(0.3, $total * 1.1), 2) : round($total, 2);
 	}
 
 	private function guess($name) {
@@ -225,7 +224,14 @@ class ModelExtensionShippingTiarecolorNp extends Model {
 			return '';
 		}
 
-		$price = $goods > 0 ? $this->api()->price((string)$this->config->get('shipping_tiarecolor_np_sender_city'), $city_ref, $kind, $this->weight(), $goods) : null;
+		// перевізник рахує за більшою вагою: фактичною або об'ємною (довжина × ширина × висота / 4000)
+		$size = 1;
+
+		foreach (array('length' => 30, 'width' => 20, 'height' => 10) as $side => $default) {
+			$size *= (float)$this->config->get('shipping_tiarecolor_np_' . $side) ?: $default;
+		}
+
+		$price = $goods > 0 ? $this->api()->price((string)$this->config->get('shipping_tiarecolor_np_sender_city'), $city_ref, $kind, max($this->weight(), $size / 4000), $goods) : null;
 
 		return $price ? 'Доставка ≈ ' . number_format(ceil($price), 0, '', "\xc2\xa0") . "\xc2\xa0грн, оплачується перевізнику при отриманні" : '';
 	}
