@@ -691,8 +691,11 @@ class TiarecolorNp {
 		return is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
 	}
 
+	// телефони ставлять «’», а в довіднику «Кам'янець» — з прямим апострофом
 	private function clean($text, $max) {
-		return mb_substr(trim(preg_replace('/\s+/u', ' ', preg_replace('/[^\p{L}\p{N}\s\'’ʼ`".,:;№#()\/\-]/u', ' ', html_entity_decode((string)$text, ENT_QUOTES, 'UTF-8')))), 0, $max);
+		$text = str_replace(array('’', 'ʼ', '`', '‘', '´'), "'", html_entity_decode((string)$text, ENT_QUOTES, 'UTF-8'));
+
+		return mb_substr(trim(preg_replace('/\s+/u', ' ', preg_replace('/[^\p{L}\p{N}\s\'".,:;№#()\/\-]/u', ' ', $text))), 0, $max);
 	}
 
 	private function norm($text) {

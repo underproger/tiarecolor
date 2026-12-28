@@ -1829,7 +1829,7 @@
         if (my !== turn) return;
         if (typeof found === 'string') show([], found);
         else if (!found) hide();
-        else show(found, found.length ? (found.length >= 40 ? 'Введіть номер або вулицю, щоб знайти потрібне' : '') : o.none());
+        else show(found, found.length ? o.more(found.length) : o.none());
       });
     }
     function setActive(i) {
@@ -1914,6 +1914,7 @@
       npCombo(input, {
         label: 'Міста',
         find: function (q) { return known(input) || q.length < 2 ? Promise.resolve(false) : npAsk('city', { q: q }); },
+        more: function (n) { return n >= 20 ? 'Допишіть район або область, щоб знайти потрібне' : ''; },
         none: function () { return 'Не знайшли такого міста. Перевірте назву українською.'; },
         pick: function (row) { setCity(row, false); },
         typed: function () {
@@ -1941,6 +1942,7 @@
           if (kind === 'street' && q.length < 2) return Promise.resolve(false);
           return settle(town, true).then(function (row) { return row ? find(row, q) : (npPause > Date.now() ? false : (town.value.trim() ? 'Оберіть місто зі списку, тоді тут з’являться адреси' : 'Спершу вкажіть місто')); });
         },
+        more: function (n) { return kind !== 'street' && n >= 40 ? 'Введіть номер або вулицю, щоб знайти потрібне' : ''; },
         none: function () {
           if (kind === 'street') return 'Не знайшли такої вулиці. Можна вписати адресу самостійно.';
           return typed && input.value.trim() ? 'Нічого не знайшли. Спробуйте номер або назву вулиці.' : (kind === 'locker' ? 'Тут немає поштоматів. Оберіть відділення або кур’єра.' : 'Тут немає відділень. Оберіть інший спосіб доставки.');
