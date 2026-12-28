@@ -4045,6 +4045,10 @@ body:has(.helper.is-open) .to-top { visibility: hidden; }
 }
 /* відкрите меню, кошик чи вікно ховає смугу прокрутки — її місце лишається, сторінка не смикається вбік */
 html.has-modal body, body.is-locked { padding-right: var(--sbw, 0px); }
+/* …а шапка, відкрите меню й кнопка чату тримають правий край: на Windows там не лишається темної смужки */
+body.is-locked .header, body.is-locked .mega { box-shadow: var(--sbw, 0px) 0 0 #fff; }
+html.has-modal .topbar, body.is-locked .topbar { box-shadow: var(--sbw, 0px) 0 0 var(--c-text); }
+html.has-modal .helper, body.is-locked .helper, html.has-modal .to-top, body.is-locked .to-top { margin-right: var(--sbw, 0px); }
 /* «Мої замовлення»: довгий статус («Очікує оплати») не наїжджає на «Детальніше» */
 .otable--orders th:nth-child(3) { width: 27%; }
 .otable--orders th:nth-child(5) { width: 17%; }
