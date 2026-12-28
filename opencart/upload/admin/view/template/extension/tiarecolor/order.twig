@@ -136,13 +136,13 @@
     $.ajax({ url: '{{ create }}', type: 'post', dataType: 'json', data: $(this).serialize() }).done(function (json) {
       if (json.error) { fail(json.error); b.prop('disabled', false); return; }
       root.replaceWith(json.html);
-      // історія замовлення: лишилося натиснути «Додати історію» — покупець отримає лист із номером накладної
+      // історія замовлення: лишилося натиснути «Додати історію», і покупець отримає лист із номером накладної
       $('a[href="#tab-history"]').tab('show');
       $('#input-order-status').val('{{ np.sent }}');
       $('#input-comment').val('ТТН ' + json.number);
       $('#input-notify').prop('checked', true);
       $('#tc-np-hint').remove();
-      $('#button-history').before('<div id="tc-np-hint" class="alert alert-info text-left">Накладну створено. Статус, номер ТТН і сповіщення вже підставлено: натисніть «Додати», і покупець отримає лист.</div>');
+      $('#button-history').before('<div id="tc-np-hint" class="alert alert-info text-left">Накладну створено. Статус, номер ТТН і сповіщення вже підставлено: натисніть «Додати історію», і покупець отримає лист.</div>');
     }).fail(function () { fail('Сервер не відповів. Оновіть сторінку й перевірте, чи створено накладну.'); b.prop('disabled', false); });
   });
   $('#tc-np-remove').on('click', function () {
