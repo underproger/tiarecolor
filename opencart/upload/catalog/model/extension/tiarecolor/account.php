@@ -206,7 +206,7 @@ class ModelExtensionTiarecolorAccount extends Model {
 	}
 
 	public function orderRow($order) {
-		$this->load->model('tool/image');
+		$this->load->model('extension/tiarecolor/theme');
 
 		$products = $this->db->query("SELECT op.product_id, op.quantity, op.price, op.total, p.image, p.price AS base_price FROM " . DB_PREFIX . "order_product op LEFT JOIN " . DB_PREFIX . "product p ON (op.product_id = p.product_id) WHERE op.order_id = '" . (int)$order['order_id'] . "'")->rows;
 
@@ -216,7 +216,7 @@ class ModelExtensionTiarecolorAccount extends Model {
 
 		foreach ($products as $i => $product) {
 			if ($i < 3) {
-				$thumbs[] = $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $this->model_tool_image->resize($product['image'], 100, 100) : '';
+				$thumbs[] = $this->model_extension_tiarecolor_theme->photo($product['image'], 100, 100);
 			}
 
 			$retail += max((float)$product['base_price'], (float)$product['price']) * (int)$product['quantity'];

@@ -1468,4 +1468,14 @@ SET @tc_videos = (SELECT COUNT(*) FROM oc_tiarecolor_video);
 INSERT INTO oc_tiarecolor_video (type,title,author,`text`,link,`file`,poster,duration,sort_order,status,date_added) SELECT 'learn','Приклад: навчальне відео','','Замініть своїм уроком у розділі Каталог → Відео: файл mp4 або посилання на YouTube.','','catalog/tiarecolor/video/pryklad-urok-1.mp4','catalog/tiarecolor/video/pryklad-urok-1.jpg',6,1,1,NOW() FROM DUAL WHERE @tc_videos = 0;
 INSERT INTO oc_tiarecolor_video (type,title,author,`text`,link,`file`,poster,duration,sort_order,status,date_added) SELECT 'learn','Приклад: ще один урок','','Останні три відео показуються тут, решта — на сторінці «Навчальні відео».','','catalog/tiarecolor/video/pryklad-urok-2.mp4','catalog/tiarecolor/video/pryklad-urok-2.jpg',6,2,1,NOW() FROM DUAL WHERE @tc_videos = 0;
 INSERT INTO oc_tiarecolor_video (type,title,author,`text`,link,`file`,poster,duration,sort_order,status,date_added) SELECT 'review','Приклад: відео-відгук майстра','Ім’я майстра, місто','','','catalog/tiarecolor/video/pryklad-vidhuk.mp4','catalog/tiarecolor/video/pryklad-vidhuk.jpg',6,1,1,NOW() FROM DUAL WHERE @tc_videos = 0;
+-- Фото за об'ємом (те саме, що update-15)
+UPDATE oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) SET p.image='' WHERE p.image='catalog/tiarecolor/products/fanola-wonder-blue.webp' AND d.name LIKE '%, 1000 мл';
+UPDATE oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) SET p.image='' WHERE p.image='catalog/tiarecolor/products/fanola-wonder-pink.webp' AND d.name LIKE '%, 1000 мл';
+UPDATE oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) SET p.image='' WHERE p.image='catalog/tiarecolor/products/fanola-no-orange.webp' AND d.name LIKE '%, 350 мл';
+UPDATE oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) SET p.image='' WHERE p.image='catalog/tiarecolor/products/rr-argan-shampoo.webp' AND d.name LIKE '%, 1000 мл';
+UPDATE oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) SET p.image='' WHERE p.image='catalog/tiarecolor/products/fanola-wonder-orange.webp' AND d.name LIKE '%, 1000 мл';
+UPDATE oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) SET p.image='' WHERE p.image='catalog/tiarecolor/products/rr-argan-mask.webp' AND d.name LIKE '%, 1000 мл';
+SET @tc_a = (SELECT MIN(p.product_id) FROM oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) WHERE d.name LIKE 'Шампунь проти мідних відтінків Fanola Wonder No Orange%, 350 мл' AND p.image='');
+SET @tc_b = (SELECT MIN(p.product_id) FROM oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) WHERE d.name LIKE 'Шампунь проти мідних відтінків Fanola Wonder No Orange%, 1000 мл' AND p.image<>'');
+UPDATE IGNORE oc_product_related SET related_id=@tc_b WHERE related_id=@tc_a AND @tc_b IS NOT NULL;
 SET FOREIGN_KEY_CHECKS = 1;

@@ -258,7 +258,7 @@ h1, h2, h3, p { margin: 0; }
   opacity: 0; visibility: hidden; transform: translateY(6px);
   transition: opacity .2s, transform .2s, visibility .2s;
 }
-.nav__dropdown a { display: block; padding: 6px 0; font-size: 15px; transition: color .2s; }
+.nav__dropdown a { display: block; padding: 6px 0; font-size: 17px; line-height: 1.25; transition: color .2s; }
 .nav__dropdown a:hover { color: var(--c-pink-300); }
 .nav__item--dropdown:hover .nav__dropdown,
 .nav__item--dropdown:focus-within .nav__dropdown { opacity: 1; visibility: visible; transform: none; }
@@ -1031,7 +1031,7 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .reply-form__name { flex: 1 1 200px; }
 .reply-form__cancel { font-size: 16px; color: var(--c-gray-dark); transition: color .2s; }
 .reply-form__cancel:hover { color: var(--c-text); }
-.reply-form.was-validated :invalid { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
+.reply-form.was-validated :invalid { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
 .reply-done { margin-top: 14px; padding: 12px 16px; border-radius: 12px; background: var(--c-beige); font-size: 16px; line-height: 20px; }
 .p-reviews__more { display: flex; flex-direction: column; align-items: center; gap: 20px; margin-top: 31px; }
 .p-reviews__more .btn--outline { min-width: 183px; }
@@ -1268,7 +1268,7 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .field select { -webkit-appearance: none; appearance: none; padding-right: 44px; cursor: pointer; }
 .field select:invalid { color: var(--c-gray-dark); }
 .field__chevron { position: absolute; right: 25px; top: 50%; width: 11.4px; height: 6.2px; margin-top: -3px; pointer-events: none; }
-.co-step.was-validated .field :invalid { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
+.co-step.was-validated .field :invalid { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
 
 /* кастомний select (JS ставить клас .select на .field--select) */
 .select__native { position: absolute; inset: 0; z-index: -1; opacity: 0; pointer-events: none; }
@@ -1284,7 +1284,7 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .select .field__chevron { transition: transform .2s; }
 .select.is-open .field__chevron { transform: rotate(180deg); }
 .select.is-disabled .select__btn { cursor: default; opacity: .6; }
-.co-step.was-validated .select:has(.select__native:invalid) .select__btn { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
+.co-step.was-validated .select:has(.select__native:invalid) .select__btn { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
 .select__panel {
   position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 40;
   padding: 6px; border-radius: 15px; background: #fff;
@@ -1501,7 +1501,7 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .otable__desc { font-size: 17px; }
 .otable__amount { font-weight: 700; white-space: nowrap; }
 .otable__amount--plus { color: #57a47f; }
-.otable__amount--minus { color: #e24646; }
+.otable__amount--minus { color: var(--c-text); }
 .otable-empty { padding: 24px 0; color: var(--c-gray-dark); }
 .order-thumbs { display: flex; align-items: center; gap: 13px; }
 .order-thumbs img { flex: none; width: 50px; height: 50px; object-fit: contain; }
@@ -1512,7 +1512,7 @@ a.footer__title:hover { color: var(--c-pink-100); }
 }
 .status--paid { background: #e3f6ed; box-shadow: inset 0 0 0 1px #8dc1a8; color: #57a47f; }
 .status--delivered { background: #ededed; box-shadow: inset 0 0 0 1px var(--c-gray-dark); color: var(--c-gray-dark); }
-.status--cancelled { background: #f3d9d9; box-shadow: inset 0 0 0 1px #e24646; color: #e24646; }
+.status--cancelled { background: var(--c-pink-50); box-shadow: inset 0 0 0 1px var(--c-pink-300); color: var(--c-text); }
 
 .filter-pills { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 30px; }
 .acc-title + .filter-pills { margin-top: 4px; }
@@ -1565,7 +1565,7 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .field__label i { font-style: normal; color: var(--c-pink-300); }
 .acc-form__btn { margin-top: 4px; }
 .acc-form .field input { color: var(--c-text); }
-.acc-form.was-validated .field input:invalid { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
+.acc-form.was-validated .field input:invalid { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
 .acc-form__btn.is-done { background: #00a67e; box-shadow: none; color: #fff; }
 
 /* адреси */
@@ -1586,9 +1586,7 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .addr-card__btn span { text-decoration: underline; text-underline-offset: 3px; }
 .addr-card__btn .icon--edit { width: 13.9px; height: 13.9px; color: var(--c-pink-300); }
 .addr-card__btn:hover { color: var(--c-pink-300); }
-.addr-card__btn--del { color: #e24646; }
-.addr-card__btn--del .icon { width: 11.7px; height: 11.7px; }
-.addr-card__btn--del:hover { color: #b8262a; }
+.addr-card__btn--del .icon { width: 11.7px; height: 11.7px; color: var(--c-pink-300); }
 .addr-form { padding-bottom: 45px; }
 .addr-form[hidden] { display: none; }
 .addr-form__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -1665,7 +1663,6 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .status-legend__item div span { display: block; margin-top: 6px; font-size: 15px; line-height: 18px; white-space: nowrap; }
 .status-legend__item.is-current { background: #fff; box-shadow: inset 0 0 0 1px #57a47f; }
 .status-legend__item--wait .acc-stat__icon { background: #ffdcb9; color: #f4893c; }
-.status-legend__item--no .acc-stat__icon { color: #e24646; }
 
 /* ==========================================================================
    ВХІД / РЕЄСТРАЦІЯ (модальне вікно <dialog>)
@@ -1697,11 +1694,11 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .auth__panel { display: grid; gap: 15px; margin-top: 31px; }
 .auth__panel[hidden] { display: none; }
 .auth__panel .field input { color: var(--c-text); }
-.auth__panel.was-validated .field input:invalid { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
+.auth__panel.was-validated .field input:invalid { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
 .auth__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; margin: -1px 0; }
 .auth__check { font-size: 16px; color: var(--c-gray-dark); }
 .auth__check--agree .check__box { box-shadow: inset 0 0 0 1px var(--c-gray-dark); }
-.auth__panel.was-validated .auth__check--agree input:invalid + .check__box { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
+.auth__panel.was-validated .auth__check--agree input:invalid + .check__box { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
 .auth__link { font-size: 16px; text-decoration: underline; text-underline-offset: 3px; transition: color .2s; }
 .auth__link:hover { color: var(--c-pink-300); }
 .auth__panel .btn--block { margin-top: -1px; }
@@ -1820,7 +1817,7 @@ a.contacts-band__value:hover { color: var(--c-pink-300); }
 .field textarea::placeholder { color: var(--c-gray-dark); opacity: 1; }
 .field textarea:focus { box-shadow: inset 0 0 0 1px var(--c-pink-300); }
 .contact-form .field input { color: var(--c-text); }
-.contact-form.was-validated .field :invalid { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
+.contact-form.was-validated .field :invalid { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
 .contact-form__btn { width: 368px; max-width: 100%; height: 55px; margin-top: 16px; border-radius: 28px; font-size: 15px; letter-spacing: 0; }
 .contact-form__btn.is-done { background: #00a67e; color: #fff; }
 .info-advantages { margin-top: 97px; }
@@ -1890,7 +1887,7 @@ a.contacts-band__value:hover { color: var(--c-pink-300); }
 .loy-level--5 { background: #fac7cc; }
 .loy-level__name { padding-bottom: 9px; font-size: 20px; line-height: 24px; font-weight: 700; text-transform: uppercase; letter-spacing: 0; background: linear-gradient(var(--c-pink-300), var(--c-pink-300)) center bottom / 63px 1px no-repeat; }
 .loy-level__range { margin-top: 8px; font-size: 16px; line-height: 18px; }
-.loy-level__pct { display: flex; flex-direction: column; align-items: center; margin-top: 22px; font-size: 45px; line-height: 42px; font-weight: 700; color: #be2143; }
+.loy-level__pct { display: flex; flex-direction: column; align-items: center; margin-top: 22px; font-size: 45px; line-height: 42px; font-weight: 700; color: var(--c-text); }
 .loy-level__pct span { margin-top: 2px; font-size: 17px; line-height: 19px; color: var(--c-text); }
 .loy-lead { margin-top: 10px; font-size: 18px; line-height: 22px; }
 .loy-terms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 21px 0 0; padding: 0; list-style: none; background: var(--c-beige); }
@@ -1959,10 +1956,10 @@ a.contacts-band__value:hover { color: var(--c-pink-300); }
 .dropzone__remove { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: 50%; color: var(--c-gray-dark); transition: background-color .2s, color .2s; }
 .dropzone__remove:hover { background: #fff; color: var(--c-text); }
 .dropzone__remove .icon { width: 8px; height: 8px; }
-.dropzone__error { margin-top: 8px; font-size: 15px; line-height: 18px; color: #e0475a; }
-.vf-form.was-validated .field input:invalid { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
-.vf-form.was-validated .dropzone:has(.dropzone__input:invalid), .dropzone.is-invalid { border-color: #e0475a; }
-.vf-form.was-validated .check input:invalid + .check__box { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
+.dropzone__error { margin-top: 8px; font-size: 15px; line-height: 18px; font-weight: 600; color: var(--c-text); }
+.vf-form.was-validated .field input:invalid { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
+.vf-form.was-validated .dropzone:has(.dropzone__input:invalid), .dropzone.is-invalid { border: 2px solid var(--c-error); background: #fdf3f4; }
+.vf-form.was-validated .check input:invalid + .check__box { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
 .vf-form__agree { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 13px; }
 .vf-form__agree .check { color: var(--c-gray-dark); }
 .vf-form__policy { font-size: 16px; line-height: 20px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; transition: color .2s; }
@@ -1997,7 +1994,7 @@ a.contacts-band__value:hover { color: var(--c-pink-300); }
 .review-form__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 15px; }
 .review-form .field__label { margin-bottom: 10px; }
 .review-form .field input, .review-form .field textarea { color: var(--c-text); }
-.review-form.was-validated .field :invalid { box-shadow: inset 0 0 0 1px #e0475a; background: #fdf3f4; }
+.review-form.was-validated .field :invalid { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
 .review-form .btn--block { margin-top: 4px; }
 .review-form__note { margin-top: -6px; font-size: 14px; line-height: 18px; color: var(--c-gray-dark); text-align: center; }
 .rate { margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -2014,7 +2011,7 @@ a.contacts-band__value:hover { color: var(--c-pink-300); }
 .rate__stars[data-show="4"] label:nth-of-type(-n+4) .icon,
 .rate__stars[data-show="5"] label:nth-of-type(-n+5) .icon { color: var(--c-star); }
 .rate__hint { font-size: 16px; color: var(--c-gray-dark); }
-.rate.is-invalid .rate__hint { color: #e0475a; }
+.rate.is-invalid .rate__hint { color: var(--c-text); font-weight: 600; }
 .review-done { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 0 4px; text-align: center; }
 .review-done[hidden] { display: none; }
 .review-done__icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--c-pink-50); }
@@ -3252,7 +3249,7 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 /* ==========================================================================
    OpenCart: доповнення до стилів вёрстки (стани, яких у статиці не було)
    ========================================================================== */
-.auth__error, .product__error { margin: 0; padding: 10px 14px; border-radius: 12px; background: #fdeeee; color: #a8323a; font-size: 15px; line-height: 19px; text-align: center; }
+.auth__error, .product__error { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--c-pink-50); color: var(--c-text); font-size: 15px; line-height: 19px; text-align: center; }
 .product__error { margin-top: 12px; text-align: left; }
 .minicart__option { margin-top: 2px; font-size: 14px; line-height: 17px; color: var(--c-gray-dark); }
 .btn-buy.is-loading, .btn-cart.is-loading, .fav-btn.is-loading { opacity: .6; pointer-events: none; }
@@ -3272,8 +3269,8 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .not-found__cats .filter-pill { display: inline-flex; align-items: center; text-decoration: none; }
 /* кошик / оформлення */
 .cart.is-loading, .catalog__grid.is-loading, [data-reviews-list].is-loading { opacity: .55; pointer-events: none; transition: opacity .2s; }
-.field.is-invalid input, .field.is-invalid textarea, .field.is-invalid select { border-color: #d9534f; }
-.field__error { margin: 6px 0 0; color: #a8323a; font-size: 14px; line-height: 17px; }
+.field.is-invalid input, .field.is-invalid textarea, .field.is-invalid select { border-color: var(--c-error); }
+.field__error { margin: 6px 0 0; color: var(--c-text); font-size: 14px; line-height: 17px; }
 .co-login { margin: -6px 0 16px; font-size: 16px; color: var(--c-gray-dark); }
 .co-login a { color: inherit; text-decoration: underline; }
 .co-comment { display: block; margin-top: 12px; }
@@ -3287,8 +3284,8 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .not-found__actions .btn, .success .btn { text-decoration: none; }
 /* кабінет */
 .acc-alert { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: #eef7ee; color: #2f6b34; font-size: 16px; line-height: 20px; }
-.acc-alert--error { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; padding: 14px 16px; background: #fdeeee; color: #8a2d2d; }
-.acc-alert--error svg { flex: 0 0 20px; width: 20px; height: 20px; margin-top: -1px; color: #d64545; }
+.acc-alert--error { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; padding: 14px 16px; background: var(--c-pink-50); color: var(--c-text); }
+.acc-alert--error svg { flex: 0 0 20px; width: 20px; height: 20px; margin-top: -1px; color: var(--c-text); }
 .acc-alert--error b { font-weight: 700; }
 .acc-empty-text { margin: 0 0 24px; color: var(--c-gray-dark); font-size: 16px; line-height: 22px; }
 .acc-lead { margin: -8px 0 24px; color: var(--c-gray-dark); font-size: 16px; line-height: 22px; }
@@ -3405,19 +3402,19 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 /* кошик: попередження про залишки */
 .cart__warning {
   position: relative; margin: 28px 0 0; padding: 14px 18px 14px 48px; border-radius: 14px;
-  background: #fdeeee; color: #8a2d2d; font-size: 16px; line-height: 21px; text-align: left;
+  background: var(--c-pink-50); color: var(--c-text); font-size: 16px; line-height: 21px; text-align: left;
 }
 .cart__warning::before {
   content: "!"; position: absolute; left: 16px; top: 13px; display: grid; place-items: center; width: 20px; height: 20px;
-  border-radius: 50%; background: #d64545; color: #fff; font-size: 15px; line-height: 1; font-weight: 700;
+  border-radius: 50%; background: var(--c-pink-300); color: var(--c-text); font-size: 15px; line-height: 1; font-weight: 700;
 }
 .cart__warning + .cart__warning { margin-top: 12px; }
 @media (max-width: 767px) { .cart__warning { margin-top: 20px; padding: 12px 14px 12px 44px; font-size: 15px; line-height: 20px; } .cart__warning::before { left: 14px; top: 11px; } }
 .cart__warning--info { background: var(--c-beige, #f7f2ee); color: var(--c-text); }
-.cart__warning--info::before { content: "i"; background: var(--c-text); }
+.cart__warning--info::before { content: "i"; background: var(--c-text); color: #fff; }
 .cart-item__stock {
   display: inline-flex; align-self: flex-start; width: fit-content; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 10px; border-radius: 10px;
-  background: #fdeeee; color: #a8323a; font-size: 14px; line-height: 18px; font-weight: 500;
+  background: var(--c-pink-50); color: var(--c-text); font-size: 14px; line-height: 18px; font-weight: 500;
 }
 
 /* кнопки всередині текстових сторінок не перефарбовуються правилом «.info__body a:hover» */
@@ -3530,7 +3527,6 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .minicart__lines { display: grid; gap: 8px; margin: 0 0 4px; font-size: 16px; line-height: 20px; color: var(--c-gray-dark); }
 .minicart__lines div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .minicart__lines dd { margin: 0; color: var(--c-text); font-weight: 600; white-space: nowrap; }
-.minicart__lines .is-minus dd { color: #c8566a; }
 
 /* Фільтри OCFilter: без виділення фону активного фільтра (модуль фарбує його в #fff0e2 на телефоні) */
 .catalog__sidebar .ocf-container .ocf-filter.ocf-active,
@@ -3580,25 +3576,26 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .nav__dropdown-all .icon { width: 9px; height: 9px; }
 @media (max-width: 1439px) { .nav__item--learn { display: none; } }   /* «Навчання» лишається в бургері й «Про нас» */
 
-.mega__inner { padding-top: 32px; padding-bottom: 60px; }
-.mega__groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; padding-left: 40px; }
-.mega__promos { margin-right: 40px; }
-.mega__col { gap: 36px; }
-.mega__group { gap: 16px; align-items: flex-start; }
+/* 28.12: шрифт у меню більший (пункти 14 → 18 px, на вужчих екранах 16,5–17 px) — місце взято з полів, тож висота панелі майже та сама */
+.mega__inner { gap: 36px; padding-top: 28px; padding-bottom: 34px; }
+.mega__groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; padding-left: 0; }
+.mega__promos { width: clamp(264px, 23vw, 332px); }
+.mega__col { gap: 28px; }
+.mega__group { gap: 14px; align-items: flex-start; }
 .mega__thumb { width: 64px; height: 64px; flex: none; }
-.mega__body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 6px; }
-.mega__title { margin: 0; line-height: 1.3; }
+.mega__body { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 4px; }
+.mega__title { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.2; }
 span.mega__title:hover { color: inherit; }
-.mega__links { gap: 3px; }
-.mega__links li, .mega__links a { line-height: 1.45; }
+.mega__links { gap: clamp(4px, .7vh, 8px); }
+.mega__links li, .mega__links a { font-size: clamp(16.5px, 1.25vw, 18px); line-height: 1.25; }
 .menu-icon { display: grid; place-items: center; flex: none; border-radius: 10px; color: var(--c-text); }
 .menu-icon--t1 { background: var(--c-pink-50); }
 .menu-icon--t2 { background: var(--c-hero); }
 .menu-icon--t3 { background: var(--c-pink-100); }
 .mega__icon { width: 64px; height: 64px; }
 .mega__icon .icon { width: 30px; height: 30px; stroke-width: 1.3; }
-.mega__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 36px; padding-left: 40px; }
-.mega__main .mega__groups { flex: none; padding-left: 0; }
+.mega__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 32px; }
+.mega__main .mega__groups { flex: none; }
 
 /* картки без фону: беж / рожева, текст зверху */
 .mega__promo--tone1 { background: var(--c-hero); }
@@ -3619,10 +3616,6 @@ span.mega__title:hover { color: inherit; }
   font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; transition: background-color .2s; }
 .mega__cta-btn .icon { width: 9px; height: 9px; }
 .mega__cta:hover .mega__cta-btn { background: var(--c-pink-100); }
-@media (max-width: 1360px) {
-  .mega__groups, .mega__main { padding-left: 0; }
-  .mega__promos { margin-right: 0; }
-}
 
 /* бургер: стрілка ↗ — одразу на сторінку, › — наступний рівень */
 .drawer__arrow { flex: none; width: 9px; height: 9px; }
@@ -3646,7 +3639,7 @@ span.mega__title:hover { color: inherit; }
    Подарунковий сертифікат (account/voucher)
    ========================================================================== */
 .voucher { max-width: 760px; margin-top: 40px; font-size: 17px; line-height: 23px; }
-.voucher__alert { margin-bottom: 24px; padding: 14px 18px; border-radius: 14px; background: #fdecee; color: #b3263a; font-size: 16px; }
+.voucher__alert { margin-bottom: 24px; padding: 14px 18px; border-radius: 14px; background: var(--c-pink-50); color: var(--c-text); font-size: 16px; }
 .voucher-form .form-grid { margin-top: 0; }
 .voucher-form__group { margin: 24px 0 0; padding: 0; border: 0; }
 .voucher-form__group legend { padding: 0; }
@@ -3654,8 +3647,8 @@ span.mega__title:hover { color: inherit; }
 .voucher-form__amount { max-width: 260px; }
 .voucher-form .field__label small { font-size: 15px; color: var(--c-gray-dark); }
 .voucher-form .field__hint, .voucher-form .field__error { display: block; margin-top: 8px; font-size: 15px; line-height: 20px; color: var(--c-gray-dark); }
-.voucher-form .field__error { color: #e0475a; }
-.voucher-form .is-invalid { box-shadow: inset 0 0 0 1px #e0475a; }
+.voucher-form .field__error { font-weight: 600; color: var(--c-text); }
+.voucher-form .is-invalid { box-shadow: inset 0 0 0 2px var(--c-error); }
 .voucher-form__agree { margin-top: 26px; font-size: 16px; line-height: 22px; }
 .voucher-form__btn { margin-top: 28px; }
 @media (max-width: 767px) { .voucher { margin-top: 24px; } .voucher-form .form-grid { grid-template-columns: 1fr; } .voucher-form__amount { max-width: none; } .voucher-form__btn { width: 100%; } }
@@ -3699,17 +3692,19 @@ span.mega__title:hover { color: inherit; }
 /* ==========================================================================
    Правки клієнта 19.12.2026 (розміри шрифтів тут уже кінцеві — build/font_bump.py їх не чіпає)
    ========================================================================== */
-:root { --c-sale: #dc2347; --c-error: #c92a3f; }
+/* 28.12: замість червоного й малинового — рожевий кнопки «Каталог товарів» (правка клієнта). Дрібний текст, який треба прочитати
+   (помилки, суми, статуси), — темний, рожеві в нього рамка й тло. */
+:root { --c-sale: var(--c-pink-300); --c-error: var(--c-pink-300); }
 
-/* «Акції» і хрестик меню — яскравим; значок % — тим самим кольором */
+/* «Акції», значок % і хрестик меню — одним кольором */
 .nav__link--sale, .drawer__link.drawer__link--sale { color: var(--c-sale); }
 .nav__link--sale .icon--percent { color: var(--c-sale); }
-.nav__link--sale:hover, .drawer__link.drawer__link--sale:hover { color: #a9142f; }
+.nav__link--sale:hover, .drawer__link.drawer__link--sale:hover { color: var(--c-text); }
 .drawer__sale { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; }
 .drawer__sale .icon { width: 19px; height: 20px; }
 .drawer__close { width: 44px; height: 44px; margin: -13px; color: var(--c-sale); }
 .drawer__close .icon { width: 20px; height: 20px; stroke-width: 2; }
-.drawer__close:hover { color: #a9142f; }
+.drawer__close:hover { color: var(--c-text); }
 
 /* бургер: вхід і реєстрація — двома кнопками вгорі */
 .drawer__auth { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 22px 20px 25px; }
@@ -3724,8 +3719,8 @@ span.mega__title:hover { color: inherit; }
 a.vol:hover { box-shadow: inset 0 0 0 1px var(--c-pink-300); color: var(--c-text); }
 .vol.is-active { background: var(--c-pink-50); box-shadow: none; color: var(--c-text); }
 .product-card__footer { padding-top: 12px; }
-.price__label { font-size: 13px; line-height: 15px; font-weight: 600; color: var(--c-sale); }
-.discount--master { background: var(--c-pink-50); color: var(--c-sale); text-transform: none; }
+.price__label { font-size: 13px; line-height: 15px; font-weight: 600; color: var(--c-gray-dark); }
+.discount--master { background: var(--c-pink-50); color: var(--c-text); text-transform: none; }
 @media (max-width: 767px) {
   .product-card { min-height: 330px; }
   .price { flex-wrap: wrap; row-gap: 2px; }
@@ -3748,9 +3743,9 @@ span.pill { cursor: default; }
 .p-reviews__rule { margin-top: 12px; font-size: 14px; line-height: 19px; color: var(--c-gray-dark); }
 
 /* форми: помилка під полем, «показати пароль» */
-.field.is-invalid input, .field.is-invalid textarea, .field.is-invalid select, .field input.is-invalid { box-shadow: inset 0 0 0 1px var(--c-error); background: #fdf3f4; }
-.check.is-invalid .check__box { box-shadow: inset 0 0 0 1px var(--c-error); background: #fdf3f4; }
-.field__error { display: block; margin: 6px 0 0; color: var(--c-error); font-size: 14px; line-height: 18px; text-align: left; }
+.field.is-invalid input, .field.is-invalid textarea, .field.is-invalid select, .field input.is-invalid { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
+.check.is-invalid .check__box { box-shadow: inset 0 0 0 2px var(--c-error); background: #fdf3f4; }
+.field__error { display: block; margin: 6px 0 0; color: var(--c-text); font-size: 14px; line-height: 18px; font-weight: 600; text-align: left; }
 .auth .field__error { padding-left: 4px; }
 .auth .check + .field__error { width: 100%; }
 .auth__promo-text { line-height: 18px; }
@@ -3767,7 +3762,7 @@ span.pill { cursor: default; }
 /* підписка в підвалі, кілька сторінок Instagram */
 .subscribe__form { position: relative; }
 .subscribe__note { position: absolute; left: 20px; top: calc(100% + 6px); font-size: 14px; line-height: 18px; color: var(--c-text); }
-.subscribe__note.is-error { color: var(--c-error); }
+.subscribe__note.is-error { font-weight: 600; }
 .footer__insta { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; line-height: 18px; }
 .footer__insta a:hover { color: var(--c-pink-300); }
 .socials__link .icon { width: 17px; height: 17px; }
@@ -3798,7 +3793,7 @@ span.pill { cursor: default; }
 .bonus-use input:disabled ~ * { opacity: .5; }
 .promo-box .field__error { padding-left: 16px; }
 .is-disabled.btn { opacity: .45; cursor: not-allowed; pointer-events: none; }
-.summary__stop { margin-top: 12px; font-size: 14px; line-height: 19px; color: var(--c-error); }
+.summary__stop { margin-top: 12px; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--c-text); }
 .co-addresses { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 .co-addresses .filter-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .co-summary__level { margin-top: 12px; }
@@ -4002,21 +3997,21 @@ body:has(.helper.is-open) .to-top { visibility: hidden; }
 .price__current small { font-size: .72em; font-weight: 500; }
 /*endnobump*/
 /* ============================================================ ПЕРЕВІРКА ІНТЕРФЕЙСУ 24.12
-   Контраст: сірий і рожевий текст читається на білому, бежевому й блакитному тлі; у темному підвалі відтінки лишаються світлими */
-:root { --c-gray: #6b7076; --c-gray-dark: #646f7a; --c-accent: #b04f53; }
+   Контраст: сірий текст читається на білому, бежевому й блакитному тлі; у темному підвалі відтінки лишаються світлими.
+   Рожевий текст — кольором кнопки «Каталог товарів», як у макеті (правка клієнта 28.12) */
+:root { --c-gray: #6b7076; --c-gray-dark: #646f7a; --c-accent: var(--c-pink-300); }
 .footer { --c-gray: #9ea2a7; --c-gray-dark: #78838f; }
 .tabs__tab.is-active, .faq-item[open] .faq-item__q, .blog-head__eyebrow, .about-head__eyebrow, .rating-summary__row a, .chips__clear,
 .addr-card.is-main .addr-card__label, .p-review__verified, .notice b, .field__label i, .drawer__group[open] .drawer__group-head,
 .drawer__panel-title span, .dprog__step.is-next .dprog__pct { color: var(--c-accent); }
 .tabs__tab.is-active { border-color: var(--c-accent); }
-.avatar { color: #99393e; }
+.drawer__group[open] .drawer__group-title { font-weight: 600; }   /* рожевий світліший за чорний — розкритий розділ ще й товщий */
+.avatar { color: var(--c-text); }
 .verified-badge { color: #23704a; }
 .stock--in { color: #007f60; }
-.p-review__avatar { color: #99393e; }
+.p-review__avatar { color: var(--c-text); }
 .status--paid, .otable__amount--plus { color: #23704a; }
-.status--cancelled { color: #b3262a; }
 .status--delivered { color: #56606a; }
-.addr-card__btn--del { color: #c92a3f; }
 /* білий текст на світло-рожевому банері не читався */
 .master-cta, .side-promo, .auth__promo { color: var(--c-text); }
 .master-cta__sub { opacity: 1; }
@@ -4076,3 +4071,11 @@ html.has-modal body, body.is-locked { padding-right: var(--sbw, 0px); }
   .order-side { grid-template-columns: minmax(0, 1fr); }
   .order-total__rows dd { white-space: normal; text-align: right; }
 }
+/* ============================================================ ПРАВКИ КЛІЄНТА 28.12
+   вкладки однакові в усіх товарів: чого ще немає — коротка підказка й кнопка до менеджера */
+.tab-empty { max-width: 620px; margin-top: 18px; }
+.tab-empty p { margin: 0; font-size: 18px; line-height: 26px; color: var(--c-gray-dark); }
+.tab-empty .btn { margin-top: 20px; }
+/* картка: інший об'єм вибирається на місці — фото, ціна й кнопка стають його */
+.product-card.is-switching .product-card__img, .product-card.is-switching .price { opacity: .35; transition: opacity .15s; }
+@media (max-width: 767px) { .tab-empty p { font-size: 16px; line-height: 23px; } .tab-empty .btn { width: 100%; } }

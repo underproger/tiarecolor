@@ -146,18 +146,21 @@
       <!-- ============ ТАБИ ============ -->
       <section class="product-tabs" data-tabs>
         <div class="tabs" role="tablist" aria-label="Інформація про товар">
-          {% if p.has_desc %}<button class="tabs__tab is-active" type="button" role="tab" id="tab-desc" aria-controls="panel-desc" aria-selected="true" data-text="Опис">Опис</button>{% endif %}
+          <button class="tabs__tab{% if p.has_desc %} is-active{% endif %}" type="button" role="tab" id="tab-desc" aria-controls="panel-desc" aria-selected="{% if p.has_desc %}true{% else %}false{% endif %}"{% if not p.has_desc %} tabindex="-1"{% endif %} data-text="Опис">Опис</button>
           <button class="tabs__tab{% if not p.has_desc %} is-active{% endif %}" type="button" role="tab" id="tab-specs" aria-controls="panel-specs" aria-selected="{% if p.has_desc %}false{% else %}true{% endif %}"{% if p.has_desc %} tabindex="-1"{% endif %} data-text="Характеристики">Характеристики</button>
-          {% if p.steps or p.notice %}<button class="tabs__tab" type="button" role="tab" id="tab-usage" aria-controls="panel-usage" aria-selected="false" tabindex="-1" data-text="Спосіб застосування">Спосіб застосування</button>{% endif %}
-          {% if p.ingredients %}<button class="tabs__tab" type="button" role="tab" id="tab-ingr" aria-controls="panel-ingr" aria-selected="false" tabindex="-1" data-text="Склад INCI">Склад INCI</button>{% endif %}
+          <button class="tabs__tab" type="button" role="tab" id="tab-ingr" aria-controls="panel-ingr" aria-selected="false" tabindex="-1" data-text="Склад INCI">Склад INCI</button>
+          <button class="tabs__tab" type="button" role="tab" id="tab-usage" aria-controls="panel-usage" aria-selected="false" tabindex="-1" data-text="Спосіб застосування">Спосіб застосування</button>
           {% if review_status %}<button class="tabs__tab" type="button" role="tab" id="tab-reviews" aria-controls="reviews" aria-selected="false" tabindex="-1" data-tab-reviews>Відгуки <span class="tabs__count">({{ p.reviews }})</span></button>{% endif %}
         </div>
 
         <div class="product-tabs__body">
-          {% if p.has_desc %}<div class="tab-panel tab-panel--desc" role="tabpanel" id="panel-desc" aria-labelledby="tab-desc">
+          <div class="tab-panel tab-panel--desc" role="tabpanel" id="panel-desc" aria-labelledby="tab-desc"{% if not p.has_desc %} hidden{% endif %}>
             <div class="tab-panel__main">
               <h2 class="tab-panel__title">Опис</h2>
-              <div class="text">{{ description }}</div>
+              {% if p.has_desc %}<div class="text">{{ description }}</div>{% else %}<div class="tab-empty">
+                <p>Опис цього товару ще додаємо. Що важливо знати перед покупкою, підкаже менеджер.</p>
+                <a class="btn btn--pink" href="{{ tc.links.contact }}" data-ask-price="{{ heading_title }}" data-ask="Розкажіть про товар">Запитати менеджера</a>
+              </div>{% endif %}
             </div>
 
             <aside class="referral" aria-label="Реферальна програма">
@@ -169,7 +172,7 @@
               </ol>
               {% if p.loyalty_href %}<a class="btn btn--pink referral__btn" href="{{ p.loyalty_href }}#referral">Детальніше</a>{% endif %}
             </aside>
-          </div>{% endif %}
+          </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-specs" aria-labelledby="tab-specs"{% if p.has_desc %} hidden{% endif %}>
             <h2 class="tab-panel__title">Характеристики</h2>
@@ -178,18 +181,25 @@
             </div>
           </div>
 
-          {% if p.steps or p.notice %}<div class="tab-panel" role="tabpanel" id="panel-usage" aria-labelledby="tab-usage" hidden>
-            <h2 class="tab-panel__title">Спосіб застосування</h2>
-            <ol class="howto">{% for step in p.steps %}
-                <li class="howto__step"><span class="howto__num">{{ loop.index < 10 ? '0' ~ loop.index : loop.index }}</span><span class="howto__text">{{ step }}</span>{% if not loop.last %}<svg class="icon icon--arrow-step howto__arrow" aria-hidden="true"><use href="#i-arrow-step"></use></svg>{% endif %}</li>{% endfor %}
-            </ol>
-            {% if p.notice %}<p class="notice"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span><b>Увага.</b> {{ p.notice }}</span></p>{% endif %}
-          </div>{% endif %}
-
-          {% if p.ingredients %}<div class="tab-panel" role="tabpanel" id="panel-ingr" aria-labelledby="tab-ingr" hidden>
+          <div class="tab-panel" role="tabpanel" id="panel-ingr" aria-labelledby="tab-ingr" hidden>
             <h2 class="tab-panel__title">Склад INCI</h2>
-            <div class="text"><p>{{ p.ingredients }}</p></div>
-          </div>{% endif %}
+            {% if p.ingredients %}<div class="text"><p>{{ p.ingredients }}</p></div>{% else %}<div class="tab-empty">
+              <p>Склад цього товару на сайт ще не додано. Якщо це косметичний засіб, повний перелік інгредієнтів є на упаковці, а до покупки його підкаже менеджер.</p>
+              <a class="btn btn--pink" href="{{ tc.links.contact }}" data-ask-price="{{ heading_title }}" data-ask="Який склад INCI">Запитати менеджера</a>
+            </div>{% endif %}
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-usage" aria-labelledby="tab-usage" hidden>
+            <h2 class="tab-panel__title">Спосіб застосування</h2>
+            {% if p.steps %}<ol class="howto">{% for step in p.steps %}
+                <li class="howto__step"><span class="howto__num">{{ loop.index < 10 ? '0' ~ loop.index : loop.index }}</span><span class="howto__text">{{ step }}</span>{% if not loop.last %}<svg class="icon icon--arrow-step howto__arrow" aria-hidden="true"><use href="#i-arrow-step"></use></svg>{% endif %}</li>{% endfor %}
+            </ol>{% endif %}
+            {% if p.notice %}<p class="notice"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span><b>Увага.</b> {{ p.notice }}</span></p>{% endif %}
+            {% if not p.steps and not p.notice %}<div class="tab-empty">
+              <p>Спосіб застосування цього товару на сайт ще не додано. Інструкція є на упаковці, а до покупки її підкаже менеджер.</p>
+              <a class="btn btn--pink" href="{{ tc.links.contact }}" data-ask-price="{{ heading_title }}" data-ask="Як застосовувати">Запитати менеджера</a>
+            </div>{% endif %}
+          </div>
         </div>
       </section>
     </div>

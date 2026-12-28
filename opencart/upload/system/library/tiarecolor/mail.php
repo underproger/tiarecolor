@@ -29,7 +29,7 @@ class TiarecolorMail {
 			'muted'  => $f . 'font-size:13px;line-height:18px;color:#78838f;',
 			'strong' => 'font-weight:700;color:#0e0e0e;',
 			'link'   => 'color:#222222;text-decoration:underline;',
-			'accent' => 'color:#c8566a;',
+			'accent' => 'color:#222222;',
 			'btn'    => $f . 'display:inline-block;padding:15px 34px;border-radius:999px;background:#222222;color:#ffffff;font-size:13px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;',
 			'btn2'   => $f . 'display:inline-block;padding:15px 34px;border-radius:999px;background:#facacd;color:#222222;font-size:13px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;',
 			'badge'  => $f . 'display:inline-block;padding:5px 12px;border-radius:999px;background:#fcd9da;color:#222222;font-size:12px;line-height:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;',

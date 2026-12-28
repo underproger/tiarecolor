@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026122403';
+		$tc['ver'] = '2026122801';
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
 		$tc['topbar'] = $m->topbar();
@@ -365,6 +365,11 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 					$info = $this->model_catalog_product->getProduct($row['product_id']);
 					$product['brand'] = $info ? $info['manufacturer'] : '';
 					$product['product_id'] = $row['product_id'];
+
+					if (!$row['image'] || !is_file(DIR_IMAGE . $row['image'])) {
+						$product['thumb'] = $m->photo('', 160, 160);   // замість логотипа OpenCart
+					}
+
 					break;
 				}
 			}
@@ -784,6 +789,21 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 					$specs[] = array('name' => $attribute['name'], 'text' => $text);
 				}
+			}
+		}
+
+		// вкладки однакові в усіх товарів; чого не заповнено в цьому об'ємі — береться з іншого об'єму того самого товару
+		$empty = array_keys(array_filter(array(
+			'description' => trim(strip_tags(html_entity_decode($data['description'], ENT_QUOTES, 'UTF-8'), '<img><iframe><video>')) === '',
+			'usage'       => $tabs['usage'] === '',
+			'ingredients' => $tabs['ingredients'] === ''
+		)));
+
+		foreach ($empty && $p['volumes'] ? $m->volumeTexts($product_id, $empty) : array() as $key => $text) {
+			if ($key == 'description') {
+				$data['description'] = $text;
+			} else {
+				$tabs[$key] = $text;
 			}
 		}
 
@@ -2026,7 +2046,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$lines[] = array(
 				'name'     => $product['name'],
 				'brand'    => $info ? $info['manufacturer'] : '',
-				'thumb'    => $info && $info['image'] && is_file(DIR_IMAGE . $info['image']) ? $this->model_tool_image->resize($info['image'], 144, 144) : '',
+				'thumb'    => $this->model_extension_tiarecolor_theme->photo($info ? $info['image'] : '', 144, 144),
 				'href'     => $info ? $this->url->link('product/product', 'product_id=' . $product['product_id']) : '',
 				'review'   => $info && $paid ? $this->url->link('product/product', 'product_id=' . $product['product_id']) . '#review' : '',
 				'options'  => $options,

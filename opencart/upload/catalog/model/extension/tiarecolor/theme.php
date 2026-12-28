@@ -696,11 +696,13 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$groups = array();
 		$map = array();
 		$stock = array();
-		$rows = $this->db->query("SELECT p.product_id, p.manufacturer_id, p.quantity, pd.name FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . $language_id . "') JOIN " . DB_PREFIX . "product_to_store p2s ON (p2s.product_id = p.product_id AND p2s.store_id = '" . (int)$this->config->get('config_store_id') . "') WHERE p.status = '1' AND p.date_available <= NOW()")->rows;
+		$photo = array();
+		$rows = $this->db->query("SELECT p.product_id, p.manufacturer_id, p.quantity, p.image, pd.name FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . $language_id . "') JOIN " . DB_PREFIX . "product_to_store p2s ON (p2s.product_id = p.product_id AND p2s.store_id = '" . (int)$this->config->get('config_store_id') . "') WHERE p.status = '1' AND p.date_available <= NOW()")->rows;
 
 		foreach ($rows as $row) {
 			$id = (int)$row['product_id'];
 			$stock[$id] = (int)$row['quantity'] > 0;
+			$photo[$id] = $row['image'] !== '';
 			$split = $this->volumeOf($row['name'], isset($volumes[$id]) ? $volumes[$id] : '');
 
 			if ($split[1] === '') {
@@ -725,14 +727,17 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 			$list = array_map(function ($item) { return array($item[0], $item[1]); }, $items);
 
-			// картка в каталозі — найменший об'єм, що є в наявності; решта — за вибором на ній
+			// картка в каталозі — найменший об'єм, що є в наявності й має фото (фото немає в жодного — просто найменший у наявності);
+			// решта — за вибором на ній
 			$main = $items[0][0];
+			$best = 0;
 
 			foreach ($items as $item) {
-				if (!empty($stock[$item[0]])) {
-					$main = $item[0];
+				$rank = (!empty($stock[$item[0]]) ? 2 : 0) + (!empty($photo[$item[0]]) ? 1 : 0);
 
-					break;
+				if ($rank > $best) {
+					$best = $rank;
+					$main = $item[0];
 				}
 			}
 
@@ -915,6 +920,50 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return $case === '' ? "COUNT(DISTINCT p.product_id)" : "COUNT(DISTINCT CASE p.product_id" . $case . " ELSE p.product_id END)";
 	}
 
+	/**
+	 * Опис, склад і спосіб застосування в усіх об'ємів одного товару спільні: чого не заповнено в цьому — береться з іншого об'єму.
+	 * $need — чого бракує: description, usage, ingredients. Повертає лише знайдене.
+	 */
+	public function volumeTexts($product_id, $need) {
+		$out = array();
+		$names = array('usage' => 'спосіб застосування', 'ingredients' => 'склад');
+		$ids = array();
+
+		foreach ($this->volumes($product_id) as $row) {
+			if (!$row['active']) {
+				$ids[] = (int)$row['product_id'];
+			}
+		}
+
+		if (!$ids || !$need) {
+			return $out;
+		}
+
+		$language_id = (int)$this->config->get('config_language_id');
+
+		if (in_array('description', $need)) {
+			foreach ($this->db->query("SELECT description FROM " . DB_PREFIX . "product_description WHERE product_id IN (" . implode(',', $ids) . ") AND language_id = '" . $language_id . "' ORDER BY FIELD(product_id, " . implode(',', $ids) . ")")->rows as $row) {
+				$text = html_entity_decode($row['description'], ENT_QUOTES, 'UTF-8');
+
+				if (empty($out['description']) && trim(strip_tags($text)) !== '') {
+					$out['description'] = $text;
+				}
+			}
+		}
+
+		if (array_intersect(array_keys($names), $need)) {
+			foreach ($this->db->query("SELECT pa.text, ad.name FROM " . DB_PREFIX . "product_attribute pa JOIN " . DB_PREFIX . "attribute_description ad ON (ad.attribute_id = pa.attribute_id AND ad.language_id = pa.language_id) WHERE pa.product_id IN (" . implode(',', $ids) . ") AND pa.language_id = '" . $language_id . "' ORDER BY FIELD(pa.product_id, " . implode(',', $ids) . ")")->rows as $row) {
+				foreach ($names as $key => $name) {
+					if (in_array($key, $need) && empty($out[$key]) && trim($row['text']) !== '' && utf8_strpos(utf8_strtolower($row['name']), $name) === 0) {
+						$out[$key] = trim($row['text']);
+					}
+				}
+			}
+		}
+
+		return $out;
+	}
+
 	/** Усі об'єми товару: [[product_id, text, href, active], …]; один об'єм — порожній список */
 	public function volumes($product_id) {
 		$map = $this->volumeMap();
@@ -982,6 +1031,13 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$own = 'catalog/tiarecolor/no-photo.png';
 
 		return is_file(DIR_IMAGE . $own) ? $own : 'placeholder.png';
+	}
+
+	/** Фото товару потрібного розміру; ще не завантажене — картинка «Фото скоро буде» */
+	public function photo($image, $w, $h) {
+		$this->load->model('tool/image');
+
+		return $this->model_tool_image->resize($image && is_file(DIR_IMAGE . $image) ? $image : $this->noPhoto(), $w, $h);
 	}
 
 	/* ---------- Картка товару ---------- */
@@ -1368,10 +1424,10 @@ class ModelExtensionTiarecolorTheme extends Model {
 				'stock'      => $product['stock'],
 				'available'  => $this->available($product, $info),
 				'line_total' => $m->money($price * $product['quantity'], $product['tax_class_id']),
-				'thumb_lg'   => $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $this->model_tool_image->resize($product['image'], 220, 220) : '',
+				'thumb_lg'   => $m->photo($product['image'], 220, 220),
 				'name'     => $product['name'],
 				'brand'    => $info ? $info['manufacturer'] : '',
-				'thumb'    => $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $this->model_tool_image->resize($product['image'], 144, 144) : '',
+				'thumb'    => $m->photo($product['image'], 144, 144),
 				'option'   => $option_data,
 				'quantity' => (int)$product['quantity'],
 				'price'    => $m->money($price, $product['tax_class_id']),

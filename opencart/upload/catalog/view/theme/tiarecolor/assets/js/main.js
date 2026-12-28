@@ -709,6 +709,46 @@
     }
   });
 
+  /* ---------- Картка товару: інший об'єм — на місці (фото, ціна, кнопка «купити»), без переходу на сторінку ---------- */
+  function volCard(a) {
+    if (!a._card) {
+      a._card = ocGet(ocUrl('extension/tiarecolor/ajax/card&product_id=' + a.getAttribute('data-vol'))).then(function (html) {
+        var box = document.createElement('div');
+        box.innerHTML = html;
+        var next = $('.product-card', box), img = next && $('.product-card__img', next);
+        if (!img) throw new Error('card');
+        img.loading = 'eager';
+        // спершу фото, потім заміна: картка не блимає порожнім місцем
+        return Promise.race([img.decode ? img.decode().catch(function () {}) : null, new Promise(function (ok) { setTimeout(ok, 1500); })]).then(function () { return next; });
+      });
+      a._card.catch(function () { a._card = null; });
+    }
+    return a._card;
+  }
+  function volLink(e) {
+    var a = e.target.closest && e.target.closest('.product-card a.vol[data-vol]');
+    return a && !a.closest('[data-fav-grid]') && !(e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) ? a : null;
+  }
+  document.addEventListener('pointerdown', function (e) { var a = volLink(e); if (a) volCard(a); });
+  document.addEventListener('click', function (e) {
+    var a = volLink(e);
+    if (!a) return;
+    e.preventDefault();
+    var card = a.closest('.product-card'), byKey = e.detail === 0;
+    if (card.classList.contains('is-switching')) return;
+    card.classList.add('is-switching');
+    card.setAttribute('aria-busy', 'true');
+    volCard(a).then(function (next) {
+      card.classList.remove('is-switching');
+      card.removeAttribute('aria-busy');
+      card.replaceWith(next);
+      // попередня картка лишається напоготові: повернення до її об'єму — без запиту
+      var back = $('.vol[data-vol="' + card.getAttribute('data-product-id') + '"]', next);
+      if (back) back._card = Promise.resolve(card);
+      if (byKey) { var on = $('.vol.is-active', next); if (on) { on.tabIndex = -1; on.focus({ preventScroll: true }); } }
+    }, function () { location.href = a.href; });
+  });
+
   /* ---------- "Читати повністю" ---------- */
   $$('[data-readmore]').forEach(function (box) {
     var btn = document.querySelector('[data-readmore-toggle][aria-controls="' + box.id + '"]');
@@ -2885,20 +2925,23 @@
       if (window.innerWidth >= 768) setTimeout(function () { $('input', hForm).focus({ preventScroll: true }); }, 60);
     };
     hBtn.addEventListener('click', function () { hOpen(hPanel.hidden); });
-    // «Запитати ціну» на сторінці товару: товар (з відтінком і артикулом) копіюється — лишається вставити його в чат менеджеру
+    // «Запитати ціну» і «Запитати менеджера» (порожня вкладка: data-ask — саме питання): товар з відтінком і артикулом копіюється —
+    // лишається вставити його в чат менеджеру
     $$('[data-ask-price]').forEach(function (b) {
       b.addEventListener('click', function (e) {
+        e.preventDefault();
         e.stopPropagation();
+        var q = b.getAttribute('data-ask');
         var shade = $('[data-shade-name]'), sku = $('[data-sku]');
         var what = b.getAttribute('data-ask-price') + (shade ? ', відтінок ' + shade.textContent.trim() : '') + (sku ? ', артикул ' + sku.textContent.trim() : '');
         hOpen(true);
         var ask = function () {
-          var me = hMsg('Яка ціна: ' + what + '?', true);
-          hMsg('Ціну підкаже менеджер. Назву товару вже скопійовано — вставте її в повідомлення. ' + ((hData && hData.note) || ''));
+          var me = hMsg((q || 'Яка ціна') + ': ' + what + (q === 'Розкажіть про товар' ? '' : '?'), true);
+          hMsg((q ? 'Відповість менеджер. Питання вже скопійовано — вставте його в повідомлення. ' : 'Ціну підкаже менеджер. Назву товару вже скопійовано — вставте її в повідомлення. ') + ((hData && hData.note) || ''));
           hChips(hManager(true));
           hScroll(me);
         };
-        if (navigator.clipboard) navigator.clipboard.writeText('Добрий день! Яка ціна: ' + what + '?').catch(function () {});
+        if (navigator.clipboard) navigator.clipboard.writeText('Добрий день! ' + (q || 'Яка ціна') + ': ' + what + (q === 'Розкажіть про товар' ? '' : '?')).catch(function () {});
         if (hData) ask(); else { var n = 0, t = setInterval(function () { if (hData || ++n > 40) { clearInterval(t); if (hData) ask(); } }, 100); }
       });
     });

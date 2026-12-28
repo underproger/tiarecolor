@@ -86,6 +86,15 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		unset($this->session->data['reward']);
 	}
 
+	/* Картка товару іншого об'єму: у каталозі об'єм вибирають прямо на картці — фото, ціна й кнопка «купити» стають його */
+	public function card() {
+		$product_id = isset($this->request->get['product_id']) ? (int)$this->request->get['product_id'] : 0;
+
+		$this->response->addHeader('Content-Type: text/html; charset=utf-8');
+		$this->response->addHeader('X-Robots-Tag: noindex');
+		$this->response->setOutput($product_id > 0 ? $this->theme()->card($product_id) : '');
+	}
+
 	/* ---------- Кошик: кількість ---------- */
 	public function cart_update() {
 		$json = array();
