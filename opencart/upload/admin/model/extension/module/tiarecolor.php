@@ -108,6 +108,14 @@ class ModelExtensionModuleTiarecolor extends Model {
 			`date_modified` datetime NOT NULL,
 			PRIMARY KEY (`page_key`)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+		$this->orderTables();
+	}
+
+	/* ---------- Онлайн-оплати й доставка «Новою Поштою» (накладні) ---------- */
+	public function orderTables() {
+		require_once(DIR_SYSTEM . 'library/tiarecolor/tables.php');
+		TiarecolorTables::orders($this->db);
 	}
 
 	/* ---------- Інформаційні сторінки з полів (oc_tiarecolor_page) ---------- */
@@ -223,6 +231,8 @@ class ModelExtensionModuleTiarecolor extends Model {
 		foreach (array('addProduct', 'editProduct', 'deleteProduct') as $method) {
 			$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/model/catalog/product/" . $method . "/after', action = 'extension/module/tiarecolor/productsave', status = '1', sort_order = '0'");
 		}
+		// оплата й накладна Нової Пошти на сторінці замовлення
+		$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/view/sale/order_info/after', action = 'extension/tiarecolor/order/panel', status = '1', sort_order = '0'");
 		// порожня SEO-адреса складається з назви
 		foreach (array('catalog/category/addCategory', 'catalog/category/editCategory', 'catalog/manufacturer/addManufacturer', 'catalog/manufacturer/editManufacturer', 'catalog/information/addInformation', 'catalog/information/editInformation', 'blog/category/addCategory', 'blog/category/editCategory') as $method) {
 			$this->db->query("INSERT INTO " . DB_PREFIX . "event SET code = 'tiarecolor_admin', `trigger` = 'admin/model/" . $method . "/after', action = 'extension/module/tiarecolor/seosave', status = '1', sort_order = '0'");

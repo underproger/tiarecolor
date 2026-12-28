@@ -153,6 +153,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			'shipping'  => $info['shipping_method'],
 			'address'   => implode(', ', $address),
 			'payment'   => $info['payment_method'],
+			'pay'       => $admin ? '' : $this->payLink($order_id),
 			'comment'   => trim($info['comment']),
 			'status'    => $status ? $status['name'] : '',
 			'customer_id' => (int)$info['customer_id'],
@@ -161,6 +162,13 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			'totals'    => $totals,
 			'admin'     => $admin ? rtrim(HTTP_SERVER, '/') . '/admin/index.php?route=sale/order/info&order_id=' . (int)$info['order_id'] : ''
 		);
+	}
+
+	// онлайн-оплату ввімкнено, а замовлення ще не оплачене — у листі є кнопка «Оплатити»
+	private function payLink($order_id) {
+		$this->load->model('extension/payment/tiarecolor_card');
+
+		return str_replace('&', '&amp;', $this->model_extension_payment_tiarecolor_card->payLink($order_id));
 	}
 
 	private function dataOrderAdd($data) {
@@ -177,8 +185,14 @@ class ControllerExtensionTiarecolorMail extends Controller {
 	private function dataOrderEdit($data) {
 		$order = $this->order($data['order_id']);
 
+		// лист іде ще до запису нового статусу, тож дивимося на назву: після оплати пишемо «Сплачено», а не «До сплати»
+		$status = $this->db->query("SELECT order_status_id FROM " . DB_PREFIX . "order_status WHERE name = '" . $this->db->escape($data['order_status']) . "' AND language_id = '" . (int)$this->config->get('config_language_id') . "'")->row;
+		$this->load->model('extension/tiarecolor/account');
+		$kind = $status ? $this->model_extension_tiarecolor_account->statusKind($status['order_status_id']) : 'accepted';
+
 		return array(
 			'tc_order'     => $order,
+			'tc_sum'       => $kind == 'accepted' ? 'До сплати' : ($kind == 'cancelled' ? 'Сума замовлення' : 'Сплачено'),
 			'tc_note'      => \TiarecolorMail::note(isset($data['comment']) ? $data['comment'] : '', $order ? $order['payment'] : ''),
 			'tc_title'     => 'Замовлення №' . $data['order_id'] . ': ' . $data['order_status'],
 			'tc_preheader' => 'Новий статус замовлення №' . $data['order_id'] . ': ' . $data['order_status'] . '.'

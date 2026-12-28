@@ -17,6 +17,15 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 	public function index() {
 		if ($redirect = $this->cartRedirect()) {
+			// «Назад» зі сторінки оплати: кошик уже порожній, а замовлення чекає — показуємо його з кнопкою «Оплатити»
+			if (!$this->cart->hasProducts() && empty($this->session->data['vouchers']) && !empty($this->session->data['tc_last_order'])) {
+				$this->load->model('extension/payment/tiarecolor_card');
+
+				if ($this->model_extension_payment_tiarecolor_card->payLink((int)$this->session->data['tc_last_order'])) {
+					$redirect = $this->url->link('checkout/success', '', true);
+				}
+			}
+
 			$this->response->redirect($redirect);
 
 			return;
@@ -45,7 +54,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 		// контакти: збережене з попередньої спроби → дані покупця
 		$saved = $this->savedForm();
-		$customer = array('firstname' => '', 'lastname' => '', 'telephone' => '', 'email' => '', 'city' => '', 'branch' => '', 'locker' => '', 'address' => '', 'comment' => '', 'shipping' => '', 'payment' => '');
+		$customer = array('firstname' => '', 'lastname' => '', 'telephone' => '', 'email' => '', 'city' => '', 'city_ref' => '', 'branch' => '', 'branch_ref' => '', 'locker' => '', 'locker_ref' => '', 'address' => '', 'comment' => '', 'shipping' => '', 'payment' => '');
 
 		if ($this->customer->isLogged()) {
 			$customer['firstname'] = $this->customer->getFirstName();
@@ -82,6 +91,11 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 		if ($data['payment_methods'] && !in_array($data['customer']['payment'], array_column($data['payment_methods'], 'code'))) {
 			$data['customer']['payment'] = $data['payment_methods'][0]['code'];
 		}
+
+		// списки міст і відділень «Нової Пошти»; без них поля лишаються звичайними
+		$this->load->model('extension/shipping/tiarecolor_np');
+		$data['np_lists'] = $this->model_extension_shipping_tiarecolor_np->lists();
+		$data['np_price'] = $this->model_extension_shipping_tiarecolor_np->priced();
 
 		$data['summary'] = $m->cartSummary();
 		$data['cities'] = array('Київ', 'Львів', 'Одеса', 'Вінниця');
@@ -137,8 +151,11 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 		$form = array(
 			'firstname' => $p('firstname'), 'lastname' => $p('lastname'), 'telephone' => $p('telephone'), 'email' => $p('email'),
 			'shipping' => $p('shipping'), 'payment' => $p('payment'), 'city' => $p('city'), 'branch' => $p('branch'),
-			'locker' => $p('locker'), 'address' => $p('address'), 'comment' => $p('comment')
+			'locker' => $p('locker'), 'address' => $p('address'), 'comment' => $p('comment'),
+			// коди обраного зі списків «Нової Пошти»
+			'city_ref' => $p('city_ref'), 'branch_ref' => $p('branch_ref'), 'locker_ref' => $p('locker_ref')
 		);
+		$delivery = array();
 
 		$this->load->model('extension/tiarecolor/theme');
 
@@ -191,6 +208,21 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 				} elseif (($shipping['kind'] == 'courier' || $shipping['kind'] == 'other') && utf8_strlen($form['address']) < 3) {
 					$json['error']['address'] = 'Вкажіть адресу доставки.';
 				}
+
+				// «Нова Пошта»: місто й відділення мають існувати; у замовлення йдуть їхні точні назви
+				if ($shipping['np'] && empty($json['error']['city']) && empty($json['error']['branch']) && empty($json['error']['locker']) && empty($json['error']['address'])) {
+					$this->load->model('extension/shipping/tiarecolor_np');
+
+					$checked = $this->model_extension_shipping_tiarecolor_np->check($form, $shipping['kind']);
+
+					if ($checked['errors']) {
+						$json['error'] = (isset($json['error']) ? $json['error'] : array()) + $checked['errors'];
+					} else {
+						$form['city'] = $checked['city'];
+						$form[$shipping['kind'] == 'courier' ? 'address' : $shipping['kind']] = $checked['address'];
+						$delivery = $checked['delivery'];
+					}
+				}
 			}
 		}
 
@@ -208,13 +240,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			$address['zone'] = $address['zone_code'] = '';
 
 			if ($shipping) {
-				if ($shipping['kind'] == 'branch') {
-					$address['address_1'] = 'Відділення: ' . $form['branch'];
-				} elseif ($shipping['kind'] == 'locker') {
-					$address['address_1'] = 'Поштомат: ' . $form['locker'];
-				} else {
-					$address['address_1'] = $form['address'];
-				}
+				$address['address_1'] = $this->addressLine($form, $shipping['kind']);
 			}
 
 			$this->session->data['shipping_address'] = $address;
@@ -258,6 +284,11 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 			$order_id = $this->addOrder($form);
 			$this->rememberAddress($form, $shipping);
+
+			if ($shipping && $shipping['np']) {
+				$this->model_extension_shipping_tiarecolor_np->saveDelivery($order_id, $delivery);
+			}
+
 			$this->session->data['order_id'] = $order_id;
 			$this->session->data['tc_checkout']['order_id'] = $order_id;
 
@@ -282,7 +313,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 			if (preg_match('/поштомат|почтомат/iu', $text)) {
 				$kind = 'locker';
-			} elseif (!preg_match('/відділ|отдел/iu', $text) && preg_match('/(^|[\s,.])(вул|ул|просп|пр-т|бульв|б-р|пров|пл|шосе|буд|кв)([.\s]|$)/iu', $text)) {
+			} elseif (!preg_match('/відділ|отдел|пункт\s*№/iu', $text) && preg_match('/(^|[\s,.])(вул|ул|просп|пр-т|бульв|б-р|пров|пл|шосе|буд|кв)([.\s]|$)/iu', $text)) {
 				$kind = 'courier';
 			} else {
 				$kind = 'branch';
@@ -315,6 +346,17 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 		return $out;
 	}
 
+	// «Відділення №12, вул. Сяйво, 13» зі списку — як є; вписане вручну («12») — з поясненням, що це
+	private function addressLine($form, $kind) {
+		$labels = array('branch' => 'Відділення', 'locker' => 'Поштомат');
+
+		if (!isset($labels[$kind])) {
+			return $form['address'];
+		}
+
+		return preg_match('/^\s*(\p{L}+\s+)?(відділення|пункт|поштомат)/iu', $form[$kind]) ? $form[$kind] : $labels[$kind] . ': ' . $form[$kind];
+	}
+
 	/* Перша покупка без збережених адрес: адресу запам'ятовуємо в кабінеті — наступного разу вона підставиться */
 	private function rememberAddress($form, $shipping) {
 		if (!$this->customer->isLogged() || !$shipping) {
@@ -327,7 +369,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			return;
 		}
 
-		$text = $shipping['kind'] == 'branch' ? 'Відділення: ' . $form['branch'] : ($shipping['kind'] == 'locker' ? 'Поштомат: ' . $form['locker'] : $form['address']);
+		$text = $this->addressLine($form, $shipping['kind']);
 
 		$this->model_account_address->addAddress($this->customer->getId(), array(
 			'firstname' => $form['firstname'], 'lastname' => $form['lastname'], 'company' => '', 'address_1' => utf8_substr($text, 0, 128), 'address_2' => $form['telephone'],

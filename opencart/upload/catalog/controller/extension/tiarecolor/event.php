@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026122804';
+		$tc['ver'] = '2026122805';
 		$tc['stock_checkout'] = (bool)$this->config->get('config_stock_checkout');
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
@@ -1379,6 +1379,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'account' => strpos($current, 'account/') === 0,
 			'catalog' => $tc['links']['latest'],
 			'orders'  => $this->customer->isLogged() ? $tc['links']['order'] : '',
+			'pay'     => '',
 			'text'    => ''
 		);
 
@@ -1403,7 +1404,15 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			} elseif ($code == 'free_checkout') {
 				$text[] = '<p>Замовлення повністю оплачено бонусами tiare bonus. Ми зв’яжемося з вами найближчим часом, щоб підтвердити відправлення.</p>';
 			} elseif ($code == 'tiarecolor_card') {
-				$text[] = '<p>Ми зв’яжемося з вами найближчим часом, щоб підтвердити замовлення. Після підтвердження менеджер надішле посилання для оплати карткою, Apple Pay або Google Pay.</p>';
+				$pay = $this->payState($order_id);
+				$text[] = $pay['text'];
+				$data['tc_success']['pay'] = $pay['link'];
+				$data['tc_success']['sync'] = $pay['sync'];
+				$data['tc_success']['wait'] = $pay['wait'];
+
+				if ($pay['title']) {
+					$data['heading_title'] = $pay['title'];
+				}
 			} else {
 				$text[] = '<p>Ми зв’яжемося з вами найближчим часом, щоб підтвердити замовлення.</p>';
 			}
@@ -1416,6 +1425,44 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 			$data['tc_success']['text'] = implode('', $text);
 		}
+	}
+
+	/* Онлайн-оплата на сторінці «Дякуємо»: оплачено, обробляється, ще не оплачено (з кнопкою) або посилання надішле менеджер */
+	private function payState($order_id) {
+		$this->load->model('extension/payment/tiarecolor_card');
+
+		$m = $this->model_extension_payment_tiarecolor_card;
+		$out = array('title' => '', 'text' => '', 'link' => '', 'sync' => '', 'wait' => false);
+		$problem = isset($this->session->data['tc_pay_error']) ? $this->session->data['tc_pay_error'] : '';
+		unset($this->session->data['tc_pay_error']);
+
+		$last = $order_id ? $m->last($order_id) : array();
+		$status = $last ? $last['status'] : '';
+
+		if ($status == 'paid') {
+			// поки покупець платив, менеджер міг скасувати замовлення
+			$this->load->model('extension/tiarecolor/account');
+			$order = $m->order($order_id);
+			$next = $this->model_extension_tiarecolor_account->statusKind($order['order_status_id']) == 'cancelled' ? 'Замовлення раніше було скасовано, тож менеджер зв’яжеться з вами: відновимо його або повернемо гроші.' : 'Збираємо замовлення, а номер накладної Нової пошти надішлемо на e-mail.';
+			$out['title'] = 'Оплату отримано, дякуємо!';
+			$out['text'] = '<p>Ваша оплата на суму <b>' . $this->currency->format($last['paid'] / 100, 'UAH', 1) . '</b> надійшла. ' . $next . '</p>' . ((int)$last['test'] ? '<p>Це тестова оплата: гроші не списано.</p>' : '');
+		} elseif ($status == 'refunded') {
+			$out['text'] = '<p>Гроші за це замовлення повернуто на картку, з якої була оплата.</p>';
+		} elseif ($status == 'wait') {
+			$out['title'] = 'Замовлення прийнято';
+			$out['text'] = '<p>Платіж обробляється банком, зазвичай це до хвилини. Сторінка оновиться сама, а підтвердження надійде на e-mail.</p>';
+			$out['sync'] = $m->link('sync', $order_id);
+			$out['wait'] = true;
+		} elseif ($order_id && $out['link'] = $m->payLink($order_id)) {
+			$out['title'] = 'Замовлення прийнято, залишилось оплатити';
+			$reason = $problem !== '' ? $problem : ($status == 'failed' ? 'Оплата не пройшла' . ($last['error'] !== '' ? ': ' . rtrim(mb_strtolower(mb_substr($last['error'], 0, 1)) . mb_substr($last['error'], 1), '. ') : '') . '. Спробуйте ще раз або іншою карткою.' : '');
+			$out['text'] = ($reason !== '' ? '<p class="success__warn" role="alert">' . htmlspecialchars($reason, ENT_QUOTES, 'UTF-8') . '</p>' : '') . '<p>Оплатити можна карткою, через Apple Pay або Google Pay на захищеній сторінці ' . ($m->pay()->service() == 'mono' ? 'monobank' : 'LiqPay') . '. Посилання для оплати також є в листі про замовлення' . ($this->customer->isLogged() ? ' й у вашому кабінеті' : '') . '.</p><p>Замовлення відправимо після оплати.</p>';
+			$out['sync'] = $status == 'new' ? $m->link('sync', $order_id) : '';
+		} else {
+			$out['text'] = '<p>Ми зв’яжемося з вами найближчим часом, щоб підтвердити замовлення. Після підтвердження менеджер надішле посилання для оплати карткою, Apple Pay або Google Pay.</p>';
+		}
+
+		return $out;
 	}
 
 	/**
@@ -1979,6 +2026,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 				$info = $acc->info();
 				$tc_acc['defaults'] = array('recipient' => trim($info['firstname'] . ' ' . $info['lastname']), 'phone' => $info['telephone']);
+				$this->load->model('extension/shipping/tiarecolor_np');
+				$tc_acc['np_lists'] = $this->model_extension_shipping_tiarecolor_np->lists();
 				break;
 
 			case 'account/wishlist':
@@ -2100,7 +2149,13 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$status = $this->db->query("SELECT name FROM " . DB_PREFIX . "order_status WHERE order_status_id = '" . (int)$order['order_status_id'] . "' AND language_id = '" . (int)$this->config->get('config_language_id') . "'")->row;
 
+		// онлайн-оплата: кнопка, поки не оплачено, і дата, коли оплачено
+		$this->load->model('extension/payment/tiarecolor_card');
+		$pay = $this->model_extension_payment_tiarecolor_card->last($order_id);
+
 		return array(
+			'pay'       => $this->model_extension_payment_tiarecolor_card->payLink($order_id),
+			'pay_note'  => $pay && $pay['status'] == 'paid' ? 'Сплачено онлайн ' . date('d.m.Y', strtotime($pay['date_paid'])) : ($pay && $pay['status'] == 'wait' ? 'Платіж обробляється' : ($pay && $pay['status'] == 'refunded' ? 'Гроші повернуто' : '')),
 			'order_id'  => $order['order_id'],
 			'date'      => date('d.m.Y', strtotime($order['date_added'])),
 			'status'    => $status ? $status['name'] : '',

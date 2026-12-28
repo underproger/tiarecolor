@@ -1127,6 +1127,23 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$this->sub('people', 'document');
 	}
 
+	/* «Нова Пошта»: підказки міст і відділень, накладна зі сторінки замовлення */
+	public function npfind() {
+		$this->sub('order', 'find');
+	}
+
+	public function orderdoc() {
+		$this->sub('order', 'create');
+	}
+
+	public function orderdocremove() {
+		$this->sub('order', 'remove');
+	}
+
+	public function orderdocpdf() {
+		$this->sub('order', 'pdf');
+	}
+
 	// ці контролери — частини модуля: права перевіряються за маршрутом extension/module/tiarecolor
 	private function sub($name, $method, $args = array()) {
 		static $loaded = array();
@@ -1625,6 +1642,15 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 				);
 				$menu['children'][] = array('name' => 'Реферальна програма', 'href' => $this->link('extension/module/tiarecolor/referrals'), 'children' => array());
 				$menu['children'][] = array('name' => 'Підписники розсилки', 'href' => $this->link('extension/module/tiarecolor/subscribers'), 'children' => array());
+			}
+
+			// налаштування оплати й доставки — без пошуку в «Розширеннях»
+			if ($menu['id'] == 'menu-system') {
+				foreach (array('extension/shipping/tiarecolor_np' => 'Нова Пошта', 'extension/payment/tiarecolor_card' => 'Онлайн-оплата') as $page => $name) {
+					if ($this->user->hasPermission('access', $page)) {
+						array_unshift($menu['children'], array('name' => $name, 'href' => $this->link($page), 'children' => array()));
+					}
+				}
 			}
 		}
 

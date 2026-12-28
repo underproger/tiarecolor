@@ -1317,6 +1317,12 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .select__check { flex: none; width: 11px; height: 8px; color: var(--c-pink-300); visibility: hidden; }
 .select__option[aria-selected="true"] .select__check { visibility: visible; }
 .select__empty { margin: 0; padding: 10px 14px; font-size: 16px; color: var(--c-gray-dark); }
+/* списки «Нової Пошти» під полями міста, відділення, вулиці */
+.field.is-open { z-index: 41; }
+.np-panel .select__empty { padding: 9px 14px; font-size: 14px; line-height: 18px; }
+.np-panel .select__option small { display: block; margin-top: 2px; font-size: 13px; line-height: 16px; color: var(--c-gray-dark); }
+.np-panel .select__option[aria-selected="true"] { background: var(--c-beige); }
+.ship-opt__price { margin: 14px 0 0; font-size: 14px; line-height: 18px; }
 
 .co-options { display: grid; gap: 14px; }
 .radio {
@@ -1480,6 +1486,7 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .otable__sum { font-weight: 700; white-space: nowrap; }
 .otable__retail s { color: var(--c-gray-dark); }
 .otable__more { text-align: left; }
+.otable__pay { display: table; margin-bottom: 6px; font-weight: 700; }
 .otable--orders th:nth-child(1) { width: 15%; }
 .otable--orders th:nth-child(2) { width: 12%; }
 .otable--orders th:nth-child(3) { width: 31%; }
@@ -3430,6 +3437,7 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .success__text p { margin: 0; }
 .success__text p + p { margin-top: 10px; }
 .success__order { font-size: 18px; font-weight: 700; }
+.success__text .success__warn { margin: 14px 0; padding: 12px 18px; border-radius: 14px; background: var(--c-pink-50); font-weight: 600; }
 .success .not-found__actions { justify-content: center; margin-top: 32px; }
 .info__body.success { margin-top: 20px; }
 @media (max-width: 767px) { .info__body.success { margin-top: 16px; } .success__text { font-size: 16px; line-height: 23px; } }

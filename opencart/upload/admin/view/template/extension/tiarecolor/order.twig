@@ -1,0 +1,165 @@
+<div id="tc-order">
+<div class="row">
+{% if pay %}
+  <div class="{% if np %}col-md-4{% else %}col-md-12{% endif %}">
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-credit-card"></i> Оплата карткою</h3></div>
+      <div class="panel-body">
+        {% if pay.status == 'paid' %}
+        <p><span class="label label-success" style="font-size:14px;">Оплачено {{ pay.sum }}</span></p>
+        <p>{{ pay.date }}{% if pay.method %}<br />{{ pay.method|e }}{% endif %}<br /><span class="text-muted">{{ pay.service }}, рахунок {{ pay.invoice|e }}</span></p>
+        {% if pay.refunded %}<p class="text-danger">Повернено частину: {{ pay.refunded }}</p>{% endif %}
+        {% elseif pay.status == 'refunded' %}
+        <p><span class="label label-default" style="font-size:14px;">Гроші повернуто: {{ pay.refunded }}</span></p>
+        <p>{% if pay.method %}{{ pay.method|e }}<br />{% endif %}<span class="text-muted">{{ pay.service }}, рахунок {{ pay.invoice|e }}</span></p>
+        {% elseif pay.status == 'wait' %}
+        <p><span class="label label-info" style="font-size:14px;">Платіж обробляється</span></p>
+        {% elseif pay.link or pay.tries %}
+        <p><span class="label label-warning" style="font-size:14px;">Ще не оплачено</span></p>
+        {% elseif not pay.online %}
+        <p>Онлайн-оплату ще не підключено: посилання на оплату покупцеві надсилає менеджер.</p>
+        {% if pay.settings %}<p><a href="{{ pay.settings }}">Підключити mono або LiqPay</a></p>{% endif %}
+        {% else %}
+        <p>Онлайн-платежів за цим замовленням немає.</p>
+        {% endif %}
+        {% if pay.test %}<p class="text-danger">Це тестовий платіж: гроші не списано.</p>{% endif %}
+        {% if pay.tries %}<ul class="list-unstyled text-muted">{% for line in pay.tries %}<li>{{ line|e }}</li>{% endfor %}</ul>{% endif %}
+        {% if pay.link %}
+        <div class="input-group" style="margin-bottom:10px;">
+          <input type="text" class="form-control" value="{{ pay.link|e }}" readonly id="tc-pay-link" aria-label="Посилання на оплату" />
+          <span class="input-group-btn"><button type="button" class="btn btn-default" id="tc-pay-copy"><i class="fa fa-copy"></i> Копіювати</button></span>
+        </div>
+        <p class="help-block">Посилання на оплату саме цього замовлення: можна надіслати покупцеві у Viber або Telegram.</p>
+        {% endif %}
+        {% if pay.sync %}<button type="button" class="btn btn-default" id="tc-pay-sync"><i class="fa fa-refresh"></i> Перевірити оплату</button> <span id="tc-pay-note" role="status"></span>{% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% if np %}
+  <div class="{% if pay %}col-md-8{% else %}col-md-12{% endif %}">
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-truck"></i> {{ np.title|e }}</h3></div>
+      <div class="panel-body">
+        <p id="tc-np-error" class="text-danger" role="alert" style="display:none;"></p>
+        {% if np.number %}
+        <p style="font-size:18px;">ТТН <b>{{ np.number }}</b></p>
+        <p>{{ np.address|e }}{% if np.doc_date or np.doc_cost %}<br /><span class="text-muted">{% if np.doc_date %}Орієнтовна дата доставки: {{ np.doc_date }}{% endif %}{% if np.doc_date and np.doc_cost %}, {% endif %}{% if np.doc_cost %}вартість доставки {{ np.doc_cost }}{% endif %}</span>{% endif %}</p>
+        <p>
+          <a class="btn btn-primary" href="{{ pdf }}&type=label" target="_blank" rel="noopener"><i class="fa fa-print"></i> Наклейка 100×100</a>
+          <a class="btn btn-default" href="{{ pdf }}&type=doc" target="_blank" rel="noopener"><i class="fa fa-print"></i> Накладна A4</a>
+          <a class="btn btn-default" href="https://novaposhta.ua/tracking/?cargo_number={{ np.number }}" target="_blank" rel="noopener"><i class="fa fa-search"></i> Відстежити</a>
+          {% if can %}<button type="button" class="btn btn-danger pull-right" id="tc-np-remove"><i class="fa fa-trash-o"></i> Видалити накладну</button>{% endif %}
+        </p>
+        {% elseif np.missing %}
+        <p>{{ np.address|e }}</p>
+        <p class="help-block">Щоб створювати накладні просто звідси, заповніть у налаштуваннях: {{ np.missing|join(', ') }}.{% if np.settings %} <a href="{{ np.settings }}">Відкрити налаштування</a>{% endif %}</p>
+        <p class="help-block">Поки цього немає, створіть накладну в кабінеті Нової Пошти, а номер (ТТН) впишіть у коментар до історії замовлення.</p>
+        {% elseif not can %}
+        <p>{{ np.address|e }}</p>
+        {% else %}
+        <p>Адреса із замовлення: <b>{{ np.address|e }}</b></p>
+        {% if np.free %}<p class="text-success">Безкоштовна доставка: накладну оплачує магазин.</p>{% endif %}
+        <form id="tc-np-form" class="form-horizontal">
+          <input type="hidden" name="settlement_ref" value="{{ np.settlement_ref }}" data-np-ref="settlement" />
+          <input type="hidden" name="city_ref" value="{{ np.city_ref }}" data-np-ref="city" />
+          <input type="hidden" name="point_ref" value="{{ np.point_ref }}" data-np-ref="point" />
+          <div class="row">
+            <div class="col-sm-3 form-field"><label for="np-kind">Куди</label>
+              <select name="kind" id="np-kind" class="form-control" data-np-kind>
+                <option value="branch"{% if np.kind == 'branch' %} selected{% endif %}>Відділення</option>
+                <option value="locker"{% if np.kind == 'locker' %} selected{% endif %}>Поштомат</option>
+                <option value="courier"{% if np.kind == 'courier' %} selected{% endif %}>Кур’єр</option>
+              </select></div>
+            <div class="col-sm-4 form-field"><label for="np-city">Місто</label><input type="text" name="city" id="np-city" value="{{ np.city|e }}" class="form-control" data-np="city" /></div>
+            <div class="col-sm-5 form-field" data-np-for="branch locker"><label for="np-point">Відділення або поштомат</label><input type="text" name="point" id="np-point" value="{{ np.point|e }}" class="form-control" data-np="point" /></div>
+            <div class="col-sm-5" data-np-for="courier"><div class="row">
+              <div class="col-xs-6 form-field"><label for="np-street">Вулиця</label><input type="text" name="street" id="np-street" value="{{ np.street|e }}" class="form-control" data-np="street" /></div>
+              <div class="col-xs-3 form-field"><label for="np-house">Будинок</label><input type="text" name="house" id="np-house" value="{{ np.house|e }}" class="form-control" /></div>
+              <div class="col-xs-3 form-field"><label for="np-flat">Квартира</label><input type="text" name="flat" id="np-flat" value="{{ np.flat|e }}" class="form-control" /></div>
+            </div></div>
+          </div>
+          <div class="row">
+            <div class="col-sm-4 form-field"><label for="np-lastname">Прізвище</label><input type="text" name="lastname" id="np-lastname" value="{{ np.lastname|e }}" class="form-control" /></div>
+            <div class="col-sm-4 form-field"><label for="np-firstname">Ім’я</label><input type="text" name="firstname" id="np-firstname" value="{{ np.firstname|e }}" class="form-control" /></div>
+            <div class="col-sm-4 form-field"><label for="np-phone">Телефон</label><input type="text" name="phone" id="np-phone" value="{{ np.phone|e }}" class="form-control" /></div>
+          </div>
+          <div class="row">
+            <div class="col-sm-2 col-xs-6 form-field"><label for="np-weight">Вага, кг</label><input type="text" inputmode="decimal" name="weight" id="np-weight" value="{{ np.weight }}" class="form-control" /></div>
+            <div class="col-sm-2 col-xs-6 form-field"><label for="np-seats">Місць</label><input type="number" min="1" name="seats" id="np-seats" value="1" class="form-control" /></div>
+            <div class="col-sm-5 form-field"><label for="np-length">Довжина × ширина × висота, см</label>
+              <div class="row" style="margin:0 -4px;">
+                <div class="col-xs-4" style="padding:0 4px;"><input type="text" inputmode="decimal" name="length" id="np-length" value="{{ np.length }}" class="form-control" /></div>
+                <div class="col-xs-4" style="padding:0 4px;"><input type="text" inputmode="decimal" name="width" value="{{ np.width }}" class="form-control" aria-label="Ширина, см" /></div>
+                <div class="col-xs-4" style="padding:0 4px;"><input type="text" inputmode="decimal" name="height" value="{{ np.height }}" class="form-control" aria-label="Висота, см" /></div>
+              </div></div>
+            <div class="col-sm-3 form-field"><label for="np-cost">Оголошена вартість</label><input type="text" inputmode="numeric" name="cost" id="np-cost" value="{{ np.cost }}" class="form-control" /></div>
+          </div>
+          <div class="row">
+            <div class="col-sm-3 form-field"><label for="np-payer">Доставку оплачує</label>
+              <select name="payer" id="np-payer" class="form-control"><option value="Recipient">Отримувач</option><option value="Sender"{% if np.payer == 'Sender' %} selected{% endif %}>Магазин</option></select></div>
+            <div class="col-sm-3 form-field"><label for="np-date">Дата відправлення</label><input type="date" name="date" id="np-date" value="{{ np.date }}" min="{{ np.date }}" class="form-control" /></div>
+            <div class="col-sm-6 form-field"><label for="np-description">Опис посилки</label><input type="text" name="description" id="np-description" value="{{ np.description|e }}" maxlength="100" class="form-control" /></div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="margin-top:14px;"><i class="fa fa-file-text-o"></i> Створити накладну</button>
+          <span class="text-muted" style="margin-left:10px;">У замовленні {{ np.count }} шт., вага порахована орієнтовно: перевірте її перед створенням.</span>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+</div>
+<style>#tc-order .form-field { padding-top: 8px; } #tc-order .form-field label { font-weight: 600; } #tc-order .list-unstyled li { margin-bottom: 4px; }</style>
+{% if np and can and not np.number and not np.missing %}<script src="{{ script }}"></script>{% endif %}
+<script type="text/javascript"><!--
+(function () {
+  var root = $('#tc-order'), error = $('#tc-np-error');
+  var fail = function (text) { error.text(text).show(); };
+  $('#tc-pay-copy').on('click', function () {
+    var input = document.getElementById('tc-pay-link'), b = $(this);
+    var done = function () { b.html('<i class="fa fa-check"></i> Скопійовано'); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(input.value).then(done); else { input.select(); document.execCommand('copy'); done(); }
+  });
+  $('#tc-pay-sync').on('click', function () {
+    var b = $(this).prop('disabled', true), note = $('#tc-pay-note').text('Питаємо сервіс оплати…');
+    $.ajax({ url: '{{ pay.sync }}', dataType: 'json' }).done(function (json) {
+      if (json.status && json.status !== '{{ pay.status }}') location.reload(); else note.text('Змін немає.');
+    }).fail(function () { note.text('Не вдалося перевірити.'); }).always(function () { b.prop('disabled', false); });
+  });
+  {% if np and can %}
+  if (window.tcNp && $('#tc-np-form').length) tcNp('#tc-np-form', '{{ find }}');
+  $('#tc-np-form').on('submit', function (e) {
+    e.preventDefault();
+    var b = $(this).find('[type="submit"]').prop('disabled', true);
+    error.hide();
+    $.ajax({ url: '{{ create }}', type: 'post', dataType: 'json', data: $(this).serialize() }).done(function (json) {
+      if (json.error) { fail(json.error); b.prop('disabled', false); return; }
+      root.replaceWith(json.html);
+      // історія замовлення: лишилося натиснути «Додати історію» — покупець отримає лист із номером накладної
+      $('a[href="#tab-history"]').tab('show');
+      $('#input-order-status').val('{{ np.sent }}');
+      $('#input-comment').val('ТТН ' + json.number);
+      $('#input-notify').prop('checked', true);
+      $('#tc-np-hint').remove();
+      $('#button-history').before('<div id="tc-np-hint" class="alert alert-info text-left">Накладну створено. Статус, номер ТТН і сповіщення вже підставлено: натисніть «Додати», і покупець отримає лист.</div>');
+    }).fail(function () { fail('Сервер не відповів. Оновіть сторінку й перевірте, чи створено накладну.'); b.prop('disabled', false); });
+  });
+  $('#tc-np-remove').on('click', function () {
+    var b = $(this);
+    if (!confirm('Видалити накладну {{ np.number }} у Новій Пошті?')) return;
+    var send = function (force) {
+      b.prop('disabled', true);
+      $.ajax({ url: '{{ remove }}', type: 'post', dataType: 'json', data: { force: force ? 1 : 0 } }).done(function (json) {
+        b.prop('disabled', false);
+        if (json.html) { root.replaceWith(json.html); return; }
+        if (json.force && confirm(json.error + '\n\nПрибрати номер лише на сайті?')) { send(true); return; }
+        fail(json.error);
+      }).fail(function () { fail('Сервер не відповів. Оновіть сторінку.'); b.prop('disabled', false); });
+    };
+    send(false);
+  });
+  {% endif %}
+})();
+//--></script>
+</div>

@@ -1,9 +1,8 @@
 <?php
-$_['heading_title']    = 'Nova Poshta (no API, Tiarecolor theme)';
+$_['heading_title']    = 'Nova Poshta: delivery and waybills';
 $_['text_extension']   = 'Extensions';
 $_['text_success']     = 'Settings saved.';
-$_['text_edit']        = 'Edit shipping';
-$_['text_info']        = 'The customer types the city and branch / locker / address manually. Disable after installing a Nova Poshta API module.';
+$_['text_edit']        = 'Nova Poshta settings';
 $_['entry_branch']     = 'To branch';
 $_['entry_locker']     = 'To parcel locker';
 $_['entry_courier']    = 'Courier';

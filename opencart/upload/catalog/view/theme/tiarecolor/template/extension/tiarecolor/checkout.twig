@@ -10,7 +10,7 @@
       <h1 class="page-head__title checkout-page__title">Оформлення замовлення</h1>
 
       <div class="checkout">
-        <form class="checkout__form" id="checkout-form" action="{{ action }}" method="post" novalidate data-checkout>
+        <form class="checkout__form" id="checkout-form" action="{{ action }}" method="post" novalidate data-checkout{% if np_lists %} data-np{% if np_price %}="price"{% endif %}{% endif %}>
           <section class="co-step" aria-labelledby="co-step-1">
             <h2 class="co-step__head" id="co-step-1"><span class="co-step__num">1</span>Контактні дані</h2>
             {% if not logged %}<p class="co-login">Вже купували у нас? <a href="{{ login_href }}" data-auth-open>Увійдіть</a> — дані підставляться автоматично.</p>{% endif %}
@@ -35,8 +35,15 @@
                   {% if method.np %}<svg class="icon icon--np ship-opt__logo" aria-hidden="true"><use href="#i-np"></use></svg>{% endif %}
                 </label>
                 <div class="ship-opt__body">
-                  <div class="fields-2"><label class="field"><span class="visually-hidden">Місто</span><input type="text" name="city" value="{{ customer.city }}" placeholder="Місто" autocomplete="address-level2" required></label>{% if method.kind == 'branch' %}<label class="field"><span class="visually-hidden">Відділення</span><input type="text" name="branch" value="{{ customer.branch }}" placeholder="Номер або адреса відділення" required></label>{% elseif method.kind == 'locker' %}<label class="field"><span class="visually-hidden">Поштомат</span><input type="text" name="locker" value="{{ customer.locker }}" placeholder="Номер поштомату" required></label>{% else %}<label class="field"><span class="visually-hidden">Адреса</span><input type="text" name="address" value="{{ customer.address }}" placeholder="Вулиця, будинок, квартира" autocomplete="address-line1" required></label>{% endif %}</div>
+                  <div class="fields-2">
+                    <div class="field"><label class="visually-hidden" for="co-{{ method.kind }}-city">Місто</label><input type="text" id="co-{{ method.kind }}-city" name="city" value="{{ customer.city }}" placeholder="Місто" autocomplete="address-level2" required{% if method.np %} data-np-field="city"{% endif %}></div>
+                    {% if method.np %}<input type="hidden" name="city_ref" value="{{ customer.city_ref }}">{% endif %}
+                    {% if method.kind == 'branch' %}<div class="field"><label class="visually-hidden" for="co-branch">Відділення</label><input type="text" id="co-branch" name="branch" value="{{ customer.branch }}" placeholder="Номер або адреса відділення" maxlength="160" required{% if method.np %} data-np-field="branch"{% endif %}></div>{% if method.np %}<input type="hidden" name="branch_ref" value="{{ customer.branch_ref }}">{% endif %}
+                    {% elseif method.kind == 'locker' %}<div class="field"><label class="visually-hidden" for="co-locker">Поштомат</label><input type="text" id="co-locker" name="locker" value="{{ customer.locker }}" placeholder="Номер або адреса поштомату" maxlength="160" required{% if method.np %} data-np-field="locker"{% endif %}></div>{% if method.np %}<input type="hidden" name="locker_ref" value="{{ customer.locker_ref }}">{% endif %}
+                    {% else %}<div class="field"><label class="visually-hidden" for="co-address-{{ method.kind }}">Адреса</label><input type="text" id="co-address-{{ method.kind }}" name="address" value="{{ customer.address }}" placeholder="Вулиця, будинок, квартира" autocomplete="address-line1" maxlength="160" required{% if method.np %} data-np-field="street"{% endif %}></div>{% endif %}
+                  </div>
                   <div class="quick-cities">{% for city in cities %}<button type="button" data-city="{{ city }}" data-city-target="city">{{ city }}</button>{% endfor %}</div>
+                  {% if method.np and np_price %}<p class="ship-opt__price" role="status" data-np-price="{{ method.kind }}" hidden></p>{% endif %}
                 </div>
               </div>{% endfor %}
             </div>

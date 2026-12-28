@@ -54,8 +54,9 @@
               <section class="acc-card order-delivery">
                 <h3 class="acc-card__subtitle">Доставка та оплата</h3>
                 <p>{{ o.shipping|join('<br>') }}<br>{{ o.recipient }}<br>{{ o.telephone }}</p>
-                <p class="order-delivery__muted">{{ o.payment }}{% if o.ttn %}<br>ТТН {{ o.ttn }}{% endif %}</p>
+                <p class="order-delivery__muted">{{ o.payment }}{% if o.pay_note %}<br>{{ o.pay_note }}{% endif %}{% if o.ttn %}<br>ТТН {{ o.ttn }}{% endif %}</p>
               </section>
+              {% if o.pay %}<a class="btn btn--dark btn--block" href="{{ o.pay }}">Оплатити {{ o.total }}</a>{% endif %}
               <button class="btn btn--soft btn--block" type="button" data-reorder="{{ o.order_id }}">Повторити замовлення</button>
               {% if o.track %}<a class="btn btn--outline btn--block" href="{{ o.track }}" target="_blank" rel="noopener">Відстежити на Новій пошті</a>{% endif %}
               {% if o.return %}<a class="link-underline order-side__return" href="{{ o.return }}">Оформити повернення</a>{% endif %}

@@ -13,11 +13,12 @@
         {% if tc_success.order %}<span class="review-done__icon success__icon"><svg class="icon icon--check-thin" aria-hidden="true"><use href="#i-check-thin"></use></svg></span>{% endif %}
         <h1 class="info-head__title">{{ heading_title }}</h1>
       </header>
-      <div class="info__body success">
+      <div class="info__body success"{% if tc_success.sync %} data-pay-sync="{{ tc_success.sync }}"{% if tc_success.wait %} data-pay-wait{% endif %}{% endif %}>
         <div class="text success__text">{% if tc_success.text %}{{ tc_success.text }}{% else %}{{ text_message }}{% endif %}</div>
         <div class="not-found__actions">
+          {% if tc_success.pay %}<a class="btn btn--dark btn--lg" href="{{ tc_success.pay }}">Оплатити замовлення</a>{% endif %}
           {% if tc_success.orders %}<a class="btn btn--outline btn--lg" href="{{ tc_success.orders }}">Мої замовлення</a>{% endif %}
-          <a class="btn btn--dark btn--lg" href="{% if tc_success.order %}{{ tc_success.catalog }}{% else %}{{ continue }}{% endif %}">{% if tc_success.order %}Продовжити покупки{% else %}Продовжити{% endif %}</a>
+          <a class="btn {% if tc_success.pay %}btn--outline{% else %}btn--dark{% endif %} btn--lg" href="{% if tc_success.order %}{{ tc_success.catalog }}{% else %}{{ continue }}{% endif %}">{% if tc_success.order %}Продовжити покупки{% else %}Продовжити{% endif %}</a>
         </div>
       </div>
     </div>

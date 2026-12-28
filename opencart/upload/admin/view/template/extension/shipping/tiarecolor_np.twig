@@ -1,4 +1,5 @@
 {{ header }}{{ column_left }}
+{% set p = 'shipping_tiarecolor_np_' %}
 <div id="content">
   <div class="page-header">
     <div class="container-fluid">
@@ -19,43 +20,162 @@
       <button type="button" class="close" data-dismiss="alert">&times;</button>
     </div>
     {% endif %}
+    {% if success %}
+    <div class="alert alert-success alert-dismissible"><i class="fa fa-check-circle"></i> {{ success }}
+      <button type="button" class="close" data-dismiss="alert">&times;</button>
+    </div>
+    {% endif %}
     <div class="panel panel-default">
       <div class="panel-heading">
-        <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
+        <h3 class="panel-title"><i class="fa fa-truck"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <div class="alert alert-info">{{ text_info }}</div>
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-shipping" class="form-horizontal">
-          {% for key in ['branch', 'locker', 'courier'] %}
-          {% set name = 'shipping_tiarecolor_np_' ~ key %}
-          <div class="form-group">
-            <label class="col-sm-2 control-label">{{ attribute(_context, 'entry_' ~ key) }}</label>
-            <div class="col-sm-10">
-              <select name="{{ name }}" class="form-control">
-                <option value="1"{% if attribute(_context, name) != '0' %} selected="selected"{% endif %}>{{ text_enabled }}</option>
-                <option value="0"{% if attribute(_context, name) == '0' %} selected="selected"{% endif %}>{{ text_disabled }}</option>
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-shipping" class="form-horizontal" autocomplete="off">
+          <fieldset>
+            <legend>Відправник і накладні (ТТН)</legend>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-key">Ключ API Нової Пошти</label>
+              <div class="col-sm-9">
+                <div class="input-group">
+                  <input type="text" name="{{ p }}key" value="" placeholder="{{ saved ? 'Збережено: ' ~ saved ~ '. Щоб замінити, впишіть новий' : 'Впишіть ключ' }}" id="input-key" class="form-control" spellcheck="false" />
+                  <span class="input-group-btn"><button type="button" class="btn btn-default" id="button-senders"{% if not can %} disabled{% endif %}><i class="fa fa-plug"></i> Перевірити ключ і взяти відправника</button></span>
+                </div>
+                {% if saved %}<label class="checkbox-inline"><input type="checkbox" name="forget" value="1" /> Видалити збережений ключ</label>{% endif %}
+                <span class="help-block" id="senders-result" role="status">Ключ створюється в кабінеті <a href="https://new.novaposhta.ua/" target="_blank" rel="noopener">Нової Пошти</a>: Налаштування → Безпека. Він потрібен лише для накладних: списки міст і відділень на сайті працюють і без нього.</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-sender">Відправник</label>
+              <div class="col-sm-9">
+                <select name="{{ p }}sender" id="input-sender" class="form-control"><option value="{{ sender }}">{{ sender_name ? sender_name : 'Спершу перевірте ключ' }}</option></select>
+                <input type="hidden" name="{{ p }}sender_name" value="{{ sender_name }}" id="input-sender-name" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-contact">Контактна особа</label>
+              <div class="col-sm-9">
+                <select name="{{ p }}contact" id="input-contact" class="form-control"><option value="{{ contact }}">{{ contact_name ? contact_name : 'Спершу перевірте ключ' }}</option></select>
+                <input type="hidden" name="{{ p }}contact_name" value="{{ contact_name }}" id="input-contact-name" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-phone">Телефон відправника</label>
+              <div class="col-sm-9"><input type="text" name="{{ p }}phone" value="{{ phone }}" id="input-phone" class="form-control" placeholder="380XXXXXXXXX" /></div>
+            </div>
+            <div id="np-sender">
+              <input type="hidden" name="{{ p }}sender_settlement" value="{{ sender_settlement }}" data-np-ref="settlement" />
+              <input type="hidden" name="{{ p }}sender_city" value="{{ sender_city }}" data-np-ref="city" />
+              <input type="hidden" name="{{ p }}sender_point" value="{{ sender_point }}" data-np-ref="point" />
+              <div class="form-group">
+                <label class="col-sm-3 control-label" for="input-city">Місто відправлення</label>
+                <div class="col-sm-9"><input type="text" name="{{ p }}sender_city_name" value="{{ sender_city_name }}" id="input-city" class="form-control" data-np="city" placeholder="Почніть вписувати назву й оберіть зі списку" />
+                <span class="help-block">Коли місто вказано, покупець бачить у формі замовлення орієнтовну вартість доставки.</span></div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-3 control-label" for="input-point">Відділення відправлення</label>
+                <div class="col-sm-9"><input type="text" name="{{ p }}sender_point_name" value="{{ sender_point_name }}" id="input-point" class="form-control" data-np="point" placeholder="Номер або адреса" /></div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-description">Опис посилки</label>
+              <div class="col-sm-9"><input type="text" name="{{ p }}description" value="{{ description }}" id="input-description" maxlength="100" class="form-control" /></div>
+            </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-length">Звичайна коробка: довжина × ширина × висота, см</label>
+              <div class="col-sm-3"><input type="text" name="{{ p }}length" value="{{ length }}" id="input-length" class="form-control" /></div>
+              <div class="col-sm-3"><input type="text" name="{{ p }}width" value="{{ width }}" class="form-control" aria-label="Ширина, см" /></div>
+              <div class="col-sm-3"><input type="text" name="{{ p }}height" value="{{ height }}" class="form-control" aria-label="Висота, см" /></div>
+            </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-payment">Коли доставку оплачує магазин</label>
+              <div class="col-sm-9"><select name="{{ p }}payment" id="input-payment" class="form-control">
+                <option value="Cash">Готівкою або карткою у відділенні</option>
+                <option value="NonCash"{% if payment == 'NonCash' %} selected="selected"{% endif %}>Безготівково, за договором з Новою Поштою</option>
+              </select></div>
+            </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-sent">Статус замовлення після відправлення</label>
+              <div class="col-sm-9"><select name="{{ p }}sent_status_id" id="input-sent" class="form-control">{% for order_status in order_statuses %}
+                <option value="{{ order_status.order_status_id }}"{% if order_status.order_status_id == sent_status_id %} selected="selected"{% endif %}>{{ order_status.name }}</option>{% endfor %}
+              </select></div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Оформлення замовлення на сайті</legend>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-lists">Місто й відділення</label>
+              <div class="col-sm-9"><select name="{{ p }}lists" id="input-lists" class="form-control">
+                <option value="1">Покупець обирає зі списків Нової Пошти</option>
+                <option value="0"{% if lists == '0' %} selected="selected"{% endif %}>Покупець вписує сам</option>
               </select>
+              <span class="help-block">Доставку оплачує отримувач за тарифами перевізника, а від суми безкоштовної доставки (Дизайн → Тема Tiarecolor) платить магазин.</span></div>
             </div>
-          </div>
-          {% endfor %}
-          <div class="form-group">
-            <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
-            <div class="col-sm-10">
-              <select name="shipping_tiarecolor_np_status" id="input-status" class="form-control">
-                <option value="1"{% if shipping_tiarecolor_np_status %} selected="selected"{% endif %}>{{ text_enabled }}</option>
-                <option value="0"{% if not shipping_tiarecolor_np_status %} selected="selected"{% endif %}>{{ text_disabled }}</option>
-              </select>
+            {% for row in [['branch', entry_branch, branch], ['locker', entry_locker, locker], ['courier', entry_courier, courier]] %}
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-{{ row[0] }}">{{ row[1] }}</label>
+              <div class="col-sm-9">
+                <select name="{{ p }}{{ row[0] }}" id="input-{{ row[0] }}" class="form-control">
+                  <option value="1"{% if row[2] != '0' %} selected="selected"{% endif %}>{{ text_enabled }}</option>
+                  <option value="0"{% if row[2] == '0' %} selected="selected"{% endif %}>{{ text_disabled }}</option>
+                </select>
+              </div>
             </div>
-          </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label" for="input-sort-order">{{ entry_sort_order }}</label>
-            <div class="col-sm-10">
-              <input type="text" name="shipping_tiarecolor_np_sort_order" value="{{ shipping_tiarecolor_np_sort_order }}" id="input-sort-order" class="form-control" />
+            {% endfor %}
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-status">{{ entry_status }}</label>
+              <div class="col-sm-9">
+                <select name="{{ p }}status" id="input-status" class="form-control">
+                  <option value="1"{% if status %} selected="selected"{% endif %}>{{ text_enabled }}</option>
+                  <option value="0"{% if not status %} selected="selected"{% endif %}>{{ text_disabled }}</option>
+                </select>
+              </div>
             </div>
-          </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-sort-order">{{ entry_sort_order }}</label>
+              <div class="col-sm-9"><input type="text" name="{{ p }}sort_order" value="{{ sort_order }}" id="input-sort-order" class="form-control" /></div>
+            </div>
+          </fieldset>
         </form>
       </div>
     </div>
   </div>
+  <script type="text/javascript"><!--
+  $(function () {
+    tcNp('#np-sender', '{{ find }}');
+    var list = [], sender = $('#input-sender'), contact = $('#input-contact'), out = $('#senders-result');
+    var names = function () {
+      $('#input-sender-name').val(sender.val() ? sender.find(':selected').text() : '');
+      $('#input-contact-name').val(contact.val() ? contact.find(':selected').text() : '');
+    };
+    var fill = function (select, rows) {
+      var was = select.val();
+      select.empty();
+      $.each(rows, function (i, r) { select.append($('<option>').val(r.ref).text(r.name)); });
+      if (was && select.find('option[value="' + was + '"]').length) select.val(was);
+    };
+    var contacts = function () {
+      var row = $.grep(list, function (r) { return r.ref === sender.val(); })[0];
+      if (row) { fill(contact, row.contacts); phone(); }
+      names();
+    };
+    var phone = function () {
+      var row = $.grep(list, function (r) { return r.ref === sender.val(); })[0], c = row && $.grep(row.contacts, function (r) { return r.ref === contact.val(); })[0];
+      if (c && c.phone) $('#input-phone').val(c.phone);
+      names();
+    };
+    sender.on('change', contacts);
+    contact.on('change', phone);
+    $('#button-senders').on('click', function () {
+      var b = $(this).prop('disabled', true);
+      out.removeClass('text-success text-danger').text('Перевіряємо…');
+      $.ajax({ url: '{{ senders }}', type: 'post', dataType: 'json', data: $('#form-shipping').serialize() }).done(function (json) {
+        if (json.error) { out.addClass('text-danger').text(json.error); return; }
+        list = json.senders;
+        fill(sender, list); contacts();
+        out.addClass('text-success').text('Ключ працює. Перевірте відправника нижче, вкажіть місто й відділення та збережіть.');
+      }).fail(function () { out.addClass('text-danger').text('Не вдалося перевірити. Оновіть сторінку й спробуйте ще раз.'); }).always(function () { b.prop('disabled', false); });
+    });
+  });
+  //--></script>
 </div>
 {{ footer }}

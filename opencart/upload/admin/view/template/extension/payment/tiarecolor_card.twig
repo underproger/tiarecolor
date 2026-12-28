@@ -19,30 +19,88 @@
       <button type="button" class="close" data-dismiss="alert">&times;</button>
     </div>
     {% endif %}
+    {% if success %}
+    <div class="alert alert-success alert-dismissible"><i class="fa fa-check-circle"></i> {{ success }}
+      <button type="button" class="close" data-dismiss="alert">&times;</button>
+    </div>
+    {% endif %}
     <div class="panel panel-default">
       <div class="panel-heading">
-        <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
+        <h3 class="panel-title"><i class="fa fa-credit-card"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <div class="alert alert-info">{{ text_info }}</div>
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-payment" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-payment" class="form-horizontal" autocomplete="off">
           <div class="form-group">
-            <label class="col-sm-2 control-label" for="input-text">{{ entry_text }}</label>
-            <div class="col-sm-10"><textarea name="payment_tiarecolor_card_text" rows="4" id="input-text" class="form-control">{{ payment_tiarecolor_card_text }}</textarea></div>
+            <label class="col-sm-3 control-label" for="input-service">Сервіс оплати</label>
+            <div class="col-sm-9">
+              <select name="payment_tiarecolor_card_service" id="input-service" class="form-control">
+                <option value="">Не підключено: посилання на оплату надсилає менеджер</option>
+                <option value="mono"{% if payment_tiarecolor_card_service == 'mono' %} selected="selected"{% endif %}>mono (plata by mono)</option>
+                <option value="liqpay"{% if payment_tiarecolor_card_service == 'liqpay' %} selected="selected"{% endif %}>LiqPay</option>
+              </select>
+              <span class="help-block">Покупець платить карткою, через Apple Pay або Google Pay одразу після оформлення. Після оплати замовлення саме отримує статус, обраний нижче, а покупцеві й магазину надходять листи.</span>
+            </div>
           </div>
-          <div class="form-group">
-            <label class="col-sm-2 control-label" for="input-order-status">{{ entry_order_status }}</label>
-            <div class="col-sm-10">
-              <select name="payment_tiarecolor_card_order_status_id" id="input-order-status" class="form-control">
+
+          <div data-service="mono">
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-mono-token">Токен mono</label>
+              <div class="col-sm-9">
+                <input type="text" name="payment_tiarecolor_card_mono_token" value="" placeholder="{{ saved.mono_token ? 'Збережено: ' ~ saved.mono_token ~ '. Щоб замінити, впишіть новий' : 'Впишіть токен' }}" id="input-mono-token" class="form-control" spellcheck="false" />
+                {% if saved.mono_token %}<label class="checkbox-inline"><input type="checkbox" name="forget[mono_token]" value="1" /> Видалити збережений</label>{% endif %}
+                <span class="help-block">Робочий токен: <a href="https://web.monobank.ua/" target="_blank" rel="noopener">web.monobank.ua</a>, розділ інтернет-еквайрингу. Тестовий (гроші не списуються): <a href="https://api.monobank.ua/" target="_blank" rel="noopener">api.monobank.ua</a>.</span>
+              </div>
+            </div>
+          </div>
+
+          <div data-service="liqpay">
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-liqpay-public">Публічний ключ LiqPay (public_key)</label>
+              <div class="col-sm-9">
+                <input type="text" name="payment_tiarecolor_card_liqpay_public" value="" placeholder="{{ saved.liqpay_public ? 'Збережено: ' ~ saved.liqpay_public ~ '. Щоб замінити, впишіть новий' : 'Впишіть ключ' }}" id="input-liqpay-public" class="form-control" spellcheck="false" />
+                {% if saved.liqpay_public %}<label class="checkbox-inline"><input type="checkbox" name="forget[liqpay_public]" value="1" /> Видалити збережений</label>{% endif %}
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label" for="input-liqpay-private">Приватний ключ LiqPay (private_key)</label>
+              <div class="col-sm-9">
+                <input type="text" name="payment_tiarecolor_card_liqpay_private" value="" placeholder="{{ saved.liqpay_private ? 'Збережено: ' ~ saved.liqpay_private ~ '. Щоб замінити, впишіть новий' : 'Впишіть ключ' }}" id="input-liqpay-private" class="form-control" spellcheck="false" />
+                {% if saved.liqpay_private %}<label class="checkbox-inline"><input type="checkbox" name="forget[liqpay_private]" value="1" /> Видалити збережений</label>{% endif %}
+                <span class="help-block">Обидва ключі в кабінеті <a href="https://www.liqpay.ua/" target="_blank" rel="noopener">liqpay.ua</a>, у налаштуваннях магазину, розділ API. Тестові ключі починаються з sandbox_, гроші за ними не списуються.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group" data-service="mono liqpay">
+            <div class="col-sm-offset-3 col-sm-9">
+              <button type="button" class="btn btn-default" id="button-keys"{% if not can %} disabled{% endif %}><i class="fa fa-plug"></i> Перевірити ключі</button>
+              <span id="keys-result" role="status" style="margin-left:10px;"></span>
+              <span class="help-block">Більше нічого вписувати не потрібно: адреси для сповіщень про оплату сайт передає сам.</span>
+            </div>
+          </div>
+
+          <div class="form-group" data-service="">
+            <label class="col-sm-3 control-label" for="input-text">Текст для покупця (у листі та в замовленні)</label>
+            <div class="col-sm-9"><textarea name="payment_tiarecolor_card_text" rows="4" id="input-text" class="form-control">{{ payment_tiarecolor_card_text }}</textarea></div>
+          </div>
+
+          {% for row in [['order_status_id', 'Статус до оплати', 'mono liqpay'], ['paid_status_id', 'Статус після оплати', 'mono liqpay'], ['refund_status_id', 'Статус після повернення грошей', 'mono liqpay']] %}
+          {% set name = 'payment_tiarecolor_card_' ~ row[0] %}
+          <div class="form-group"{% if row[0] != 'order_status_id' %} data-service="{{ row[2] }}"{% endif %}>
+            <label class="col-sm-3 control-label" for="input-{{ row[0] }}">{{ row[1] }}</label>
+            <div class="col-sm-9">
+              <select name="{{ name }}" id="input-{{ row[0] }}" class="form-control">
                 {% for order_status in order_statuses %}
-                <option value="{{ order_status.order_status_id }}"{% if order_status.order_status_id == payment_tiarecolor_card_order_status_id %} selected="selected"{% endif %}>{{ order_status.name }}</option>
+                <option value="{{ order_status.order_status_id }}"{% if order_status.order_status_id == attribute(_context, name) %} selected="selected"{% endif %}>{{ order_status.name }}</option>
                 {% endfor %}
               </select>
             </div>
           </div>
+          {% endfor %}
+
           <div class="form-group">
-            <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
-            <div class="col-sm-10">
+            <label class="col-sm-3 control-label" for="input-status">{{ entry_status }}</label>
+            <div class="col-sm-9">
               <select name="payment_tiarecolor_card_status" id="input-status" class="form-control">
                 <option value="1"{% if payment_tiarecolor_card_status %} selected="selected"{% endif %}>{{ text_enabled }}</option>
                 <option value="0"{% if not payment_tiarecolor_card_status %} selected="selected"{% endif %}>{{ text_disabled }}</option>
@@ -50,12 +108,31 @@
             </div>
           </div>
           <div class="form-group">
-            <label class="col-sm-2 control-label" for="input-sort-order">{{ entry_sort_order }}</label>
-            <div class="col-sm-10"><input type="text" name="payment_tiarecolor_card_sort_order" value="{{ payment_tiarecolor_card_sort_order }}" id="input-sort-order" class="form-control" /></div>
+            <label class="col-sm-3 control-label" for="input-sort-order">{{ entry_sort_order }}</label>
+            <div class="col-sm-9"><input type="text" name="payment_tiarecolor_card_sort_order" value="{{ payment_tiarecolor_card_sort_order }}" id="input-sort-order" class="form-control" /></div>
           </div>
         </form>
       </div>
     </div>
   </div>
+  <script type="text/javascript"><!--
+  (function () {
+    function sync() {
+      var service = $('#input-service').val();
+      $('[data-service]').each(function () { $(this).toggle($(this).attr('data-service').split(' ').indexOf(service) !== -1); });
+      $('#keys-result').text('');
+    }
+    $('#input-service').on('change', sync);
+    sync();
+    $('#button-keys').on('click', function () {
+      var b = $(this), out = $('#keys-result').removeClass('text-success text-danger').text('Перевіряємо…');
+      b.prop('disabled', true);
+      $.ajax({ url: '{{ check }}', type: 'post', dataType: 'json', data: $('#form-payment').serialize() })
+        .done(function (json) { out.addClass(json.ok ? 'text-success' : 'text-danger').text(json.text); })
+        .fail(function () { out.addClass('text-danger').text('Не вдалося перевірити. Оновіть сторінку й спробуйте ще раз.'); })
+        .always(function () { b.prop('disabled', false); });
+    });
+  })();
+  //--></script>
 </div>
 {{ footer }}

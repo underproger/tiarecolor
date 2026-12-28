@@ -11,7 +11,8 @@ class ModelExtensionTiarecolorGuard extends Model {
 		'forgotten' => array(6, 60),
 		'review'    => array(8, 60),
 		'contact'   => array(8, 60),
-		'subscribe' => array(10, 60)
+		'subscribe' => array(10, 60),
+		'np'        => array(600, 30)     // підказки «Нової Пошти»: з запасом на спільні адреси мобільних операторів
 	);
 
 	private function ip() {

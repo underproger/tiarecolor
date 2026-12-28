@@ -49,7 +49,7 @@
                   <td class="otable__sum" data-label="Економія">{{ order.saving|default('—') }}</td>{% else %}
                   <td class="otable__sum" data-label="Сума">{{ order.total }}</td>{% endif %}
                   <td data-label="Статус"><span class="status status--{{ order.kind }}">{{ order.status }}</span></td>
-                  <td class="otable__more"><a class="link-underline" href="{{ order.href }}">Детальніше</a></td>
+                  <td class="otable__more">{% if order.pay %}<a class="link-underline otable__pay" href="{{ order.pay }}">Оплатити</a>{% endif %}<a class="link-underline" href="{{ order.href }}">Детальніше</a></td>
                 </tr>{% endfor %}
               </tbody>
             </table>

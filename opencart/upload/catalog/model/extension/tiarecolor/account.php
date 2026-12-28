@@ -227,6 +227,9 @@ class ModelExtensionTiarecolorAccount extends Model {
 			return $this->currency->format($value, $order['currency_code'], $order['currency_value']);
 		};
 
+		$kind = $this->statusKind($order['order_status_id']);
+		$this->load->model('extension/payment/tiarecolor_card');
+
 		return array(
 			'order_id' => $order['order_id'],
 			'date'     => date('d.m.y', strtotime($order['date_added'])),
@@ -236,7 +239,8 @@ class ModelExtensionTiarecolorAccount extends Model {
 			'retail'   => $money($retail),
 			'saving'   => $retail - $paid > 0.009 ? '−' . $money($retail - $paid) : '',
 			'status'   => $order['status'],
-			'kind'     => $this->statusKind($order['order_status_id']),
+			'kind'     => $kind,
+			'pay'      => $kind == 'accepted' ? $this->model_extension_payment_tiarecolor_card->payLink($order['order_id']) : '',
 			'href'     => $this->url->link('account/order/info', 'order_id=' . $order['order_id'], true)
 		);
 	}

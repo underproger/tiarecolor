@@ -1763,6 +1763,211 @@
   $$('[data-select]').forEach(initSelect);
 
   /* ==========================================================================
+     СПИСКИ «НОВОЇ ПОШТИ»: місто, відділення, поштомат, вулиця
+     Поле лишається звичайним: можна обрати зі списку, а можна дописати самому — тоді перевірить сервер.
+     Довідник не відповідає ({off: true}) — списків немає, адресу просто вписують.
+     ========================================================================== */
+  var npPause = 0, npCache = {}, npUid = 0;
+  // рядки списку або null, якщо довідник недоступний
+  function npAsk(what, params) {
+    if (npPause > Date.now()) return Promise.resolve(null);
+    var url = ocUrl('extension/tiarecolor/np/' + what) + Object.keys(params).map(function (k) { return '&' + k + '=' + encodeURIComponent(params[k]); }).join('');
+    if (!npCache[url]) {
+      npCache[url] = ocGet(url).then(function (t) {
+        var json = JSON.parse(t);
+        if (json.off) throw json;
+        return what === 'price' ? json.text : json.rows;
+      }).catch(function () { delete npCache[url]; npPause = Date.now() + 60000; return null; });
+    }
+    return npCache[url];
+  }
+  /* Поле зі списком підказок. o.find(текст) → Promise: рядки, null — довідник недоступний, false — список не потрібен, рядок тексту — пояснення замість списку;
+     o.pick(рядок) — обрали; o.typed() — друкують; o.left() — вийшли з поля */
+  function npCombo(input, o) {
+    var box = input.closest('.field'), uid = 'np' + (++npUid), rows = [], active = -1, timer = null, turn = 0;
+    var panel = document.createElement('div'), list = document.createElement('ul'), note = document.createElement('p');
+    panel.className = 'select__panel np-panel'; panel.hidden = true;
+    list.className = 'select__list'; list.id = uid; list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', o.label);
+    note.className = 'select__empty'; note.setAttribute('role', 'status');
+    panel.appendChild(list); panel.appendChild(note); box.appendChild(panel);
+    [['role', 'combobox'], ['aria-autocomplete', 'list'], ['aria-expanded', 'false'], ['aria-controls', uid], ['autocomplete', 'off'], ['spellcheck', 'false']].forEach(function (a) { input.setAttribute(a[0], a[1]); });
+
+    function hide() {
+      clearTimeout(timer); turn++;
+      panel.hidden = true; active = -1;
+      box.classList.remove('is-open');
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+    // список має вміститися над клавіатурою телефона
+    function place() {
+      if (panel.hidden) return;
+      var view = window.visualViewport, end = view ? view.offsetTop + view.height : window.innerHeight, bar = $('[data-bottom-bar]:not([hidden])');
+      if (bar && bar.offsetHeight) end = Math.min(end, bar.getBoundingClientRect().top);   // смуга «До сплати» внизу екрана
+      var lack = panel.getBoundingClientRect().bottom + 12 - end;
+      var room = box.getBoundingClientRect().top - 12;
+      if (lack > 0 && room > 0) window.scrollBy({ top: Math.min(lack, room), behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+    function show(found, text) {
+      rows = found; active = -1;
+      list.innerHTML = rows.map(function (r, i) {
+        return '<li class="select__option" role="option" aria-selected="false" id="' + uid + '-' + i + '"><span>' + escHtml(r.title) + (r.note ? '<small>' + escHtml(r.note) + '</small>' : '') + '</span></li>';
+      }).join('');
+      list.hidden = !rows.length; list.scrollTop = 0;
+      note.textContent = text || ''; note.hidden = !text;
+      input.removeAttribute('aria-activedescendant');
+      if (document.activeElement !== input) { hide(); return; }
+      panel.hidden = false;
+      box.classList.add('is-open');
+      input.setAttribute('aria-expanded', 'true');
+      place();
+    }
+    function ask() {
+      var my = ++turn, slow = setTimeout(function () { if (my === turn) show([], 'Шукаємо…'); }, 350);
+      o.find(input.value.trim()).then(function (found) {
+        clearTimeout(slow);
+        if (my !== turn) return;
+        if (typeof found === 'string') show([], found);
+        else if (!found) hide();
+        else show(found, found.length ? (found.length >= 40 ? 'Введіть номер або вулицю, щоб знайти потрібне' : '') : o.none());
+      });
+    }
+    function setActive(i) {
+      var items = $$('li', list);
+      if (items[active]) { items[active].classList.remove('is-active'); items[active].setAttribute('aria-selected', 'false'); }
+      active = i;
+      if (!items[i]) { input.removeAttribute('aria-activedescendant'); return; }
+      items[i].classList.add('is-active'); items[i].setAttribute('aria-selected', 'true');
+      input.setAttribute('aria-activedescendant', items[i].id);
+      var top = items[i].offsetTop - list.offsetTop, bottom = top + items[i].offsetHeight;
+      if (top < list.scrollTop) list.scrollTop = top; else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+    }
+    function choose(row) { hide(); clearFieldError(input); o.pick(row); }
+
+    input.addEventListener('focus', function () { clearTimeout(timer); timer = setTimeout(ask, 0); });
+    input.addEventListener('click', function () { if (panel.hidden && document.activeElement === input) ask(); });
+    input.addEventListener('input', function () {
+      o.typed();
+      clearTimeout(timer); turn++;
+      if (document.activeElement === input) timer = setTimeout(ask, 180);
+    });
+    input.addEventListener('blur', function () { hide(); o.left(); });
+    input.addEventListener('keydown', function (e) {
+      var open = !panel.hidden && rows.length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!open) { ask(); return; }
+        setActive(e.key === 'ArrowDown' ? Math.min(rows.length - 1, active + 1) : Math.max(0, active - 1));
+      } else if (e.key === 'Enter' && open) {
+        e.preventDefault(); choose(rows[Math.max(0, active)]);
+      } else if (e.key === 'Escape' && !panel.hidden) {
+        e.preventDefault(); e.stopPropagation(); hide();
+      } else if (e.key === 'Tab' && open && active > -1) choose(rows[active]);
+    });
+    panel.addEventListener('mousedown', function (e) { e.preventDefault(); });   // фокус лишається в полі
+    list.addEventListener('mousemove', function (e) { var li = e.target.closest('li'); if (li) { var i = $$('li', list).indexOf(li); if (i !== active) setActive(i); } });
+    list.addEventListener('click', function (e) { var li = e.target.closest('li'); if (li) choose(rows[$$('li', list).indexOf(li)]); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', place);
+  }
+  $$('form[data-np]').forEach(function (form) {
+    var cities = $$('[data-np-field="city"]', form), city = null;
+    // код обраного — у прихованому полі поруч (у кабінеті їх немає: там зберігається лише текст)
+    var setRef = function (input, value) { var h = $('input[name="' + input.name + '_ref"]', input.closest('.fields-2') || form); if (h) h.value = value; };
+    var fill = function (input, value, ref) { input.value = value; setRef(input, ref); clearFieldError(input); };
+    var known = function (input) { return city && city.value === input.value.trim() ? city : null; };
+    var pair = function (input) { return $('[data-np-field="city"]', input.closest('[data-opt]') || form); };
+    var points = function () { return $$('[data-np-field="branch"], [data-np-field="locker"], [data-np-field="any"], [data-np-field="street"]', form); };
+
+    // keep — місто те саме, що й було (збережена адреса): відділення не очищаємо
+    function setCity(row, keep) {
+      var other = !keep && (!city || city.settlement !== row.settlement);
+      city = row;
+      cities.forEach(function (i) { fill(i, row.value, row.settlement); });
+      if (other) points().forEach(function (i) { fill(i, '', ''); });
+      price();
+    }
+    // вписане без вибору зі списку: якщо назва однозначна — підставляємо самі
+    function settle(input, keep) {
+      var text = input.value.trim();
+      if (known(input)) { cities.forEach(function (i) { if (known(i)) setRef(i, city.settlement); }); return Promise.resolve(city); }
+      if (text.length < 2) return Promise.resolve(null);
+      return npAsk('city', { q: text, exact: 1 }).then(function (rows) {
+        if (!rows || !rows.length || input.value.trim() !== text) return known(input);
+        setCity(rows[0], keep);
+        return city;
+      });
+    }
+    // орієнтовна вартість доставки під полями обраного способу
+    function price() {
+      $$('[data-np-price]', form).forEach(function (p) {
+        var input = pair(p), row = input && known(input);
+        if (!row || !p.closest('.is-active')) { p.hidden = true; return; }
+        npAsk('price', { city: row.ref, kind: p.getAttribute('data-np-price') }).then(function (text) {
+          if (known(input) !== row) return;
+          p.textContent = text || ''; p.hidden = !text;
+        });
+      });
+    }
+
+    cities.forEach(function (input) {
+      var before = input.value;
+      npCombo(input, {
+        label: 'Міста',
+        find: function (q) { return known(input) || q.length < 2 ? Promise.resolve(false) : npAsk('city', { q: q }); },
+        none: function () { return 'Не знайшли такого міста. Перевірте назву українською.'; },
+        pick: function (row) { setCity(row, false); },
+        typed: function () {
+          setRef(input, '');
+          if (document.activeElement !== input) { before = input.value; settle(input, true); }   // збережена адреса або автозаповнення
+        },
+        left: function () { if (!known(input)) settle(input, input.value === before); before = input.value; }
+      });
+    });
+    points().forEach(function (input) {
+      var kind = input.getAttribute('data-np-field'), picked = input.value, typed = false;
+      var names = { branch: 'Відділення', locker: 'Поштомати', any: 'Відділення й поштомати', street: 'Вулиці' };
+      var find = function (row, q) {
+        if (kind !== 'street') return npAsk('point', { city: row.ref, kind: kind, q: q === picked ? '' : q }).then(function (rows) {
+          // у полі давня адреса, якої в довіднику немає, — показуємо весь список, а не «нічого не знайшли»
+          return rows && !rows.length && q && !typed ? npAsk('point', { city: row.ref, kind: kind, q: '' }) : rows;
+        });
+        // вулицю вже обрано й дописують будинок — список не потрібен
+        return /,|\p{L}\s+\d+\S*$/u.test(q) || q.length < 2 ? Promise.resolve(false) : npAsk('street', { settlement: row.settlement, q: q });
+      };
+      npCombo(input, {
+        label: names[kind],
+        find: function (q) {
+          var town = pair(input);
+          if (kind === 'street' && q.length < 2) return Promise.resolve(false);
+          return settle(town, true).then(function (row) { return row ? find(row, q) : (npPause > Date.now() ? false : (town.value.trim() ? 'Оберіть місто зі списку, тоді тут з’являться адреси' : 'Спершу вкажіть місто')); });
+        },
+        none: function () {
+          if (kind === 'street') return 'Не знайшли такої вулиці. Можна вписати адресу самостійно.';
+          return typed && input.value.trim() ? 'Нічого не знайшли. Спробуйте номер або назву вулиці.' : (kind === 'locker' ? 'Тут немає поштоматів. Оберіть відділення або кур’єра.' : 'Тут немає відділень. Оберіть інший спосіб доставки.');
+        },
+        pick: function (row) {
+          picked = kind === 'street' ? row.value + ', ' : row.value; typed = false;
+          fill(input, picked, kind === 'street' ? '' : row.ref);
+          if (kind === 'street' && document.activeElement === input) input.setSelectionRange(picked.length, picked.length);
+        },
+        typed: function () { setRef(input, ''); typed = document.activeElement === input; picked = ''; },
+        left: function () {
+          var text = input.value.trim(), row = known(pair(input));
+          if (!text || !row || text === picked || (kind !== 'branch' && kind !== 'locker')) return;
+          npAsk('point', { city: row.ref, kind: kind, q: text, exact: 1 }).then(function (rows) {
+            if (!rows || !rows.length || input.value.trim() !== text || document.activeElement === input) return;
+            picked = rows[0].value; typed = false; fill(input, picked, rows[0].ref);
+          });
+        }
+      });
+    });
+    form.addEventListener('change', function (e) { if (e.target.name === 'shipping') price(); });
+    // швидкий вибір міста кнопкою
+    form.addEventListener('np:city', function (e) { settle(e.target, false); });
+    if (cities[0] && cities[0].value && form.hasAttribute('data-checkout')) settle(cities[0], true);
+  });
+
+  /* ==========================================================================
      ОФОРМЛЕННЯ ЗАМОВЛЕННЯ
      ========================================================================== */
   // після галочки бонусів: нові суми, підказки й способи оплати з тієї самої сторінки, заповнені поля не чіпаємо
@@ -1785,6 +1990,8 @@
   }
   var checkout = $('[data-checkout]');
   if (checkout) {
+    // «Назад» зі сторінки оплати: браузер показує застиглу копію форми — питаємо сайт, що із замовленням
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
     // перемикання варіантів доставки / оплати; поля неактивних варіантів вимикаються
     $$('[data-options]', checkout).forEach(function (group) {
       function sync() {
@@ -1825,7 +2032,7 @@
       var b = e.target.closest('[data-city]');
       if (!b) return;
       var sel = (b.closest('[data-opt]') || checkout).querySelector('[name="' + b.getAttribute('data-city-target') + '"]');
-      if (sel) { sel.value = b.getAttribute('data-city'); sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (sel) { sel.value = b.getAttribute('data-city'); sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('np:city', { bubbles: true })); }
     });
     checkout.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1855,6 +2062,19 @@
       });
     });
   }
+  // «Дякуємо»: сервіс оплати міг ще не підтвердити платіж — питаємо кілька разів і оновлюємо сторінку, щойно є відповідь
+  $$('[data-pay-sync]').forEach(function (box) {
+    var left = box.hasAttribute('data-pay-wait') ? 40 : 6, was = box.hasAttribute('data-pay-wait') ? 'wait' : 'new';
+    (function next() {
+      setTimeout(function () {
+        ocGet(box.getAttribute('data-pay-sync')).then(function (t) {
+          var status = '';
+          try { status = JSON.parse(t).status; } catch (err) { /* */ }
+          if (status && status !== was) location.reload(); else if (--left > 0) next();
+        }, function () { if (--left > 0) next(); });
+      }, 3000);
+    })();
+  });
   /* ==========================================================================
      КАБІНЕТ
      ========================================================================== */
