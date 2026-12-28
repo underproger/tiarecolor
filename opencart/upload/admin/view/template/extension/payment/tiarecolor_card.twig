@@ -48,7 +48,7 @@
               <div class="col-sm-9">
                 <input type="text" name="payment_tiarecolor_card_mono_token" value="" placeholder="{{ saved.mono_token ? 'Збережено: ' ~ saved.mono_token ~ '. Щоб замінити, впишіть новий' : 'Впишіть токен' }}" id="input-mono-token" class="form-control" spellcheck="false" />
                 {% if saved.mono_token %}<label class="checkbox-inline"><input type="checkbox" name="forget[mono_token]" value="1" /> Видалити збережений</label>{% endif %}
-                <span class="help-block">Робочий токен: <a href="https://web.monobank.ua/" target="_blank" rel="noopener">web.monobank.ua</a>, розділ інтернет-еквайрингу. Тестовий (гроші не списуються): <a href="https://api.monobank.ua/" target="_blank" rel="noopener">api.monobank.ua</a>.</span>
+                <span class="help-block">Робочий токен: <a href="https://web.monobank.ua/" target="_blank" rel="noopener">web.monobank.ua</a>, інтернет-еквайринг, кнопка «Налаштувати» (якщо токен уже створювали: «Інтеграція» → «На мій сайт»). Тестовий, без списання грошей: <a href="https://api.monobank.ua/" target="_blank" rel="noopener">api.monobank.ua</a>.</span>
               </div>
             </div>
           </div>
@@ -66,7 +66,7 @@
               <div class="col-sm-9">
                 <input type="text" name="payment_tiarecolor_card_liqpay_private" value="" placeholder="{{ saved.liqpay_private ? 'Збережено: ' ~ saved.liqpay_private ~ '. Щоб замінити, впишіть новий' : 'Впишіть ключ' }}" id="input-liqpay-private" class="form-control" spellcheck="false" />
                 {% if saved.liqpay_private %}<label class="checkbox-inline"><input type="checkbox" name="forget[liqpay_private]" value="1" /> Видалити збережений</label>{% endif %}
-                <span class="help-block">Обидва ключі в кабінеті <a href="https://www.liqpay.ua/" target="_blank" rel="noopener">liqpay.ua</a>, у налаштуваннях магазину, розділ API. Тестові ключі починаються з sandbox_, гроші за ними не списуються.</span>
+                <span class="help-block">Обидва ключі: кабінет <a href="https://www.liqpay.ua/" target="_blank" rel="noopener">liqpay.ua</a> → Налаштування → API. Тестові ключі починаються з sandbox_, гроші за ними не списуються.</span>
               </div>
             </div>
           </div>
