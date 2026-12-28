@@ -1478,4 +1478,7 @@ UPDATE oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id)
 SET @tc_a = (SELECT MIN(p.product_id) FROM oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) WHERE d.name LIKE 'Шампунь проти мідних відтінків Fanola Wonder No Orange%, 350 мл' AND p.image='');
 SET @tc_b = (SELECT MIN(p.product_id) FROM oc_product p JOIN oc_product_description d ON (d.product_id=p.product_id) WHERE d.name LIKE 'Шампунь проти мідних відтінків Fanola Wonder No Orange%, 1000 мл' AND p.image<>'');
 UPDATE IGNORE oc_product_related SET related_id=@tc_b WHERE related_id=@tc_a AND @tc_b IS NOT NULL;
+-- Оновлення 16 (28.12.2026): область не друкується в адресі замовлення.
+-- Покупець вписує лише місто, тому «Київ» з налаштувань магазину потрапляв у кожну адресу («Одеса, Київ, Україна»).
+UPDATE `oc_country` SET `address_format` = '{firstname} {lastname}\n{company}\n{address_1}\n{address_2}\n{city} {postcode}\n{country}' WHERE `iso_code_2` = 'UA' AND `address_format` = '';
 SET FOREIGN_KEY_CHECKS = 1;

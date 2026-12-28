@@ -97,6 +97,10 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			);
 		}
 
+		// getOrder() не повертає групу покупця, а від неї залежить поріг безкоштовної доставки
+		$group = $this->db->query("SELECT customer_group_id FROM `" . DB_PREFIX . "order` WHERE order_id = '" . (int)$order_id . "'")->row;
+		$group_id = $group ? (int)$group['customer_group_id'] : null;
+
 		$totals = array();
 		$rows = $this->model_checkout_order->getOrderTotals($order_id);
 		$goods = 0;
@@ -117,7 +121,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			} elseif ($row['code'] == 'shipping') {
 				// спосіб уже є в картці «Доставка»; 0 грн — це «за тарифами перевізника» або «безкоштовно», як у кошику
 				$title = 'Доставка';
-				$text = $value > 0 ? $text : $this->model_extension_tiarecolor_theme->shippingText($goods, $info['customer_group_id']);
+				$text = $value > 0 ? $text : $this->model_extension_tiarecolor_theme->shippingText($goods, $group_id);
 			}
 
 			$totals[] = array(

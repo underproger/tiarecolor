@@ -204,6 +204,8 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			$address['firstname'] = $form['firstname'];
 			$address['lastname'] = $form['lastname'];
 			$address['city'] = $form['city'];
+			// область покупець не вводить: з налаштувань магазину вона потрапляла в кожну адресу («Одеса, Київ, Україна»)
+			$address['zone'] = $address['zone_code'] = '';
 
 			if ($shipping) {
 				if ($shipping['kind'] == 'branch') {
