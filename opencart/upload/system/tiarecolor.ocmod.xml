@@ -88,7 +88,7 @@
     <operation>
       <search><![CDATA[$sql .= " LEFT JOIN " . DB_PREFIX . "product_description pd ON (p.product_id = pd.product_id)]]></search>
       <add position="after"><![CDATA[
-		// Tiarecolor: об'єми одного товару — однією карткою (крім пошуку; вимикається в налаштуваннях теми)
+		// Tiarecolor: об'єми одного товару — однією карткою, також у пошуку (вимикається в налаштуваннях теми)
 		if (is_file(DIR_APPLICATION . 'model/extension/tiarecolor/theme.php')) {
 			$this->load->model('extension/tiarecolor/theme');
 			$sql .= $this->model_extension_tiarecolor_theme->oneVolumeSql($data);

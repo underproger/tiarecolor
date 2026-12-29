@@ -76,7 +76,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 
 		foreach ($this->model_checkout_order->getOrderProducts($order_id) as $row) {
 			$product = $this->model_catalog_product->getProduct($row['product_id']);
-			list($image) = $this->model_extension_tiarecolor_theme->image($row['product_id'], $product ? $product['image'] : '');
+			$image = $this->model_extension_tiarecolor_theme->orderImage($row['order_product_id'], $row['product_id'], $product ? $product['image'] : '');
 			$image = $image !== '' ? $image : $this->model_extension_tiarecolor_theme->noPhoto();
 			$options = array();
 

@@ -856,10 +856,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		require_once(DIR_SYSTEM . 'library/tiarecolor/units.php');
 		$originals = array();
 
-		foreach ($this->db->query("SELECT pov.product_option_value_id, pov.option_value_id, pov.price, pov.price_prefix, ov.image FROM " . DB_PREFIX . "product_option_value pov JOIN " . DB_PREFIX . "option_value ov ON (ov.option_value_id = pov.option_value_id) WHERE pov.product_id = '" . $product_id . "'")->rows as $row) {
+		foreach ($this->db->query("SELECT pov.product_option_value_id, pov.option_value_id, pov.price, pov.price_prefix, ov.image, ov.sort_order FROM " . DB_PREFIX . "product_option_value pov JOIN " . DB_PREFIX . "option_value ov ON (ov.option_value_id = pov.option_value_id) WHERE pov.product_id = '" . $product_id . "'")->rows as $row) {
 			$unit = isset($units[(int)$row['option_value_id']]) ? $units[(int)$row['option_value_id']] : array('ean' => '', 'image' => '');
 			// велике фото — цього товару в цьому відтінку (туба, пасмо); картинка значення опції — плашка кольору, а без фото відтінку — і велике фото
-			$originals[(int)$row['product_option_value_id']] = array('image' => $unit['image'] !== '' ? $unit['image'] : $row['image'], 'swatch' => $row['image'], 'ean' => $unit['ean'], 'plus' => ($row['price_prefix'] == '-' ? -1 : 1) * (float)$row['price']);
+			$originals[(int)$row['product_option_value_id']] = array('image' => $unit['image'] !== '' ? $unit['image'] : $row['image'], 'swatch' => $row['image'], 'sort' => (int)$row['sort_order'], 'ean' => $unit['ean'], 'plus' => ($row['price_prefix'] == '-' ? -1 : 1) * (float)$row['price']);
 		}
 
 		$p['shade'] = null;
@@ -867,12 +867,13 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		foreach ($data['options'] as &$option) {
 			$with = 0;
 
-			// відтінки — за номером: 1/0, 1/10, 2/0 … 10/0
+			// відтінки — за номером: 1/0, 1/10, 2/0 … 10/0; без номера — за порядком в опції
 			if (utf8_strpos(utf8_strtolower($option['name']), 'відтін') === 0) {
 				$order = array();
 
 				foreach (array_values($option['product_option_value']) as $i => $value) {
-					$order[$i] = array(TiarecolorUnits::shadeOrder($value['name']), $i);
+					$own = isset($originals[(int)$value['product_option_value_id']]) ? $originals[(int)$value['product_option_value_id']] : array('sort' => 0);
+					$order[$i] = array(TiarecolorUnits::shadeOrder($value['name']), $own['sort'], (int)$value['option_value_id']);
 				}
 
 				$values = array_values($option['product_option_value']);
@@ -2156,12 +2157,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$retail += max($base, (float)$product['price']) * $product['quantity'];
 			$sum += (float)$product['total'];
 
-			list($image) = $this->model_extension_tiarecolor_theme->image($product['product_id'], $info ? $info['image'] : '');
-
 			$lines[] = array(
 				'name'     => $product['name'],
 				'brand'    => $info ? $info['manufacturer'] : '',
-				'thumb'    => $this->model_extension_tiarecolor_theme->photo($image, 144, 144),
+				'thumb'    => $this->model_extension_tiarecolor_theme->photo($this->model_extension_tiarecolor_theme->orderImage($product['order_product_id'], $product['product_id'], $info ? $info['image'] : ''), 144, 144),
 				'href'     => $info ? $this->url->link('product/product', 'product_id=' . $product['product_id']) : '',
 				'review'   => $info && $paid ? $this->url->link('product/product', 'product_id=' . $product['product_id']) . '#review' : '',
 				'options'  => $options,

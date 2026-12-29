@@ -840,19 +840,56 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 	/**
 	 * Умова для списків товарів (catalog/model/catalog/product.php через tiarecolor.ocmod.xml): об'єми одного товару — однією карткою.
-	 * Картка — головний об'єм; якщо він не підходить під вибраний фільтр («Об'єм: 1000 мл», ціна) або його немає в цьому розділі,
-	 * картку показує інший об'єм, що підходить. У пошуку показуються всі: там можуть шукати саме інший об'єм.
+	 * Картка — головний об'єм; якщо він не підходить під вибраний фільтр («Об'єм: 1000 мл», ціна), під слова пошуку («маска 350»)
+	 * або його немає в цьому розділі, картку показує інший об'єм, що підходить.
 	 */
 	public function oneVolumeSql($data) {
 		// службовий товар на 1 грн для перевірки оплати відкривається лише за прямим посиланням — у списках і пошуку його немає
 		$test = " AND p.model <> 'TC-TEST'";
 
-		if (!$this->get('volumes_one') || !empty($data['filter_name']) || !empty($data['filter_tag']) || !$this->volumeGroups()) {
+		if (!$this->get('volumes_one') || !$this->volumeGroups()) {
 			return $test;
 		}
 
 		$join = '';
 		$where = '';
+
+		// ті самі умови, що й у самому пошуку: слова — в назві, тегах, артикулі, штрихкоді, відтінку
+		if (!empty($data['filter_name']) || !empty($data['filter_tag'])) {
+			$join .= " JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . (int)$this->config->get('config_language_id') . "')";
+			$any = array();
+
+			if (!empty($data['filter_name'])) {
+				$words = array();
+
+				foreach (explode(' ', trim(preg_replace('/\s+/', ' ', $data['filter_name']))) as $word) {
+					$word = $this->db->escape(addcslashes($word, '%_'));
+					$words[] = "(pd.name LIKE '%" . $word . "%' OR pd.tag LIKE '%" . $word . "%'" . $this->searchSql($word) . ")";
+				}
+
+				$any[] = "(" . implode(" AND ", $words) . ")";
+
+				foreach (array('p.model', 'p.sku', 'p.ean') as $field) {
+					$any[] = $field . " = '" . $this->db->escape($data['filter_name']) . "'";
+				}
+
+				if (!empty($data['filter_description'])) {
+					$any[] = "pd.description LIKE '%" . $this->db->escape($data['filter_name']) . "%'";
+				}
+			}
+
+			if (!empty($data['filter_tag'])) {
+				$words = array();
+
+				foreach (explode(' ', trim(preg_replace('/\s+/', ' ', $data['filter_tag']))) as $word) {
+					$words[] = "pd.tag LIKE '%" . $this->db->escape($word) . "%'";
+				}
+
+				$any[] = "(" . implode(" AND ", $words) . ")";
+			}
+
+			$where .= " AND (" . implode(" OR ", $any) . ")";
+		}
 
 		if (!empty($data['filter_category_id'])) {
 			$join .= " JOIN " . DB_PREFIX . "product_to_category p2c ON (p2c.product_id = p.product_id)";
@@ -940,7 +977,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 	public function volumeCountSql() {
 		$case = '';
 
-		if ($this->get('volumes_one') && empty($this->request->get['search'])) {
+		if ($this->get('volumes_one')) {
 			foreach ($this->volumeGroups() as $main => $ids) {
 				foreach ($ids as $id) {
 					$case .= $id != $main ? ' WHEN ' . $id . ' THEN ' . $main : '';
@@ -1115,6 +1152,19 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		return self::$images[$product_id];
+	}
+
+	/** Фото для рядка замовлення (лист, кабінет): обраний відтінок, інакше товар; '' — фото немає */
+	public function orderImage($order_product_id, $product_id, $image = '') {
+		$values = array();
+
+		foreach ($this->db->query("SELECT pov.option_value_id FROM " . DB_PREFIX . "order_option oo JOIN " . DB_PREFIX . "product_option_value pov ON (pov.product_option_value_id = oo.product_option_value_id) WHERE oo.order_product_id = '" . (int)$order_product_id . "'")->rows as $row) {
+			$values[] = (int)$row['option_value_id'];
+		}
+
+		list($image) = $this->image($product_id, $image, $values);
+
+		return $image;
 	}
 
 	/** Фото товару потрібного розміру; ще не завантажене — картинка «Фото скоро буде» */
