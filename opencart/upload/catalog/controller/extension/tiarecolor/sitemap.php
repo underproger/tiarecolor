@@ -57,7 +57,7 @@ class ControllerExtensionTiarecolorSitemap extends Controller {
 		$this->add($links['brands'], '', '0.5');
 
 		// товари — усі об'єми: у кожного своя сторінка
-		foreach ($this->db->query("SELECT p.product_id, p.image, p.date_modified, pd.name FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . $language_id . "') JOIN " . DB_PREFIX . "product_to_store ps ON (ps.product_id = p.product_id AND ps.store_id = '" . $store_id . "') WHERE p.status = '1' AND p.date_available <= NOW() ORDER BY p.product_id")->rows as $row) {
+		foreach ($this->db->query("SELECT p.product_id, p.image, p.date_modified, pd.name FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . $language_id . "') JOIN " . DB_PREFIX . "product_to_store ps ON (ps.product_id = p.product_id AND ps.store_id = '" . $store_id . "') WHERE p.status = '1' AND p.model <> 'TC-TEST' AND p.date_available <= NOW() ORDER BY p.product_id")->rows as $row) {
 			$this->add($this->url->link('product/product', 'product_id=' . (int)$row['product_id']), $row['date_modified'], '0.9', $row['image'], $row['name']);
 		}
 

@@ -734,6 +734,11 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$p = array();
 		$p['sku'] = $info['sku'] ? $info['sku'] : ($m->autoCode($info['model'], $info['name']) ? '' : $info['model']);
+
+		// службовий товар на 1 грн для перевірки оплати не має потрапити в Google
+		if ($info['model'] === 'TC-TEST') {
+			$this->response->addHeader('X-Robots-Tag: noindex, nofollow');
+		}
 		$p['brand'] = $info['manufacturer'];
 		$p['in_stock'] = (int)$info['quantity'] > 0;
 		$p['stock'] = $p['in_stock'] ? 'В наявності' : $m->outOfStock($info['stock_status']);
