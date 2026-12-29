@@ -60,6 +60,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 		$this->load->model('checkout/order');
 		$this->load->model('catalog/product');
 		$this->load->model('tool/image');
+		$this->load->model('extension/tiarecolor/theme');
 
 		$info = $this->model_checkout_order->getOrder($order_id);
 
@@ -75,7 +76,8 @@ class ControllerExtensionTiarecolorMail extends Controller {
 
 		foreach ($this->model_checkout_order->getOrderProducts($order_id) as $row) {
 			$product = $this->model_catalog_product->getProduct($row['product_id']);
-			$image = $product && $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $product['image'] : (is_file(DIR_IMAGE . 'catalog/tiarecolor/no-photo.png') ? 'catalog/tiarecolor/no-photo.png' : 'placeholder.png');
+			list($image) = $this->model_extension_tiarecolor_theme->image($row['product_id'], $product ? $product['image'] : '');
+			$image = $image !== '' ? $image : $this->model_extension_tiarecolor_theme->noPhoto();
 			$options = array();
 
 			foreach ($this->model_checkout_order->getOrderOptions($order_id, $row['order_product_id']) as $option) {

@@ -249,6 +249,31 @@
     if (openLayer === 'drawer') hideOverlay();
     lastFocus && lastFocus.focus && lastFocus.focus();
   }
+  // пункт сторінки, на якій ви зараз, у меню — жирним рожевим
+  if (drawer) {
+    var here = (location.origin + location.pathname).replace(/\/$/, '') + location.search;
+    $$('a[href]', drawer).forEach(function (a) {
+      if (a.href.replace(/#.*$/, '').replace(/\/$/, '') !== here) return;
+      a.classList.add('is-current');
+      a.setAttribute('aria-current', 'page');
+    });
+  }
+  // стрілка «назад» біля хлібних крихт на телефоні й планшеті: на попередню сторінку, а якщо прийшли не з сайту — у розділ вище
+  $$('.breadcrumbs').forEach(function (nav) {
+    var links = $$('a[href]', nav);
+    if (!links.length) return;
+    var back = document.createElement('a');
+    back.className = 'breadcrumbs__back';
+    back.href = links[links.length - 1].href;
+    back.setAttribute('aria-label', 'Назад');
+    back.innerHTML = '<svg class="icon" viewBox="0 0 20 14" aria-hidden="true"><path d="M19 7H1m6-6L1 7l6 6"/></svg>';
+    back.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || history.length < 2 || document.referrer.indexOf(location.origin + '/') !== 0) return;
+      e.preventDefault();
+      history.back();
+    });
+    nav.insertBefore(back, nav.firstChild);
+  });
   drawerOpenBtn && drawerOpenBtn.addEventListener('click', openDrawer);
   $$('[data-drawer-close]').forEach(function (b) { b.addEventListener('click', closeDrawer); });
 
@@ -803,9 +828,10 @@
     }
     thumbs.forEach(function (t) { t.addEventListener('click', function () { show(t); }); });
     function swipe(dx) {
-      if (Math.abs(dx) < 40) return;
-      var i = thumbs.findIndex(function (t) { return t.classList.contains('is-active'); });
-      show(thumbs[(i + (dx < 0 ? 1 : -1) + thumbs.length) % thumbs.length]);
+      var row = thumbs.filter(function (t) { return !t.hidden; });
+      if (Math.abs(dx) < 40 || !row.length) return;
+      var i = row.findIndex(function (t) { return t.classList.contains('is-active'); });
+      show(row[(i + (dx < 0 ? 1 : -1) + row.length) % row.length]);
     }
     // перетягування головного фото мишею
     if (main) {
@@ -835,13 +861,22 @@
 
   /* ---------- Відтінок → його фото головним (мініатюра відтінку в галереї міняється разом із вибором) ---------- */
   function shadePhoto(o) {
-    var full = o.getAttribute('data-full'), t = $('[data-gallery-shade]'), main = $('[data-gallery-main]');
-    if (!full) return;
+    var full = o.getAttribute('data-full'), t = $('[data-gallery-shade]'), main = $('[data-gallery-main]'), first = $('[data-gallery-first]'), note = $('[data-gallery-note]');
+    if (!full) {
+      // фото цього відтінку немає — показуємо сам товар, а не попередній відтінок
+      if (t) t.hidden = true;
+      if (first) first.click(); else if (main) main.src = main.getAttribute('data-base');
+      if (note) note.hidden = false;
+      document.dispatchEvent(new Event('gallery:update'));
+      return;
+    }
     (new Image()).src = full;
+    if (note) note.hidden = true;
     if (t) {
+      t.hidden = false;
       t.setAttribute('data-full', full);
       t.setAttribute('aria-label', 'Відтінок ' + o.getAttribute('data-name'));
-      var im = $('img', t); if (im && o.getAttribute('data-img')) im.src = o.getAttribute('data-img');
+      var im = $('img', t), small = o.getAttribute('data-photo') || o.getAttribute('data-img'); if (im && small) im.src = small;
       t.classList.remove('is-active');
       t.click();
       if (t.scrollIntoView && t.parentNode.scrollWidth > t.parentNode.clientWidth) t.parentNode.scrollTo({ left: t.offsetLeft - 16, behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -949,6 +984,30 @@
     swatches.forEach(function (s) { s.addEventListener('click', function () { select(+s.getAttribute('data-shade')); }); });
     more && more.addEventListener('click', function () { open(true); });
   });
+
+  /* ---------- Інший об'єм — з тим самим відтінком: він передається в адресі (#shade=…) і обирається на новій сторінці ---------- */
+  $$('a[data-volume]').forEach(function (a) {
+    var url = a.getAttribute('href').split('#')[0], start = $('[data-shades] input:checked[data-ov], [data-shade-list] .is-selected[data-ov]');
+    function keep() {
+      var o = $('[data-shades] input:checked[data-ov], [data-shade-list] .is-selected[data-ov]');
+      a.setAttribute('href', o && o !== start ? url + '#shade=' + o.getAttribute('data-ov') : url);
+    }
+    ['pointerdown', 'focus', 'click'].forEach(function (type) { a.addEventListener(type, keep); });
+  });
+  (function () {
+    var id = (/^#shade=(\d+)$/.exec(location.hash) || [])[1];
+    var o = id && $('[data-shades] input[data-ov="' + id + '"], [data-shade-list] [data-ov="' + id + '"]');
+    if (!o) return;
+    if (o.tagName === 'INPUT') {
+      o.checked = true;
+      o.dispatchEvent(new Event('change', { bubbles: true }));
+      var list = o.closest('[data-shades-list]'), pill = o.closest('label');
+      if (list && list.scrollHeight > list.clientHeight) list.scrollTop = pill.offsetTop - list.offsetTop - 8;
+    } else {
+      var dot = $('.swatch[data-shade="' + o.getAttribute('data-shade') + '"]');
+      if (dot) dot.click();
+    }
+  })();
 
   /* ---------- Кількість ---------- */
   $$('[data-qty]').forEach(function (q) {
@@ -2583,12 +2642,13 @@
     var main = $('[data-gallery-main]', g);
     var thumbs = $$('[data-gallery-thumb]', g);
     if (!main || typeof HTMLDialogElement !== 'function') return;
-    var photos = function () { return thumbs.length ? thumbs.map(function (t) { return t.getAttribute('data-full'); }) : [main.getAttribute('src')]; };
+    var shown = function () { return thumbs.filter(function (t) { return !t.hidden; }); };
+    var photos = function () { return thumbs.length ? shown().map(function (t) { return t.getAttribute('data-full'); }) : [main.getAttribute('src')]; };
     var srcs = photos();
     document.addEventListener('gallery:update', function () { srcs = photos(); if (lb && !lb.open) { lb.remove(); lb = null; } });
     var alt = main.getAttribute('alt') || '';
     var lb, img, count, idx = 0, zoomed = false, base = null, ox = 0.5, oy = 0.5, SCALE = 2.2;
-    var activeIndex = function () { var i = thumbs.findIndex(function (t) { return t.classList.contains('is-active'); }); return i < 0 ? 0 : i; };
+    var activeIndex = function () { var i = shown().findIndex(function (t) { return t.classList.contains('is-active'); }); return i < 0 ? 0 : i; };
 
     function setOrigin(x, y) {
       ox = Math.max(0, Math.min(1, x)); oy = Math.max(0, Math.min(1, y));

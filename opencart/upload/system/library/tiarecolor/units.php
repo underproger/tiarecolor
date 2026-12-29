@@ -93,6 +93,17 @@ class TiarecolorUnits {
 		return $row ? (int)$row['product_id'] : 0;
 	}
 
+	/** Штрихкод відтінку → array(ID товару, назва відтінку); штрихкод товару без відтінків або невідомий — null */
+	public function shadeOf($ean) {
+		if ($ean === '') {
+			return null;
+		}
+
+		$row = $this->db->query("SELECT u.product_id, ovd.name FROM `" . DB_PREFIX . "tiarecolor_unit` u JOIN `" . DB_PREFIX . "option_value_description` ovd ON (ovd.option_value_id = u.option_value_id AND ovd.language_id = '" . $this->lang . "') JOIN `" . DB_PREFIX . "product_option_value` pov ON (pov.product_id = u.product_id AND pov.option_value_id = u.option_value_id) WHERE u.ean = '" . $this->db->escape($ean) . "' LIMIT 1")->row;
+
+		return $row ? array((int)$row['product_id'], html_entity_decode($row['name'], ENT_QUOTES, 'UTF-8')) : null;
+	}
+
 	/* ====================================================================== Відтінки */
 	/** Опція «Відтінок»; немає — створюється */
 	public function shadeOption($create = true) {

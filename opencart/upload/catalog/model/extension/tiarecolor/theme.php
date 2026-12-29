@@ -19,6 +19,9 @@ class ModelExtensionTiarecolorTheme extends Model {
 	private static $volume_hidden = array();
 	private static $retail_group = null;
 	private static $units_ready = null;
+	private static $units = array();
+	private static $images = array();
+	private static $products_mark = null;
 
 	/* ---------- Налаштування (module_tiarecolor_settings в oc_setting; значення за замовчуванням — system/library/tiarecolor/settings.php) ---------- */
 	public function settings() {
@@ -475,7 +478,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$category_id = (int)$category_id;
 
 		if (self::$counts === null) {
-			self::$counts_key = 'product.tccounts.' . (int)$this->config->get('config_store_id') . '.' . md5(implode('|', array((int)$this->config->get('config_language_id'), (int)$this->get('volumes_one'), $this->treeMark())));
+			self::$counts_key = 'product.tccounts.' . (int)$this->config->get('config_store_id') . '.' . md5(implode('|', array((int)$this->config->get('config_language_id'), (int)$this->get('volumes_one'), $this->treeMark(), $this->productsMark())));
 			$cached = $this->cache->get(self::$counts_key);
 			self::$counts = is_array($cached) ? $cached : array();
 			self::$counts_new = false;
@@ -624,19 +627,35 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return array($name, '', 0);
 	}
 
-	/** Відтінки товару: option_value_id → array(ean, image); таблиці ще немає — порожньо */
+	/** Відтінки товару: option_value_id → array(ean, image); фото немає — беремо того самого відтінку в іншому об'ємі. Таблиці ще немає — порожньо */
 	public function units($product_id) {
+		$product_id = (int)$product_id;
+
+		if (isset(self::$units[$product_id])) {
+			return self::$units[$product_id];
+		}
+
 		$out = array();
 
 		try {
-			foreach ($this->db->query("SELECT option_value_id, ean, image FROM `" . DB_PREFIX . "tiarecolor_unit` WHERE product_id = '" . (int)$product_id . "'")->rows as $row) {
+			foreach ($this->db->query("SELECT option_value_id, ean, image FROM `" . DB_PREFIX . "tiarecolor_unit` WHERE product_id = '" . $product_id . "'")->rows as $row) {
 				$out[(int)$row['option_value_id']] = array('ean' => $row['ean'], 'image' => $row['image']);
+			}
+
+			$bare = array_filter($out, function ($unit) { return $unit['image'] === ''; });
+			unset($bare[0]);
+			$ids = $bare ? array_diff(array_column($this->volumes($product_id), 'product_id'), array($product_id)) : array();
+
+			if ($ids) {
+				foreach ($this->db->query("SELECT option_value_id, image FROM `" . DB_PREFIX . "tiarecolor_unit` WHERE product_id IN (" . implode(',', array_map('intval', $ids)) . ") AND option_value_id IN (" . implode(',', array_keys($bare)) . ") AND image <> ''")->rows as $row) {
+					$out[(int)$row['option_value_id']]['image'] = $row['image'];
+				}
 			}
 		} catch (Exception $e) {
 			// оновлення бази ще не виконано
 		}
 
-		return $out;
+		return self::$units[$product_id] = $out;
 	}
 
 	private function volumeText($number, $unit) {
@@ -662,6 +681,15 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return $split;
 	}
 
+	/* Позначка стану товарів для ключів кешу: зміни просто в базі (імпорт з консолі, phpMyAdmin) видно одразу, а не через годину */
+	private function productsMark() {
+		if (self::$products_mark === null) {
+			self::$products_mark = substr(md5(implode('|', $this->db->query("SELECT COUNT(*) AS total, SUM(status) AS active, MAX(date_modified) AS changed FROM " . DB_PREFIX . "product")->row)), 0, 10);
+		}
+
+		return self::$products_mark;
+	}
+
 	// [product_id => [volume, [[product_id, text], …]]]; кеш «product.*» OpenCart скидає сам, коли змінюють товар
 	private function volumeMap() {
 		if (self::$volume_map !== null) {
@@ -669,7 +697,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		$language_id = (int)$this->config->get('config_language_id');
-		$key = 'product.tcvol15.' . (int)$this->config->get('config_store_id') . '.' . $language_id;
+		$key = 'product.tcvol18.' . (int)$this->config->get('config_store_id') . '.' . $language_id . '.' . $this->productsMark();
 		$map = $this->cache->get($key);
 
 		if (is_array($map)) {
@@ -816,8 +844,11 @@ class ModelExtensionTiarecolorTheme extends Model {
 	 * картку показує інший об'єм, що підходить. У пошуку показуються всі: там можуть шукати саме інший об'єм.
 	 */
 	public function oneVolumeSql($data) {
+		// службовий товар на 1 грн для перевірки оплати відкривається лише за прямим посиланням — у списках і пошуку його немає
+		$test = " AND p.model <> 'TC-TEST'";
+
 		if (!$this->get('volumes_one') || !empty($data['filter_name']) || !empty($data['filter_tag']) || !$this->volumeGroups()) {
-			return '';
+			return $test;
 		}
 
 		$join = '';
@@ -883,7 +914,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 			self::$volume_hidden[$key] = $hidden ? " AND p.product_id NOT IN (" . implode(',', $hidden) . ")" : '';
 		}
 
-		return self::$volume_hidden[$key];
+		return self::$volume_hidden[$key] . $test;
 	}
 
 	/**
@@ -1033,6 +1064,59 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return is_file(DIR_IMAGE . $own) ? $own : 'placeholder.png';
 	}
 
+	/**
+	 * Яке фото показати для товару: обраного відтінку ($values — option_value_id), своє, інакше — найближчого об'єму того самого товару.
+	 * Повертає array(шлях або '', об'єм, якщо фото взято з іншого).
+	 */
+	public function image($product_id, $image = '', $values = array()) {
+		foreach ($values as $value_id) {
+			$units = $this->units($product_id);
+
+			if (!empty($units[(int)$value_id]['image']) && is_file(DIR_IMAGE . $units[(int)$value_id]['image'])) {
+				return array($units[(int)$value_id]['image'], '');
+			}
+		}
+
+		if ($image && is_file(DIR_IMAGE . $image)) {
+			return array($image, '');
+		}
+
+		$product_id = (int)$product_id;
+
+		if (!isset(self::$images[$product_id])) {
+			self::$images[$product_id] = array('', '');
+			$rows = $this->volumes($product_id);
+			$here = array_search(true, array_column($rows, 'active'));
+			$ids = array();
+
+			foreach ($rows as $i => $row) {
+				if (!$row['active']) {
+					$ids[(int)$row['product_id']] = array(abs($i - (int)$here), $row['text']);
+				}
+			}
+
+			if ($ids) {
+				asort($ids);
+
+				$found = array();
+
+				foreach ($this->db->query("SELECT product_id, image FROM " . DB_PREFIX . "product WHERE image <> '' AND product_id IN (" . implode(',', array_keys($ids)) . ")")->rows as $row) {
+					$found[(int)$row['product_id']] = $row['image'];
+				}
+
+				foreach ($ids as $id => $row) {
+					if (isset($found[$id]) && is_file(DIR_IMAGE . $found[$id])) {
+						self::$images[$product_id] = array($found[$id], $row[1]);
+
+						break;
+					}
+				}
+			}
+		}
+
+		return self::$images[$product_id];
+	}
+
 	/** Фото товару потрібного розміру; ще не завантажене — картинка «Фото скоро буде» */
 	public function photo($image, $w, $h) {
 		$this->load->model('tool/image');
@@ -1055,8 +1139,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 		list($w, $h) = $this->imageSize('product');
 
-		$image = $product['image'] && is_file(DIR_IMAGE . $product['image']) ? $product['image'] : $this->noPhoto();
-		$thumb = $this->model_tool_image->resize($image, $w, $h);
+		list($image) = $this->image($product['product_id'], $product['image']);
+		$thumb = $this->model_tool_image->resize($image !== '' ? $image : $this->noPhoto(), $w, $h);
 
 		$price = $special = false;
 		$discount = 0;
@@ -1138,7 +1222,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 			'in_stock'   => (int)$product['quantity'] > 0,
 			'stock'      => (int)$product['quantity'] > 0 ? '' : $this->outOfStock($product['stock_status']),
 			'has_options'=> (bool)$options,
-			'swatch'     => $swatch,
+			'swatch'     => $shades > 1 ? '' : $swatch,   // відтінків кілька — кружечок одного з них нічого не каже
 			'wishlist'   => in_array((int)$product['product_id'], $this->wishlistIds()),
 			'minimum'    => max(1, (int)$product['minimum'])
 		);
@@ -1413,6 +1497,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 			$base = $info ? (float)$info['price'] + $options_price : (float)$product['price'];
 			$price = (float)$product['price'];
+			list($image) = $this->image($product['product_id'], $product['image'], array_column($product['option'], 'option_value_id'));
 
 			$count += (int)$product['quantity'];
 			$regular += $this->tax->calculate(max($base, $price), $product['tax_class_id'], $this->config->get('config_tax')) * $product['quantity'];
@@ -1424,10 +1509,10 @@ class ModelExtensionTiarecolorTheme extends Model {
 				'stock'      => $product['stock'],
 				'available'  => $this->available($product, $info),
 				'line_total' => $m->money($price * $product['quantity'], $product['tax_class_id']),
-				'thumb_lg'   => $m->photo($product['image'], 220, 220),
+				'thumb_lg'   => $m->photo($image, 220, 220),
 				'name'     => $product['name'],
 				'brand'    => $info ? $info['manufacturer'] : '',
-				'thumb'    => $m->photo($product['image'], 144, 144),
+				'thumb'    => $m->photo($image, 144, 144),
 				'option'   => $option_data,
 				'quantity' => (int)$product['quantity'],
 				'price'    => $m->money($price, $product['tax_class_id']),

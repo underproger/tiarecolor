@@ -629,7 +629,17 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 		// який товар
 		$product = null;
 
-		if ($get('id') !== '') {
+		// рядок без відтінку, а на сайті цей штрихкод — уже відтінок спільної картки («Мікстон жовтий» → «Мікстон», відтінок «жовтий»):
+		// оновлюємо лише сам відтінок, а назву, опис і розділи картки не чіпаємо
+		$single = !$shades && $get('id') === '' && $get('ean') !== '' ? $this->units()->shadeOf($get('ean')) : null;
+
+		if ($single) {
+			$product = $this->product($single[0]);
+			$shades = array(array('name' => $single[1], 'ean' => $get('ean'), 'purchase' => $purchase, 'quantity' => $quantity, 'price' => null, 'image' => $get('image'), 'shade_image' => '', 'line' => $line));
+			$c = array();
+			$price = $master = $special = $rrp = $quantity = $purchase = $status = null;
+			$photos = array();
+		} elseif ($get('id') !== '') {
 			if (!ctype_digit($get('id'))) {
 				throw new Exception('«ID»: «' . $get('id') . '» — має бути числом. Для нового товару лишіть ID порожнім.');
 			}
@@ -699,7 +709,7 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 			}
 		}
 
-		if ($product) {
+		if ($product && !$single) {
 			$this->used[(int)$product['product_id']] = $line;
 		}
 

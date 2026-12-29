@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026122807';
+		$tc['ver'] = '2026122902';
 		$tc['stock_checkout'] = (bool)$this->config->get('config_stock_checkout');
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
@@ -369,8 +369,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 					$product['brand'] = $info ? $info['manufacturer'] : '';
 					$product['product_id'] = $row['product_id'];
 
-					if (!$row['image'] || !is_file(DIR_IMAGE . $row['image'])) {
-						$product['thumb'] = $m->photo('', 160, 160);   // замість логотипа OpenCart
+					list($image) = $m->image($row['product_id'], $row['image'], array_column($row['option'], 'option_value_id'));
+
+					if ($image === '' || $image !== $row['image']) {
+						$product['thumb'] = $m->photo($image, 160, 160);   // фото обраного відтінку; без фото — заглушка, а не логотип OpenCart
 					}
 
 					break;
@@ -856,8 +858,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		foreach ($this->db->query("SELECT pov.product_option_value_id, pov.option_value_id, pov.price, pov.price_prefix, ov.image FROM " . DB_PREFIX . "product_option_value pov JOIN " . DB_PREFIX . "option_value ov ON (ov.option_value_id = pov.option_value_id) WHERE pov.product_id = '" . $product_id . "'")->rows as $row) {
 			$unit = isset($units[(int)$row['option_value_id']]) ? $units[(int)$row['option_value_id']] : array('ean' => '', 'image' => '');
-			// фото відтінку цього товару важливіше за спільну картинку значення опції
-			$originals[(int)$row['product_option_value_id']] = array('image' => $unit['image'] !== '' ? $unit['image'] : $row['image'], 'ean' => $unit['ean'], 'plus' => ($row['price_prefix'] == '-' ? -1 : 1) * (float)$row['price']);
+			// велике фото — цього товару в цьому відтінку (туба, пасмо); картинка значення опції — плашка кольору, а без фото відтінку — і велике фото
+			$originals[(int)$row['product_option_value_id']] = array('image' => $unit['image'] !== '' ? $unit['image'] : $row['image'], 'swatch' => $row['image'], 'ean' => $unit['ean'], 'plus' => ($row['price_prefix'] == '-' ? -1 : 1) * (float)$row['price']);
 		}
 
 		$p['shade'] = null;
@@ -879,14 +881,17 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			}
 
 			foreach ($option['product_option_value'] as &$value) {
-				$own = isset($originals[(int)$value['product_option_value_id']]) ? $originals[(int)$value['product_option_value_id']] : array('image' => '', 'ean' => '', 'plus' => 0);
+				$own = isset($originals[(int)$value['product_option_value_id']]) ? $originals[(int)$value['product_option_value_id']] : array('image' => '', 'swatch' => '', 'ean' => '', 'plus' => 0);
 				$value['full'] = '';
 				$value['image'] = '';
+				$value['photo'] = '';
 				$value['ean'] = $own['ean'];
 
 				if ($own['image'] !== '' && is_file(DIR_IMAGE . $own['image'])) {
 					$with++;
-					$value['image'] = $this->model_tool_image->resize($own['image'], 96, 96);
+					$tile = $own['swatch'] !== '' && $own['swatch'] !== $own['image'] && is_file(DIR_IMAGE . $own['swatch']);
+					$value['image'] = $this->model_tool_image->resize($tile ? $own['swatch'] : $own['image'], 96, 96);
+					$value['photo'] = $tile ? $this->model_tool_image->resize($own['image'], 132, 132) : $value['image'];
 					$value['full'] = $this->shadeImage($own['image']);
 				}
 
@@ -911,12 +916,12 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$option['is_shade'] = utf8_strpos(utf8_strtolower($option['name']), 'відтін') === 0;
 
 			foreach ($option['product_option_value'] as $i => &$value) {
-				if ($option['with_images'] && $value['image'] === '') {
+				if ($option['with_images'] && !$option['many'] && $value['image'] === '') {
 					$value['image'] = $this->model_tool_image->resize($m->noPhoto(), 96, 96);
 				}
 
-				if (!$i && $value['full'] !== '' && !$p['shade']) {
-					$p['shade'] = array('thumb' => $value['image'], 'full' => $value['full'], 'name' => $value['name']);
+				if ($value['full'] !== '' && !$p['shade']) {
+					$p['shade'] = array('thumb' => $value['photo'], 'full' => $value['full'], 'name' => $value['name'], 'first' => !$i);
 				}
 
 				if (!$i && $option['is_shade']) {
@@ -951,11 +956,12 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$related[] = $row;
 		}
 
-		// фото ще немає — заглушка магазину
+		// свого фото ще немає: фото іншого об'єму з підписом, а немає й такого — заглушка магазину
 		if (empty($data['popup'])) {
-			$data['thumb'] = $this->model_tool_image->resize($m->noPhoto(), 132, 132);
-			$data['popup'] = $this->model_tool_image->resize($m->noPhoto(), 520, 520);
-			$p['no_photo'] = true;
+			list($image, $p['photo_of']) = $m->image($product_id);
+			$p['no_photo'] = $image === '';
+			$data['thumb'] = $this->model_tool_image->resize($p['no_photo'] ? $m->noPhoto() : $image, 132, 132);
+			$data['popup'] = $p['no_photo'] ? $this->model_tool_image->resize($m->noPhoto(), 520, 520) : $this->shadeImage($image);
 		}
 
 		$p['related'] = $m->cards($related);
@@ -2150,10 +2156,12 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$retail += max($base, (float)$product['price']) * $product['quantity'];
 			$sum += (float)$product['total'];
 
+			list($image) = $this->model_extension_tiarecolor_theme->image($product['product_id'], $info ? $info['image'] : '');
+
 			$lines[] = array(
 				'name'     => $product['name'],
 				'brand'    => $info ? $info['manufacturer'] : '',
-				'thumb'    => $this->model_extension_tiarecolor_theme->photo($info ? $info['image'] : '', 144, 144),
+				'thumb'    => $this->model_extension_tiarecolor_theme->photo($image, 144, 144),
 				'href'     => $info ? $this->url->link('product/product', 'product_id=' . $product['product_id']) : '',
 				'review'   => $info && $paid ? $this->url->link('product/product', 'product_id=' . $product['product_id']) . '#review' : '',
 				'options'  => $options,

@@ -216,7 +216,8 @@ class ModelExtensionTiarecolorAccount extends Model {
 
 		foreach ($products as $i => $product) {
 			if ($i < 3) {
-				$thumbs[] = $this->model_extension_tiarecolor_theme->photo($product['image'], 100, 100);
+				list($image) = $this->model_extension_tiarecolor_theme->image($product['product_id'], $product['image']);
+				$thumbs[] = $this->model_extension_tiarecolor_theme->photo($image, 100, 100);
 			}
 
 			$retail += max((float)$product['base_price'], (float)$product['price']) * (int)$product['quantity'];
