@@ -4,6 +4,7 @@
  * і заявки майстрів (Покупці → «Заявки майстрів»).
  *
  *   extension/module/tiarecolor          — форма налаштувань (вкладки: контакти, головна, каталог і меню, сторінки, майстри)
+ *   extension/module/tiarecolor/update   — POST: виконати оновлення даних, що прийшли з новими файлами (system/library/tiarecolor/updates.php)
  *   extension/module/tiarecolor/masters  — список заявок на статус майстра
  *   extension/module/tiarecolor/approve  — POST: підтвердити (група «Майстер / салон») + лист покупцю
  *   extension/module/tiarecolor/reject   — POST: відхилити з причиною + лист покупцю
@@ -79,6 +80,16 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			$data['success'] = '';
 		}
 
+		if (isset($this->session->data['tc_update_error'])) {
+			$data['error_warning'] = $this->session->data['tc_update_error'];
+			unset($this->session->data['tc_update_error']);
+		}
+
+		$updates = $this->updates();
+		$updates->forgetInstalls();
+		$data['updates'] = $updates->pending();
+		$data['update'] = $this->link('extension/module/tiarecolor/update');
+
 		$data['tab'] = isset($this->request->get['tab']) && preg_match('/^[a-z\-]+$/', $this->request->get['tab']) ? $this->request->get['tab'] : (isset($this->request->post['tab']) ? preg_replace('/[^a-z\-]/', '', $this->request->post['tab']) : '');
 
 		$data['breadcrumbs'] = array(
@@ -100,6 +111,40 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$data['footer'] = $this->load->controller('common/footer');
 
 		$this->response->setOutput($this->load->view('extension/module/tiarecolor', $data));
+	}
+
+	/* Оновлення даних, що прийшли з новою версією файлів: system/library/tiarecolor/updates */
+	private function updates() {
+		require_once(DIR_SYSTEM . 'library/tiarecolor/updates.php');
+
+		return new TiarecolorUpdates($this->db);
+	}
+
+	public function update() {
+		$this->load->language('extension/module/tiarecolor');
+
+		if ($this->request->server['REQUEST_METHOD'] == 'POST') {
+			if (!$this->user->hasPermission('modify', 'extension/module/tiarecolor')) {
+				$this->session->data['tc_update_error'] = $this->language->get('error_permission');
+			} else {
+				@set_time_limit(300);
+				$updates = $this->updates();
+
+				try {
+					foreach ($updates->pending() as $number => $title) {
+						$updates->run($number);
+						$this->session->data['success'] = 'Дані оновлено: ' . $title . '.';
+					}
+				} catch (Exception $e) {
+					$this->log->write('Tiarecolor, оновлення даних №' . $number . ': ' . $e->getMessage());
+					$this->session->data['tc_update_error'] = 'Оновлення №' . $number . ' не виконано, дані лишилися як були. Причину записано в Система → Обслуговування → Журнал помилок.';
+				}
+
+				$this->cache->delete('product');
+			}
+		}
+
+		$this->response->redirect($this->link('extension/module/tiarecolor'));
 	}
 
 	private function thumb($path) {
