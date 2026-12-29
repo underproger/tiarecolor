@@ -4122,9 +4122,12 @@ html.has-modal .helper, body.is-locked .helper, html.has-modal .to-top, body.is-
 @media (max-width: 767px) { .breadcrumbs__back { top: 2px; } }
 /* натиснутий пункт бургера й сторінка, на якій ви зараз, — жирним рожевим, як «Акції» */
 .drawer__link:active, .drawer__info a:active, .drawer__group-links a:active, .drawer__service a:active,
-.drawer a.is-current, .drawer__info a.is-current, .drawer__group-links a.is-current { color: var(--c-sale); font-weight: 700; }
+.drawer .is-current, .drawer .is-tapped { color: var(--c-sale); font-weight: 700; }
+/* на дотикових екранах :hover «прилипає» до пункту під пальцем — там рожевим стає лише натиснутий */
 @media (hover: none) {
-  .drawer__link:hover, .drawer__info a:hover, .drawer__group-links a:hover, .drawer__service a:hover { color: var(--c-sale); font-weight: 700; }
+  .drawer__link:not(.is-current):not(.is-tapped):not(:active):hover, .drawer__info a:not(.is-current):not(.is-tapped):not(:active):hover,
+  .drawer__group-links a:not(.is-current):not(.is-tapped):not(:active):hover, .drawer__service a:not(.is-tapped):not(:active):hover { color: inherit; }
+  .drawer__nav .drawer__link.drawer__link--sale:hover { color: var(--c-sale); }
 }
 /* меню на телефоні: шрифт на 20 % більший */
 @media (max-width: 767px) {

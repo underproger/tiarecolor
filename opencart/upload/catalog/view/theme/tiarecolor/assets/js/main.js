@@ -257,6 +257,20 @@
       a.classList.add('is-current');
       a.setAttribute('aria-current', 'page');
     });
+    // натиснутий пункт лишається рожевим, доки відкривається сторінка
+    var untap = function () { $$('.is-tapped', drawer).forEach(function (a) { a.classList.remove('is-tapped'); }); };
+    drawer.addEventListener('click', function (e) {
+      var a = e.target.closest('a[href]');
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      untap();
+      a.classList.add('is-tapped');
+    });
+    // повернулися кнопкою «Назад»: браузер показує сторінку такою, як її лишили, — меню має бути закрите
+    window.addEventListener('pageshow', function (e) {
+      if (!e.persisted) return;
+      untap();
+      closeDrawer();
+    });
   }
   // стрілка «назад» біля хлібних крихт на телефоні й планшеті: на попередню сторінку, а якщо прийшли не з сайту — у розділ вище
   $$('.breadcrumbs').forEach(function (nav) {
