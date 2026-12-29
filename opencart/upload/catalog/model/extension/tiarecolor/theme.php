@@ -1349,6 +1349,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 			'name'       => $product['name'],
 			'title'      => $title,
 			'volumes'    => $volumes,
+			'switch'     => (bool)$this->get('volumes_one'),   // однією карткою — об'єм міняється на місці; кожен своєю — відкривається сторінка цього об'єму
 			'brand'      => $brand,
 			'thumb'      => $thumb,
 			'width'      => $w,
