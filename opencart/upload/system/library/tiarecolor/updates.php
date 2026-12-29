@@ -4,13 +4,18 @@
  * Розширення → «Установник розширень»), а виконує їх кнопка «Оновити дані» в Дизайн → «Тема Tiarecolor».
  * Виконані номери — oc_setting, code tiarecolor_updates. Перед змінами таблиці копіюються в oc_tcold_NN_*:
  * якщо якась команда не пройде, дані повертаються самі. Зберігається копія лише останнього оновлення.
+ *
+ * Файл оновлення повертає title, sql (команди — ті самі, що в sql/update-NN.sql) або run (функція, яка отримує registry) і
+ * tables — через пробіл назви таблиць без префікса, які ця функція змінює.
  */
 class TiarecolorUpdates {
 	private $db;
 	private $dir;
+	private $registry;
 
-	public function __construct($db) {
-		$this->db = $db;
+	public function __construct($registry) {
+		$this->registry = $registry;
+		$this->db = $registry->get('db');
 		$this->dir = DIR_SYSTEM . 'library/tiarecolor/updates/';
 	}
 
@@ -46,8 +51,16 @@ class TiarecolorUpdates {
 		}
 
 		$update = include($this->dir . $number . '.php');
-		$commands = $this->commands($update['sql']);
+		$commands = isset($update['sql']) ? $this->commands($update['sql']) : array();
 		$tables = $this->tables($commands);
+
+		foreach (isset($update['tables']) ? explode(' ', $update['tables']) : array() as $table) {
+			if ($this->db->query("SHOW TABLES LIKE '" . $this->db->escape(str_replace('_', '\\_', DB_PREFIX . $table)) . "'")->num_rows) {
+				$tables[] = DB_PREFIX . $table;
+			}
+		}
+
+		$tables = array_unique($tables);
 
 		$this->copy($number, $tables);
 
@@ -55,10 +68,14 @@ class TiarecolorUpdates {
 			foreach ($commands as $sql) {
 				$this->db->query($sql);
 			}
-		} catch (Exception $e) {
+
+			if (isset($update['run'])) {
+				call_user_func($update['run'], $this->registry);
+			}
+		} catch (Throwable $e) {
 			$this->restore($number, $tables);
 
-			throw $e;
+			throw new Exception($e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
 		}
 
 		// копії попередніх оновлень більше не потрібні

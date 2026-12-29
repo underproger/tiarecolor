@@ -5,7 +5,8 @@
  *
  * Правила завантаження:
  *   - рядок шукається за ID; без ID — за штрихкодом, «Моделлю» чи артикулом, далі за назвою й брендом; не знайдено — створюється новий товар;
- *   - рядки з однаковою назвою і різними «Відтінками» — один товар з вибором відтінку; у кожного відтінку свій штрихкод, закупівля й залишок;
+ *   - рядки з однаковою назвою і різними «Відтінками» — окремі товари («Фарба X 7.4», «Фарба X 7.43»): на сторінці кожного видно всі відтінки.
+ *     Спільні тексти, розділи й фото досить вказати в першому рядку; штрихкод, закупівля й залишок у кожного свої;
  *   - «Ціна закупівлі, EUR» → ціни в гривні за курсом і націнкою (system/library/tiarecolor/units.php); поки курсу немає — товар без ціни;
  *   - «Опис», «Основні переваги», «Активні компоненти», «Професійна порада» складаються в один опис товару;
  *   - порожня клітинка — значення не змінюється; «Ціна майстра» / «Акційна ціна» = 0 — ціну прибрано;
@@ -228,13 +229,14 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 		$rows = array($header);
 		$rrp = $this->rrpTable() ? $this->column("SELECT product_id, rrp FROM `" . DB_PREFIX . "tiarecolor_product`") : array();
 		$variants = $this->rrpTable() ? $this->column("SELECT product_id, variant FROM `" . DB_PREFIX . "tiarecolor_product`") : array();
+		$names = $this->rrpTable() ? $this->column("SELECT product_id, shade FROM `" . DB_PREFIX . "tiarecolor_product` WHERE shade <> ''") : array();
 		$tabs = $this->productFields()->getTabs();
 		$shades = $this->units()->shades();
 		$units = array();
 		$lines = array();
 		$images = array();
 
-		foreach ($this->db->query("SELECT product_id, ean, purchase FROM `" . DB_PREFIX . "tiarecolor_unit` WHERE option_value_id = '0'")->rows as $row) {
+		foreach ($this->db->query("SELECT product_id, ean, purchase, image FROM `" . DB_PREFIX . "tiarecolor_unit` WHERE option_value_id = '0'")->rows as $row) {
 			$units[(int)$row['product_id']] = $row;
 		}
 
@@ -270,6 +272,7 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 				'sku'         => $this->plain($p['sku']),
 				'ean'         => $p['ean'] !== '' ? $this->plain($p['ean']) : (isset($units[$id]) ? $units[$id]['ean'] : ''),
 				'name'        => $this->plain($p['name']),
+				'shade'       => isset($names[$id]) ? $this->plain($names[$id]) : '',
 				'brand'       => $this->plain($p['brand']),
 				'line'        => isset($lines[$id]) ? $this->plain($lines[$id]) : '',
 				'categories'  => isset($cats[$id]) ? implode('; ', $cats[$id]) : '',
@@ -282,6 +285,7 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 				'status'      => (int)$p['status'],
 				'tags'        => $this->plain($p['tag']),
 				'image'       => implode('; ', $photos),
+				'shade_image' => isset($names[$id]) && isset($units[$id]) && $units[$id]['image'] !== (string)$p['image'] ? $units[$id]['image'] : '',
 				'seo'         => isset($seo[$id]) ? $seo[$id] : '',
 				'description' => $this->plain($p['description']),
 				'lead'        => isset($tabs[$id]['lead']) ? $this->plain($tabs[$id]['lead']) : '',
@@ -290,7 +294,7 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 				'variant'     => isset($variants[$id]) ? $this->plain($variants[$id]) : ''
 			);
 
-			// товар з відтінками — рядок на кожен; спільні дані лише в першому
+			// відтінки, додані в адмінці опцією одного товару, — рядок на кожен; спільні дані лише в першому
 			$lines_of = array($line);
 
 			if (!empty($shades[$id])) {
@@ -389,13 +393,13 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 		$groups = $this->groups();
 		$this->units();
 
-		foreach ($this->records($rows, $map, $report) as $record) {
+		foreach ($this->split($this->records($rows, $map, $report)) as $record) {
 			$report['products']++;
 
 			try {
 				$result = $this->importRow($record['cells'], $record['shades'], $groups, $dry, $record['line'], $report);
 				$report[$result]++;
-				$report['shades'] += count($record['shades']);
+				$report['shades'] += $record['shades'] ? count($record['shades']) : (!empty($record['cells']['shade']) ? 1 : 0);
 			} catch (Exception $e) {
 				$report['skipped']++;
 				$report['errors'][] = array('row' => $record['line'], 'text' => $e->getMessage());
@@ -488,7 +492,7 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 				continue;
 			}
 
-			$shade = array('line' => $line, 'name' => trim(preg_replace('/\s+/u', ' ', $cells['shade'])));
+			$shade = array('line' => $line, 'name' => trim(preg_replace('/\s+/u', ' ', $cells['shade'])), 'cells' => $cells);
 
 			foreach (array('ean', 'purchase', 'price', 'quantity', 'image', 'shade_image') as $key) {
 				$shade[$key] = isset($cells[$key]) ? $cells[$key] : '';
@@ -523,6 +527,45 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 		}
 
 		return $list;
+	}
+
+	/*
+	 * Кожен відтінок — окремий товар: рядки «Фарба X» з відтінками 7.4 і 7.43 → «Фарба X 7.4» і «Фарба X 7.43». Чого в рядку немає (опис, розділи, фото,
+	 * ціна), береться з першого рядка, де воно є. Рядки з ID товару, якому відтінки додали опцією в адмінці, оновлюють саму опцію.
+	 */
+	private function split($records) {
+		$own = array('id', 'model', 'sku', 'ean', 'seo', 'quantity', 'purchase', 'shade_image');
+		$out = array();
+
+		foreach ($records as $record) {
+			$id = isset($record['cells']['id']) ? $record['cells']['id'] : '';
+
+			if (!$record['shades'] || (ctype_digit($id) && $this->units()->shades((int)$id))) {
+				$out[] = $record;
+
+				continue;
+			}
+
+			foreach ($record['shades'] as $shade) {
+				$cells = $shade['cells'];
+				$cells['shade'] = $shade['name'];
+
+				foreach ($record['cells'] as $key => $value) {
+					if ($cells[$key] === '' && !in_array($key, $own, true)) {
+						$cells[$key] = $value;
+					}
+				}
+
+				// у файлі, вивантаженому з сайту, назва вже з відтінком
+				if ($id === '') {
+					$cells['name'] = TiarecolorUnits::shadeName($cells['name'], $shade['name']);
+				}
+
+				$out[] = array('line' => $shade['line'], 'cells' => $cells, 'shades' => array());
+			}
+		}
+
+		return $out;
 	}
 
 	/* «Маска …, 1000 мл. REBIRTH» → «Маска … REBIRTH» і «1000 мл»: у назві на сайті об'єм завжди в кінці. У наборах («… 350 мл + … 100 мл») назва лишається */
@@ -661,6 +704,29 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 			}
 		}
 
+		// об'єм окремою колонкою: дописується в назву («…, 350 мл») — за нею сайт поєднує об'єми одного товару
+		$volume = $get('volume');
+
+		if ($volume !== '' && $get('name') !== '' && utf8_strpos(utf8_strtolower(preg_replace('/\s+/u', '', $get('name'))), utf8_strtolower(preg_replace('/\s+/u', '', $volume))) === false) {
+			$c['name'] = rtrim($get('name'), ' ,') . ', ' . $volume;
+		}
+
+		// відтінок — спершу за повною назвою («Фарба X 7.4, 100 мл»): штрихкоди сусідніх відтінків у таблицях бувають переплутані
+		if (!$product && !$shades && $get('id') === '' && $get('model') === '' && $get('shade') !== '' && $get('name') !== '') {
+			foreach ($this->byName($get('name'), $get('brand')) as $row) {
+				$product = $this->product((int)$row['product_id']);
+				$owner = $get('ean') !== '' && $row['ean'] !== '' && $row['ean'] !== $get('ean') ? $this->units()->byEan($get('ean')) : 0;
+
+				// цей штрихкод на сайті вже в іншого товару — лишаємо, як на сайті
+				if ($owner && $owner != (int)$row['product_id']) {
+					$report['warnings'][] = array('row' => $line, 'text' => 'Штрихкод ' . $get('ean') . ' на сайті вже в іншого товару, тому «' . $get('name') . '» лишився зі своїм — ' . $row['ean'] . '. Перевірте таблицю.');
+					$c['ean'] = '';
+				}
+
+				break;
+			}
+		}
+
 		// за штрихкодом товару або будь-якого з його відтінків
 		if (!$product && $get('id') === '') {
 			foreach (array_filter(array_merge(array($get('ean')), array_column($shades, 'ean')), 'strlen') as $ean) {
@@ -687,21 +753,10 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 			}
 		}
 
-		// об'єм окремою колонкою: дописується в назву («…, 350 мл») — за нею сайт поєднує об'єми одного товару
-		$volume = $get('volume');
-
-		if ($volume !== '' && $get('name') !== '' && utf8_strpos(utf8_strtolower(preg_replace('/\s+/u', '', $get('name'))), utf8_strtolower(preg_replace('/\s+/u', '', $volume))) === false) {
-			$c['name'] = rtrim($get('name'), ' ,') . ', ' . $volume;
-		}
-
 		// ні ID, ні коду не знайдено — за назвою й брендом (товар з іншим штрихкодом — це інший товар)
 		if (!$product && $get('id') === '' && $get('model') === '' && $get('sku') === '' && $get('name') !== '') {
-			$found = $this->db->query("SELECT p.product_id, p.ean, m.name AS brand FROM `" . DB_PREFIX . "product` p JOIN `" . DB_PREFIX . "product_description` pd ON (pd.product_id = p.product_id AND pd.language_id = '" . $this->lang . "') LEFT JOIN `" . DB_PREFIX . "manufacturer` m ON (m.manufacturer_id = p.manufacturer_id) WHERE pd.name = '" . $this->db->escape($this->enc($get('name'))) . "' ORDER BY p.product_id");
-
-			foreach ($found->rows as $row) {
-				$same_brand = $get('brand') === '' || $this->sameBrand($this->plain($row['brand']), $get('brand'));
-
-				if (!isset($this->used[(int)$row['product_id']]) && $same_brand && ($get('ean') === '' || $row['ean'] === '' || $row['ean'] === $get('ean'))) {
+			foreach ($this->byName($get('name'), $get('brand')) as $row) {
+				if ($get('ean') === '' || $row['ean'] === '' || $row['ean'] === $get('ean')) {
 					$product = $this->product((int)$row['product_id']);
 
 					break;
@@ -774,7 +829,19 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 			}
 		}
 
+		// «Фото відтінку»: пасмо чи упаковка саме цього відтінку, коли «Фото» — спільне
+		$own = null;
+
+		if (!$shades && $get('shade_image') !== '') {
+			$own = $this->photo($get('shade_image'), $title, $dry, $line, $report);
+
+			if ($own === null && $photo === '' && $this->isPhotoName($get('shade_image'))) {
+				$photo = $get('shade_image');
+			}
+		}
+
 		$variant = $get('variant');
+		$shade_name = !$shades ? $get('shade') : '';
 		$tabs = array();
 		$blocks = isset($c['benefits']) || isset($c['actives']) || isset($c['advice']);   // таблиця з описом по частинах
 		$c['description'] = $this->compose($c, $blocks);
@@ -883,7 +950,7 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 				$this->setCategories($product_id, $categories);
 			}
 
-			$this->setSeo($product_id, $seo !== null ? $seo : TiarecolorProse::slug($get('name')), $line, $report, $seo === null);
+			$this->setSeo($product_id, $seo !== null ? $seo : ($shade_name !== '' ? TiarecolorUnits::shadeSlug($get('name'), $shade_name) : TiarecolorProse::slug($get('name'))), $line, $report, $seo === null);
 
 			foreach (array(array($groups['master'], $master), array($groups['retail'], $special)) as $pair) {
 				if ($pair[1] > 0 && $pair[0]) {
@@ -891,8 +958,8 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 				}
 			}
 
-			if ($rrp !== null || $variant !== '') {
-				$this->extra($product_id, $rrp, $variant !== '' ? $variant : null);
+			if ($rrp !== null || $variant !== '' || $shade_name !== '') {
+				$this->extra($product_id, $rrp, $variant !== '' ? $variant : null, $shade_name !== '' ? $shade_name : null);
 			}
 
 			if ($tabs) {
@@ -903,7 +970,7 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 				$this->setGallery($product_id, $gallery);
 			}
 
-			$this->saveUnits($product_id, $shades, $get('ean'), $purchase, $photo, $price, $groups);
+			$this->saveUnits($product_id, $shades, $get('ean'), $purchase, $photo, $price, $groups, $own);
 
 			foreach ($specs as $spec) {
 				$this->units()->attribute($product_id, $spec[0], $spec[1], $spec[2]);
@@ -962,7 +1029,7 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 			$changes += $this->units()->attribute($id, $spec[0], $spec[1], $spec[2], $dry) ? 1 : 0;
 		}
 
-		if ($dry ? $this->unitsDiffer($id, $shades, $get('ean'), $purchase, $photo) : $this->saveUnits($id, $shades, $get('ean'), $purchase, $photo, $price, $groups)) {
+		if ($dry ? $this->unitsDiffer($id, $shades, $get('ean'), $purchase, $photo, $own) : $this->saveUnits($id, $shades, $get('ean'), $purchase, $photo, $price, $groups, $own)) {
 			$changes++;
 		}
 
@@ -1015,17 +1082,18 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 			}
 		}
 
-		if ($rrp !== null || $variant !== '') {
+		if ($rrp !== null || $variant !== '' || $shade_name !== '') {
 			$this->productFields();
-			$now = $this->db->query("SELECT rrp, variant FROM `" . DB_PREFIX . "tiarecolor_product` WHERE product_id = '" . $id . "'")->row;
+			$now = $this->db->query("SELECT rrp, variant, shade FROM `" . DB_PREFIX . "tiarecolor_product` WHERE product_id = '" . $id . "'")->row;
 			$new_rrp = $rrp !== null && abs(($now ? (float)$now['rrp'] : 0) - $rrp) > 0.0001;
 			$new_variant = $variant !== '' && ($now ? $this->plain($now['variant']) : '') !== $variant;
+			$new_shade = $shade_name !== '' && ($now ? $this->plain($now['shade']) : '') !== $shade_name;
 
-			if ($new_rrp || $new_variant) {
+			if ($new_rrp || $new_variant || $new_shade) {
 				$changes++;
 
 				if (!$dry) {
-					$this->extra($id, $new_rrp ? $rrp : null, $new_variant ? $variant : null);
+					$this->extra($id, $new_rrp ? $rrp : null, $new_variant ? $variant : null, $new_shade ? $shade_name : null);
 				}
 			}
 		}
@@ -1239,14 +1307,14 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 
 	/* ====================================================================== Штрихкоди, закупівля, відтінки */
 	/* true — щось змінилось. $price — ціна з файлу: якщо її вказано, із закупівлі не рахуємо */
-	private function saveUnits($product_id, $shades, $ean, $purchase, $photo, $price, $groups) {
+	private function saveUnits($product_id, $shades, $ean, $purchase, $photo, $price, $groups, $own = null) {
 		$units = $this->units();
 		$changed = false;
 
 		if ($shades) {
 			$changed = $units->setShades($product_id, $shades, (int)$this->options['quantity']);
-		} elseif ($ean !== '' || $purchase !== null || $photo !== '') {
-			$data = array();
+		} elseif ($ean !== '' || $purchase !== null || $photo !== '' || $own !== null) {
+			$data = $own !== null ? array('image' => $own) : array();
 
 			if ($ean !== '') {
 				$data['ean'] = $ean;
@@ -1271,12 +1339,12 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 	}
 
 	/* Те саме без запису — для режиму «лише перевірити» */
-	private function unitsDiffer($product_id, $shades, $ean, $purchase, $photo) {
+	private function unitsDiffer($product_id, $shades, $ean, $purchase, $photo, $own = null) {
 		if (!$shades) {
 			$now = $this->units()->units($product_id);
-			$now = isset($now[0]) ? $now[0] : array('ean' => '', 'purchase' => 0, 'photo' => '');
+			$now = isset($now[0]) ? $now[0] : array('ean' => '', 'purchase' => 0, 'photo' => '', 'image' => '');
 
-			return ($ean !== '' && $now['ean'] !== $ean) || ($purchase !== null && abs((float)$now['purchase'] - $purchase) > 0.00005) || ($photo !== '' && $now['photo'] !== $photo);
+			return ($own !== null && $now['image'] !== $own) || ($ean !== '' && $now['ean'] !== $ean) || ($purchase !== null && abs((float)$now['purchase'] - $purchase) > 0.00005) || ($photo !== '' && $now['photo'] !== $photo);
 		}
 
 		$now = array();
@@ -1311,6 +1379,15 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 		return false;
 	}
 
+	/* Товари з точно такою назвою й тим самим брендом, яких ще не було в цьому файлі */
+	private function byName($name, $brand) {
+		$rows = $this->db->query("SELECT p.product_id, p.ean, m.name AS brand FROM `" . DB_PREFIX . "product` p JOIN `" . DB_PREFIX . "product_description` pd ON (pd.product_id = p.product_id AND pd.language_id = '" . $this->lang . "') LEFT JOIN `" . DB_PREFIX . "manufacturer` m ON (m.manufacturer_id = p.manufacturer_id) WHERE pd.name = '" . $this->db->escape($this->enc($name)) . "' ORDER BY p.product_id")->rows;
+
+		return array_filter($rows, function ($row) use ($brand) {
+			return !isset($this->used[(int)$row['product_id']]) && ($brand === '' || $this->sameBrand($this->plain($row['brand']), $brand));
+		});
+	}
+
 	/* «Oyster» у таблиці — це «Oyster Cosmetics» на сайті */
 	private function sameBrand($a, $b) {
 		$a = TiarecolorUnits::key($a);
@@ -1320,8 +1397,8 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 	}
 
 	/* ====================================================================== Допоміжне */
-	/* Рекомендована ціна й група об'ємів; null — не змінювати */
-	private function extra($product_id, $rrp, $variant) {
+	/* Рекомендована ціна, група об'ємів і відтінок; null — не змінювати */
+	private function extra($product_id, $rrp, $variant, $shade = null) {
 		$this->productFields();
 		$set = array();
 
@@ -1331,6 +1408,10 @@ class ModelExtensionModuleTiarecolorExcel extends Model {
 
 		if ($variant !== null) {
 			$set[] = "variant = '" . $this->db->escape($this->enc(utf8_substr($variant, 0, 64))) . "'";
+		}
+
+		if ($shade !== null) {
+			$set[] = "shade = '" . $this->db->escape($this->enc(utf8_substr($shade, 0, 128))) . "'";
 		}
 
 		if ($set) {

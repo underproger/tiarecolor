@@ -15,18 +15,18 @@
         <div class="product__aside">
           <div class="gallery" data-gallery>
             {% if images or p.shade %}<div class="gallery__thumbs">
-              {% if thumb %}<button class="gallery__thumb is-active" type="button" data-gallery-thumb data-gallery-first data-full="{{ popup }}" aria-label="Фото 1" aria-current="true">
+              {% if thumb %}<button class="gallery__thumb{% if not p.shade.active %} is-active{% endif %}" type="button" data-gallery-thumb data-gallery-first data-full="{{ popup }}" aria-label="Фото 1"{% if not p.shade.active %} aria-current="true"{% endif %}>
                 <img src="{{ thumb }}" alt="" width="66" height="66" loading="lazy">
               </button>{% endif %}{% for image in images %}
               <button class="gallery__thumb" type="button" data-gallery-thumb data-full="{{ image.popup }}" aria-label="Фото {{ loop.index + 1 }}">
                 <img src="{{ image.thumb }}" alt="" width="66" height="66" loading="lazy">
               </button>{% endfor %}{% if p.shade %}
-              <button class="gallery__thumb gallery__thumb--shade" type="button" data-gallery-thumb data-gallery-shade data-full="{{ p.shade.full }}" aria-label="Відтінок {{ p.shade.name }}"{% if not p.shade.first %} hidden{% endif %}>
+              <button class="gallery__thumb gallery__thumb--shade{% if p.shade.active %} is-active{% endif %}" type="button" data-gallery-thumb data-gallery-shade data-full="{{ p.shade.full }}" aria-label="Відтінок {{ p.shade.name }}"{% if p.shade.active %} aria-current="true"{% endif %}{% if not p.shade.first %} hidden{% endif %}>
                 <img src="{{ p.shade.thumb }}" alt="" width="66" height="66">
               </button>{% endif %}
             </div>{% endif %}
             <div class="gallery__stage">
-              {% if popup %}<img class="gallery__main" src="{{ popup }}" alt="{{ heading_title }}" width="520" height="520" fetchpriority="high" data-gallery-main data-base="{{ popup }}">
+              {% if popup %}<img class="gallery__main" src="{% if p.shade.active %}{{ p.shade.full }}{% else %}{{ popup }}{% endif %}" alt="{{ heading_title }}" width="520" height="520" fetchpriority="high" data-gallery-main data-base="{{ popup }}">
               {% if not p.no_photo %}<button class="gallery__zoom" type="button" aria-label="Збільшити фото" data-gallery-zoom><svg class="icon icon--zoom" aria-hidden="true"><use href="#i-zoom"></use></svg></button>{% endif %}{% endif %}
             </div>
           </div>
@@ -64,6 +64,29 @@
                 {% if v.active %}<span class="pill is-active" aria-current="true"><span>{{ v.text }}</span></span>{% else %}<a class="pill{% if not v.stock %} is-out{% endif %}" href="{{ v.href }}"{% if not v.stock %} title="Немає в наявності"{% endif %} data-volume><span>{{ v.text }}</span></a>{% endif %}{% endfor %}{% else %}
                 <span class="pill is-active"><span>{{ p.volume_text }}</span></span>{% endif %}
               </div>
+            </div>{% endif %}
+
+            {% if p.shades %}{% set s = p.shades %}
+            <div class="option">
+              <div class="option__label" id="shade-label">Відтінок: <span class="option__value">{{ s.now.name }}</span></div>
+              <div class="shade-select" data-shade-select>
+                <button class="shade-select__btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="shade-label{% if s.now.total %} shade-price{% endif %}" data-shade-toggle>
+                  {% if s.images %}<img class="shade-select__img" src="{{ s.now.image }}" alt="" width="35" height="35">{% endif %}
+                  <span class="shade-select__name">{{ s.now.name }}</span>
+                  {% if s.now.total %}<b class="shade-select__price" id="shade-price">{{ s.now.total }}</b>{% endif %}
+                  <svg class="icon icon--chevron-sel shade-select__chevron" aria-hidden="true"><use href="#i-chevron-sel"></use></svg>
+                </button>
+                <div class="shade-select__drop" hidden data-shade-drop>{% if s.many %}
+                  <input class="shade-select__find" type="search" placeholder="Номер відтінку" aria-label="Знайти відтінок за номером" autocomplete="off" data-shade-find>{% endif %}
+                  <div class="shade-select__list" role="listbox" aria-labelledby="shade-label" tabindex="-1" data-shade-list>{% for item in s.list %}
+                    <a class="shade-select__option{% if item.active %} is-selected{% endif %}" role="option" id="shade-opt-{{ item.product_id }}" aria-selected="{% if item.active %}true{% else %}false{% endif %}" href="{{ item.href }}" tabindex="-1" data-name="{{ item.name }}">{% if s.images %}<img src="{{ item.image }}" alt="" width="35" height="35" loading="lazy">{% endif %}<span>{{ item.name }}</span>{% if item.total %}<b>{{ item.total }}</b>{% endif %}</a>{% endfor %}
+                  </div>
+                </div>
+              </div>
+              {% if s.dots %}<div class="swatches">{% for item in s.dots %}
+                {% if item.active %}<span class="swatch is-active" aria-current="true"><img src="{{ item.image }}" alt="Відтінок {{ item.name }}" width="36" height="36"></span>{% else %}<a class="swatch" href="{{ item.href }}" aria-label="Відтінок {{ item.name }}"><img src="{{ item.image }}" alt="" width="36" height="36"></a>{% endif %}{% endfor %}{% if s.more %}
+                <button class="swatch swatch--more" type="button" data-shade-more aria-label="Показати всі: {{ s.count }}">+{{ s.more }}</button>{% endif %}
+              </div>{% endif %}
             </div>{% endif %}
 
             {% for option in options %}{% if option.type == 'radio' or option.type == 'select' or option.type == 'image' %}{% if option.product_option_value and (option.is_shade or option.with_images) %}{% set now = option.product_option_value[0] %}

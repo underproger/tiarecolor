@@ -2,7 +2,7 @@
 <modification>
   <name>Tiarecolor — оптова ціна разом з акцією, мінімальна сума для цін майстра, пошук за брендом і артикулом, листи в оформленні сайту</name>
   <code>tiarecolor_cart</code>
-  <version>1.7</version>
+  <version>1.8</version>
   <author>Tiarecolor</author>
   <link></link>
   <!--
@@ -13,7 +13,8 @@
     а тут він переноситься в HTML-частину листа і додається текстова версія (system/library/tiarecolor/mail.php).
     Пошук: кожне слово запиту шукається в назві, тегах, артикулі, моделі й бренді товару (OpenCart шукає лише в назві, тож
     «шампунь fanola» не знаходив товари, у назві яких бренду немає). Описки й іншу мову виправляє model/extension/tiarecolor/search.php.
-    Каталог: об'єми одного товару показуються однією карткою, об'єм вибирають на ній; товари без ціни стоять після решти.
+    Каталог: кожен об'єм і відтінок — своя картка (об'єми однією карткою — за бажанням, у налаштуваннях теми); товари без ціни стоять
+    після решти, відтінки — за номером: 1/0, 2/2 … 10/1.
     Після завантаження файлу: Розширення → Модифікатори → «Оновити».
   -->
   <file path="system/library/cart/cart.php">
@@ -77,18 +78,19 @@
     <operation>
       <search index="0"><![CDATA[$product_data = array();]]></search>
       <add position="before"><![CDATA[
-		// Tiarecolor: товари без ціни («Ціна за запитом») — після решти, хоч би яке сортування
+		// Tiarecolor: товари без ціни — після решти, хоч би яке сортування; відтінки — за номером
 		$tc_order = strrpos($sql, ' ORDER BY ');
 
 		if ($tc_order !== false) {
-			$sql = substr($sql, 0, $tc_order) . ' ORDER BY (p.price <= 0), ' . substr($sql, $tc_order + 10);
+			$this->load->model('extension/tiarecolor/theme');
+			$sql = substr($sql, 0, $tc_order) . ' ORDER BY (p.price <= 0), ' . $this->model_extension_tiarecolor_theme->nameOrder(substr($sql, $tc_order + 10));
 		}
 ]]></add>
     </operation>
     <operation>
       <search><![CDATA[$sql .= " LEFT JOIN " . DB_PREFIX . "product_description pd ON (p.product_id = pd.product_id)]]></search>
       <add position="after"><![CDATA[
-		// Tiarecolor: об'єми одного товару — однією карткою, також у пошуку (вимикається в налаштуваннях теми)
+		// Tiarecolor: об'єми одного товару — однією карткою, якщо так вибрано в налаштуваннях теми
 		if (is_file(DIR_APPLICATION . 'model/extension/tiarecolor/theme.php')) {
 			$this->load->model('extension/tiarecolor/theme');
 			$sql .= $this->model_extension_tiarecolor_theme->oneVolumeSql($data);

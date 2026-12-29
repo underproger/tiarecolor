@@ -117,7 +117,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 	private function updates() {
 		require_once(DIR_SYSTEM . 'library/tiarecolor/updates.php');
 
-		return new TiarecolorUpdates($this->db);
+		return new TiarecolorUpdates($this->registry);
 	}
 
 	public function update() {
@@ -129,6 +129,8 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			} else {
 				@set_time_limit(300);
 				$updates = $this->updates();
+				$this->load->model('extension/module/tiarecolor');
+				$this->model_extension_module_tiarecolor->productTable();
 
 				try {
 					foreach ($updates->pending() as $number => $title) {
@@ -141,6 +143,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 				}
 
 				$this->cache->delete('product');
+				$this->cache->delete('seopro');
 			}
 		}
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Для «Установника розширень»: він не змінює system/tiarecolor.ocmod.xml, тому правка 1.8 іде окремим модифікатором.
+     Коли на сайті вже стоїть tiarecolor.ocmod.xml версії 1.8, цей модифікатор нічого не робить, і його можна видалити. -->
+<modification>
+  <name>Tiarecolor: відтінки в каталозі за номером (1/0, 2/2 … 10/1)</name>
+  <code>tiarecolor_shade_order</code>
+  <version>1.0</version>
+  <author>Tiarecolor</author>
+  <link></link>
+  <file path="catalog/model/catalog/product.php">
+    <operation error="skip">
+      <search><![CDATA[$sql = substr($sql, 0, $tc_order) . ' ORDER BY (p.price <= 0), ' . substr($sql, $tc_order + 10);]]></search>
+      <add position="replace"><![CDATA[$this->load->model('extension/tiarecolor/theme');
+			$sql = substr($sql, 0, $tc_order) . ' ORDER BY (p.price <= 0), ' . $this->model_extension_tiarecolor_theme->nameOrder(substr($sql, $tc_order + 10));]]></add>
+    </operation>
+  </file>
+</modification>

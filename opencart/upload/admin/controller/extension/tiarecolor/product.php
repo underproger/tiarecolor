@@ -3,7 +3,8 @@
  * Tiarecolor — поля теми у формі товару (викликається подіями модуля extension/module/tiarecolor):
  *   вкладка «Загальне» — «Короткий опис», «Спосіб застосування», «Склад INCI», «Інструкція»: на сайті це вкладки товару.
  *     Зберігаються як атрибути групи «Вкладки товару» — на вкладці «Атрибути» вони більше не показуються, щоб не плутатись;
- *   вкладка «Дані» — «Рекомендована ціна продажу» (для майстрів) і «Група об'ємів»;
+ *   вкладка «Дані» — «Рекомендована ціна продажу» (для майстрів), «Відтінок» і «Група об'ємів»;
+ *   вкладка «Зображення» — у товару з відтінком: «Фото відтінку» і «Колір для кружечка»;
  *   після збереження характеристики товару стають значеннями фільтрів каталогу (OCFilter).
  */
 class ControllerExtensionTiarecolorProduct extends Controller {
@@ -137,22 +138,27 @@ class ControllerExtensionTiarecolorProduct extends Controller {
 	}
 
 	private function dataFields($output, $product_id) {
-		$rrp = '';
-		$variant = '';
+		$rrp = $variant = $shade = $photo = $tile = '';
 
 		if ($product_id) {
 			$this->table();
-			$row = $this->db->query("SELECT * FROM `" . DB_PREFIX . "tiarecolor_product` WHERE product_id = '" . $product_id . "'")->row;
+			$row = $this->db->query("SELECT tp.*, u.image AS photo FROM `" . DB_PREFIX . "tiarecolor_product` tp LEFT JOIN `" . DB_PREFIX . "tiarecolor_unit` u ON (u.product_id = tp.product_id AND u.option_value_id = '0') WHERE tp.product_id = '" . $product_id . "'")->row;
 
 			if ($row) {
 				$rrp = (float)$row['rrp'] > 0 ? rtrim(rtrim($row['rrp'], '0'), '.') : '';
 				$variant = $row['variant'];
+				$shade = $row['shade'];
+				$photo = (string)$row['photo'];
+				$tile = $row['tile'];
 			}
 		}
 
 		if (isset($this->request->post['tc_rrp'])) {
 			$rrp = (string)$this->request->post['tc_rrp'];
-			$variant = isset($this->request->post['tc_variant']) ? (string)$this->request->post['tc_variant'] : '';
+
+			foreach (array('variant', 'shade', 'photo', 'tile') as $key) {
+				$$key = isset($this->request->post['tc_' . $key]) ? (string)$this->request->post['tc_' . $key] : '';
+			}
 		}
 
 		$e = function ($value) {
@@ -164,10 +170,39 @@ class ControllerExtensionTiarecolorProduct extends Controller {
 
 		// після «Ціна»
 		$output = $this->insert($output, 'id="input-price"', $group('input-tc-rrp', 'Рекомендована ціна продажу', 'tc_rrp', $rrp, 'порожньо — роздрібна ціна', 'Тема Tiarecolor: бачать лише майстри в картці товару — «Рекомендована ціна продажу». Порожньо — показується звичайна (роздрібна) ціна товару.'));
-		// після «Модель»
+		// після «Модель»: «Відтінок», під ним «Група об'ємів»
 		$output = $this->insert($output, 'id="input-model"', $group('input-tc-variant', "Група об'ємів", 'tc_variant', $variant, 'наприклад, argan-shampoo', "Щоб на сторінці товару можна було вибрати інший об'єм. Зазвичай заповнювати не треба: товари одного бренду з однаковою назвою й різним об'ємом («Шампунь …, 350 мл» і «Шампунь …, 1000 мл») поєднуються самі. Якщо назви різні — впишіть цим товарам однаковий код."));
+		$output = $this->insert($output, 'id="input-model"', $group('input-tc-shade', 'Відтінок', 'tc_shade', $shade, 'наприклад, 7.4', 'Лише для фарб, тонерів і кольорових масок. Кожен відтінок — окремий товар, а на його сторінці видно всі відтінки: вибір відтінку відкриває сторінку його товару. Поєднуються вони самі, якщо решта назви й об\'єм однакові: «Фарба X 7.4, 100 мл» і «Фарба X 7.43, 100 мл».'));
 
-		return $output;
+		return $this->imageFields($output, array(
+			'photo' => array('Фото відтінку', $photo, 'Пасмо або упаковка саме цього відтінку, якщо головне фото — спільне для всіх відтінків. Показується в кружечку відтінку й на сторінці товару.'),
+			'tile'  => array('Колір для кружечка', $tile, 'Необов\'язково: картинка кольору, якщо на фото його не видно.')
+		), $shade !== '');
+	}
+
+	/* вкладка «Зображення»: фото відтінку й колір — під головним фото; видно, коли заповнено «Відтінок» */
+	private function imageFields($output, $fields, $visible) {
+		$at = strpos($output, 'id="input-image"');
+		$end = $at === false ? false : strpos($output, '</tbody>', $at);
+
+		if ($end === false) {
+			return $output;
+		}
+
+		$this->load->model('tool/image');
+		$empty = $this->model_tool_image->resize('no_image.png', 100, 100);
+		$html = '';
+
+		foreach ($fields as $key => $field) {
+			$thumb = $field[1] !== '' && is_file(DIR_IMAGE . html_entity_decode($field[1], ENT_QUOTES, 'UTF-8')) ? $this->model_tool_image->resize(html_entity_decode($field[1], ENT_QUOTES, 'UTF-8'), 100, 100) : $empty;
+			$value = htmlspecialchars(html_entity_decode($field[1], ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+			$html .= '<tr class="tc-shade-row"' . ($visible ? '' : ' style="display:none"') . '><td class="text-left"><b>' . $field[0] . '</b><p class="help-block">' . $field[2] . '</p><a href="" id="thumb-tc-' . $key . '" data-toggle="image" class="img-thumbnail"><img src="' . $thumb . '" alt="" title="" data-placeholder="' . $empty . '" /></a><input type="hidden" name="tc_' . $key . '" value="' . $value . '" id="input-tc-' . $key . '" /></td></tr>';
+		}
+
+		$script = '<script>$(document).on("input change", "#input-tc-shade", function() { $(".tc-shade-row").toggle($.trim(this.value) !== ""); });</script>';
+		$output = substr($output, 0, $end) . $html . substr($output, $end);
+
+		return strpos($output, '</body>') !== false ? str_replace('</body>', $script . '</body>', $output) : $output . $script;
 	}
 
 	/* група полів одразу після тієї, де стоїть $anchor */
@@ -207,9 +242,12 @@ class ControllerExtensionTiarecolorProduct extends Controller {
 		}
 
 		$rrp = max(0, (float)str_replace(array(',', ' ', "\xc2\xa0"), array('.', '', ''), (string)$this->request->post['tc_rrp']));
-		$variant = isset($this->request->post['tc_variant']) ? utf8_substr(trim((string)$this->request->post['tc_variant']), 0, 64) : '';
+		$text = function ($key, $max) {
+			return utf8_substr(trim(isset($this->request->post[$key]) ? (string)$this->request->post[$key] : ''), 0, $max);
+		};
+		$set = "rrp = '" . $rrp . "', variant = '" . $this->db->escape($text('tc_variant', 64)) . "', shade = '" . $this->db->escape(preg_replace('/\s+/u', ' ', $text('tc_shade', 128))) . "', tile = '" . $this->db->escape(html_entity_decode($text('tc_tile', 255), ENT_QUOTES, 'UTF-8')) . "'";
 
-		$this->db->query("INSERT INTO `" . DB_PREFIX . "tiarecolor_product` SET product_id = '" . $product_id . "', rrp = '" . $rrp . "', variant = '" . $this->db->escape($variant) . "' ON DUPLICATE KEY UPDATE rrp = '" . $rrp . "', variant = '" . $this->db->escape($variant) . "'");
+		$this->db->query("INSERT INTO `" . DB_PREFIX . "tiarecolor_product` SET product_id = '" . $product_id . "', " . $set . " ON DUPLICATE KEY UPDATE " . $set);
 
 		if (isset($this->request->post['tc_tabs']) && is_array($this->request->post['tc_tabs'])) {
 			$this->saveTabs($product_id, $this->request->post['tc_tabs']);
@@ -218,6 +256,7 @@ class ControllerExtensionTiarecolorProduct extends Controller {
 		// характеристики товару → фільтри каталогу (OCFilter), як після завантаження з Excel
 		require_once DIR_SYSTEM . 'library/tiarecolor/units.php';
 		$units = new TiarecolorUnits($this->registry);
+		$units->save($product_id, 0, array('image' => html_entity_decode($text('tc_photo', 255), ENT_QUOTES, 'UTF-8')));
 		$units->filters(array($product_id));
 
 		$this->model_extension_module_tiarecolor->clearLists();

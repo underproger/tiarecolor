@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026122903';
+		$tc['ver'] = '2026122904';
 		$tc['stock_checkout'] = (bool)$this->config->get('config_stock_checkout');
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
@@ -772,12 +772,18 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$p['volumes'][] = $row + array('stock' => (int)$other['quantity'] > 0);
 			}
 		}
+		$p['shades'] = $this->shades($product_id);
 		$p['wholesale'] = !empty($data['discounts']) ? $data['discounts'][0] : null;
 		$p['free_shipping'] = $m->freeShipping() > 0 ? $m->money($m->freeShipping()) : '';
 		$p['review_access'] = $this->reviewAccess($product_id);
 
 		// характеристики → дві колонки; група «Вкладки товару» → окремі блоки (короткий опис під назвою, спосіб застосування, склад, інструкція)
 		$specs = array(array('name' => 'Бренд', 'text' => $info['manufacturer']));
+
+		if ($p['shades']) {
+			$specs[] = array('name' => 'Відтінок', 'text' => $p['shades']['now']['name']);
+		}
+
 		$tabs = array('usage' => '', 'ingredients' => '', 'manual' => '', 'volume' => '', 'lead' => '');
 
 		foreach ($data['attribute_groups'] as $group) {
@@ -869,6 +875,12 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		$p['shade'] = null;
+		$own = $p['shades'] ? $m->shadePhoto($product_id, $info['image']) : '';
+
+		// головне фото — спільна коробка, а фото цього відтінку — мініатюрою; вибрали відтінок на сторінці іншого — одразу його фото
+		if ($own !== '') {
+			$p['shade'] = array('thumb' => $this->model_tool_image->resize($own, 132, 132), 'full' => $this->shadeImage($own), 'name' => $p['shades']['now']['name'], 'first' => true, 'active' => $this->fromShade($p['shades']['list']));
+		}
 
 		foreach ($data['options'] as &$option) {
 			$with = 0;
@@ -937,7 +949,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				}
 
 				if ($value['full'] !== '' && !$p['shade']) {
-					$p['shade'] = array('thumb' => $value['photo'], 'full' => $value['full'], 'name' => $value['name'], 'first' => !$i);
+					$p['shade'] = array('thumb' => $value['photo'], 'full' => $value['full'], 'name' => $value['name'], 'first' => !$i, 'active' => false);
 				}
 
 				if (!$i && $option['is_shade']) {
@@ -1016,6 +1028,86 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$data['tc'] = $tc;
 		$data['p'] = $p;
+	}
+
+	/* Відтінки, кожен — окремий товар: список і кружечки на сторінці товару ведуть на сторінку відтінку. Товар без відтінку — null */
+	private function shades($product_id) {
+		$m = $this->model_extension_tiarecolor_theme;
+		$list = $m->shades($product_id);
+		$now = 0;
+		$photos = array();   // відтінки з фото й поточний — з них кружечки
+
+		if (!$list) {
+			return null;
+		}
+
+		$this->load->model('tool/image');
+
+		foreach ($list as $i => &$shade) {
+			$image = '';
+
+			foreach (array($shade['tile'], $shade['photo']) as $file) {
+				if ($image === '' && (string)$file !== '' && is_file(DIR_IMAGE . $file)) {
+					$image = $this->model_tool_image->resize($file, 96, 96);
+				}
+			}
+
+			$now = $shade['active'] ? $i : $now;
+
+			if ($image !== '' || $shade['active']) {
+				$photos[] = $i;
+			}
+
+			$shade['image'] = $image;
+			$shade['total'] = $m->showPrice() && $shade['price'] > 0 ? $m->money($shade['special'] > 0 && $shade['special'] < $shade['price'] ? $shade['special'] : $shade['price'], $shade['tax_class_id']) : '';
+		}
+
+		unset($shade);
+
+		$with = count(array_filter(array_column($list, 'image'), 'strlen')) > 0;
+		$many = count($list) > 12;   // довга палітра — з пошуком за номером, а кружечків п'ять: поточний і сусідні
+		$dots = $with ? array_keys($list) : array();
+
+		if ($with && $many) {
+			$dots = array_slice($photos, max(0, min(array_search($now, $photos) - 2, count($photos) - 5)), 5);
+		}
+
+		foreach ($list as &$shade) {
+			if ($with && $shade['image'] === '') {
+				$shade['image'] = $this->model_tool_image->resize($m->noPhoto(), 96, 96);
+			}
+		}
+
+		unset($shade);
+
+		return array(
+			'list'   => $list,
+			'now'    => $list[$now],
+			'images' => $with,
+			'many'   => $many,
+			'count'  => count($list) . ' ' . $m->plural(count($list), 'відтінок', 'відтінки', 'відтінків'),
+			'dots'   => array_map(function ($i) use ($list) { return $list[$i]; }, $dots),
+			'more'   => $dots ? count($list) - count($dots) : 0
+		);
+	}
+
+	/* Чи відкрили сторінку кліком по відтінку на сторінці іншого відтінку цього ж товару */
+	private function fromShade($list) {
+		$place = function ($url) {
+			$url = parse_url(html_entity_decode((string)$url, ENT_QUOTES, 'UTF-8'));
+			parse_str(isset($url['query']) ? $url['query'] : '', $query);
+
+			return (isset($url['path']) ? rtrim($url['path'], '/') : '') . (isset($query['product_id']) ? '?' . (int)$query['product_id'] : '');
+		};
+		$from = $place(isset($this->request->server['HTTP_REFERER']) ? $this->request->server['HTTP_REFERER'] : '');
+
+		foreach ($list as $shade) {
+			if (!$shade['active'] && $from !== '' && $place($shade['href']) === $from) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/* Фото відтінку для галереї: до 1200×1200, маленькі оригінали не розтягуємо */

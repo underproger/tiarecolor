@@ -17,6 +17,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 	private static $volume_map = null;
 	private static $volume_groups = null;
 	private static $volume_hidden = array();
+	private static $fields = null;
+	private static $shade_map = null;
 	private static $retail_group = null;
 	private static $units_ready = null;
 	private static $units = array();
@@ -592,9 +594,40 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return number_format($value, $value == floor($value) ? 0 : 2, ',', "\xc2\xa0");
 	}
 
-	/* ---------- Об'єми: той самий товар у різних упаковках — окремі товари (свій артикул, ціна, залишок), пов'язані між собою ----------
-	   Пов'язуються самі: той самий бренд і та сама назва без об'єму («…, 350 мл» / «…, 1000 мл»). Якщо назви різні —
-	   однаковий код у полі товару «Група об'ємів». */
+	/* ---------- Об'єми й відтінки: кожен — окремий товар (своя сторінка, артикул, ціна, залишок), пов'язані між собою ----------
+	   Об'єми пов'язуються самі: той самий бренд і та сама назва без об'єму («…, 350 мл» / «…, 1000 мл»).
+	   Відтінки — так само, за полем товару «Відтінок»: решта назви й об'єм однакові («Фарба X 7.4, 100 мл» / «Фарба X 7.43, 100 мл»).
+	   Якщо назви різні — однаковий код у полі товару «Група товарів». */
+	/** Поля теми в товарах: product_id → array(variant — група, shade — відтінок, tile — колір для кружечка, photo — фото відтінку) */
+	private function fields($product_id) {
+		if (self::$fields === null) {
+			self::$fields = array();
+
+			$table = DB_PREFIX . 'tiarecolor_product';
+
+			try {
+				// колонки «Відтінок» ще немає: нові файли вже на сайті, а дані не оновлено
+				$ready = $this->db->query("SHOW COLUMNS FROM `" . $table . "` LIKE 'shade'")->num_rows;
+				$sql = $ready
+					? "SELECT tp.product_id, tp.variant, tp.shade, tp.tile, u.image AS photo FROM `" . $table . "` tp LEFT JOIN `" . DB_PREFIX . "tiarecolor_unit` u ON (u.product_id = tp.product_id AND u.option_value_id = '0') WHERE tp.variant <> '' OR tp.shade <> ''"
+					: "SELECT product_id, variant, '' AS shade, '' AS tile, '' AS photo FROM `" . $table . "` WHERE variant <> ''";
+
+				foreach ($this->db->query($sql)->rows as $row) {
+					self::$fields[(int)$row['product_id']] = array('variant' => $row['variant'], 'shade' => $row['shade'], 'tile' => $row['tile'], 'photo' => (string)$row['photo']);
+				}
+			} catch (Exception $e) {
+				// таблиці ще немає (не виконано update-13) — лишаються назви
+			}
+		}
+
+		return isset(self::$fields[(int)$product_id]) ? self::$fields[(int)$product_id] : array('variant' => '', 'shade' => '', 'tile' => '', 'photo' => '');
+	}
+
+	/* Текст для порівняння назв: без розділових знаків і регістру */
+	private function nameKey($name) {
+		return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', utf8_strtolower(html_entity_decode($name, ENT_QUOTES, 'UTF-8'))));
+	}
+
 	/** «Шампунь X, 350 мл» → ['Шампунь X', '350 мл', 350]; без об'єму в назві — [назва, '', 0] */
 	public function splitName($name) {
 		$plain = html_entity_decode((string)$name, ENT_QUOTES, 'UTF-8');
@@ -696,21 +729,11 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		$language_id = (int)$this->config->get('config_language_id');
-		$key = 'product.tcvol18.' . (int)$this->config->get('config_store_id') . '.' . $language_id . '.' . $this->productsMark();
+		$key = 'product.tcvol20.' . (int)$this->config->get('config_store_id') . '.' . $language_id . '.' . $this->productsMark();
 		$map = $this->cache->get($key);
 
 		if (is_array($map)) {
 			return self::$volume_map = $map;
-		}
-
-		$variants = array();
-
-		try {
-			foreach ($this->db->query("SELECT product_id, variant FROM `" . DB_PREFIX . "tiarecolor_product` WHERE variant <> ''")->rows as $row) {
-				$variants[(int)$row['product_id']] = $row['variant'];
-			}
-		} catch (Exception $e) {
-			// поля ще немає (не виконано update-13) — лишаються назви
 		}
 
 		$volumes = array();
@@ -737,10 +760,11 @@ class ModelExtensionTiarecolorTheme extends Model {
 			}
 
 			$map[$id] = array($split[1], array());
-			$name = isset($variants[$id])
-				? 'v:' . utf8_strtolower(trim($variants[$id]))
-				: 'n:' . (int)$row['manufacturer_id'] . ':' . preg_replace('/[^\p{L}\p{N}]+/u', ' ', utf8_strtolower(html_entity_decode($split[0], ENT_QUOTES, 'UTF-8')));
-			$groups[trim($name)][] = array($id, $split[1], $split[2]);
+			$fields = $this->fields($id);
+			$name = $fields['variant'] !== ''
+				? 'v:' . utf8_strtolower(trim($fields['variant'])) . '|' . $this->nameKey($fields['shade'])
+				: 'n:' . (int)$row['manufacturer_id'] . ':' . $this->nameKey($split[0]);
+			$groups[$name][] = array($id, $split[1], $split[2]);
 		}
 
 		foreach ($groups as $items) {
@@ -782,6 +806,101 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return self::$volume_map = $map;
 	}
 
+	/* Відтінки: array(товар → група, група → [[product_id, відтінок, колір, фото], …] за номером відтінку) */
+	private function shadeMap() {
+		if (self::$shade_map !== null) {
+			return self::$shade_map;
+		}
+
+		$this->fields(0);
+		$ids = array_keys(array_filter(self::$fields, function ($row) { return $row['shade'] !== ''; }));
+		self::$shade_map = array(array(), array());
+
+		if (!$ids) {
+			return self::$shade_map;
+		}
+
+		require_once(DIR_SYSTEM . 'library/tiarecolor/units.php');
+		$groups = array();
+
+		foreach ($this->db->query("SELECT p.product_id, p.manufacturer_id, p.image, pd.name FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . (int)$this->config->get('config_language_id') . "') JOIN " . DB_PREFIX . "product_to_store p2s ON (p2s.product_id = p.product_id AND p2s.store_id = '" . (int)$this->config->get('config_store_id') . "') WHERE p.status = '1' AND p.date_available <= NOW() AND p.product_id IN (" . implode(',', $ids) . ") ORDER BY p.product_id")->rows as $row) {
+			$id = (int)$row['product_id'];
+			$fields = self::$fields[$id];
+			$shade = html_entity_decode($fields['shade'], ENT_QUOTES, 'UTF-8');
+			$split = $this->splitName($row['name']);
+			$base = html_entity_decode($split[0], ENT_QUOTES, 'UTF-8');
+			$family = TiarecolorUnits::withoutShade($base, $shade);
+			$name = $fields['variant'] !== '' ? 'v:' . utf8_strtolower(trim($fields['variant'])) : 'n:' . (int)$row['manufacturer_id'] . ':' . $this->nameKey($family !== null ? $family : $base);
+			$groups[$name . '|' . $this->volume($id)][] = array($id, $shade, $fields['tile'], $fields['photo'], TiarecolorUnits::shadeOrder($shade), (string)$row['image']);
+		}
+
+		foreach ($groups as $key => $items) {
+			usort($items, function ($a, $b) { return $a[4] - $b[4] ?: $a[0] - $b[0]; });
+			$same = array_count_values(array_column($items, 5));
+
+			// окремого фото відтінку немає — годиться головне фото товару, якщо воно не спільне з іншими відтінками
+			foreach ($items as &$item) {
+				$item[3] = $item[3] !== '' || $same[$item[5]] > 1 ? $item[3] : $item[5];
+			}
+
+			unset($item);
+			self::$shade_map[1][$key] = $items;
+
+			foreach ($items as $item) {
+				self::$shade_map[0][$item[0]] = $key;
+			}
+		}
+
+		return self::$shade_map;
+	}
+
+	/**
+	 * Відтінки товару, кожен — окремий товар: [[product_id, name, href, active, tile, photo, price, special, tax_class_id, stock], …].
+	 * Ціни — для групи того, хто дивиться, як у товару. Товар без відтінку — порожній список.
+	 */
+	public function shades($product_id) {
+		list($keys, $groups) = $this->shadeMap();
+		$product_id = (int)$product_id;
+
+		if (!isset($keys[$product_id])) {
+			return array();
+		}
+
+		$out = $prices = array();
+		$group = (int)$this->config->get('config_customer_group_id');
+		$now = "((x.date_start = '0000-00-00' OR x.date_start < NOW()) AND (x.date_end = '0000-00-00' OR x.date_end > NOW()))";
+
+		foreach ($this->db->query("SELECT p.product_id, p.price, p.quantity, p.tax_class_id, (SELECT x.price FROM " . DB_PREFIX . "product_discount x WHERE x.product_id = p.product_id AND x.customer_group_id = '" . $group . "' AND x.quantity = '1' AND " . $now . " ORDER BY x.priority, x.price LIMIT 1) AS discount, (SELECT x.price FROM " . DB_PREFIX . "product_special x WHERE x.product_id = p.product_id AND x.customer_group_id = '" . $group . "' AND " . $now . " ORDER BY x.priority, x.price LIMIT 1) AS special FROM " . DB_PREFIX . "product p WHERE p.product_id IN (" . implode(',', array_column($groups[$keys[$product_id]], 0)) . ")")->rows as $row) {
+			$prices[(int)$row['product_id']] = $row;
+		}
+
+		foreach ($groups[$keys[$product_id]] as $item) {
+			$row = $prices[$item[0]];
+
+			$out[] = array(
+				'product_id'   => $item[0],
+				'name'         => htmlspecialchars($item[1], ENT_QUOTES, 'UTF-8'),
+				'href'         => $this->url->link('product/product', 'product_id=' . $item[0]),
+				'active'       => $item[0] == $product_id,
+				'tile'         => $item[2],
+				'photo'        => $item[3],
+				'price'        => (float)($row['discount'] ? $row['discount'] : $row['price']),
+				'special'      => (float)$row['special'],
+				'tax_class_id' => $row['tax_class_id'],
+				'stock'        => (int)$row['quantity'] > 0
+			);
+		}
+
+		return $out;
+	}
+
+	/** Фото саме цього відтінку (пасмо, туба), якщо головне фото товару — інше (спільна коробка); інакше порожньо */
+	public function shadePhoto($product_id, $image) {
+		$photo = $this->fields($product_id)['photo'];
+
+		return $photo !== '' && $photo !== (string)$image && is_file(DIR_IMAGE . $photo) ? $photo : '';
+	}
+
 	/** Об'єм товару текстом («350 мл») або порожньо */
 	public function volume($product_id) {
 		$map = $this->volumeMap();
@@ -816,9 +935,11 @@ class ModelExtensionTiarecolorTheme extends Model {
 			return '';
 		}
 
-		// номер відтінку шукаємо з початку: «7.4» — це 7.4 і 7.43, але не 17.4
+		// номер відтінку в назві пишуть по-різному: «7.4» знаходить і «7/4», «7/43»
+		$sql = preg_match('/^(\d{1,2})[.,\/](\d{1,4})$/', $word, $m) ? " OR pd.name LIKE '% " . $m[1] . "/" . $m[2] . "%' OR pd.name LIKE '% " . $m[1] . "." . $m[2] . "%'" : '';
+		// відтінки-опції: номер шукаємо з початку — «7.4» це 7.4 і 7.43, але не 17.4
 		$shade = preg_match('/^\d+(?:[.,\/\-]\d+)*$/', $word) ? $word . '%' : '%' . $word . '%';
-		$sql = " OR p.product_id IN (SELECT tcv.product_id FROM " . DB_PREFIX . "product_option_value tcv JOIN " . DB_PREFIX . "option_value_description tcd ON (tcd.option_value_id = tcv.option_value_id AND tcd.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE tcd.name LIKE '" . $shade . "')";
+		$sql .= " OR p.product_id IN (SELECT tcv.product_id FROM " . DB_PREFIX . "product_option_value tcv JOIN " . DB_PREFIX . "option_value_description tcd ON (tcd.option_value_id = tcv.option_value_id AND tcd.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE tcd.name LIKE '" . $shade . "')";
 
 		if ($number && $number < 4) {
 			return $sql;
@@ -948,6 +1069,22 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		return self::$volume_hidden[$key];
+	}
+
+	/**
+	 * Порядок товарів за назвою (catalog/model/catalog/product.php через tiarecolor.ocmod.xml): відтінки — за номером, тобто 9/1 перед 10/1.
+	 * Для порівняння рівень з однієї цифри доповнюється нулем: «Фарба X 7/4» → «Фарба X 07/4».
+	 */
+	public function nameOrder($order) {
+		static $name = null;
+
+		if ($name === null) {
+			$version = (string)$this->db->query("SELECT VERSION() AS version")->row['version'];
+			$maria = stripos($version, 'maria') !== false;
+			$name = version_compare($version, $maria ? '10.0.5' : '8.0.4', '>=') ? "REGEXP_REPLACE(LCASE(pd.name), '(^| )([0-9])([./][0-9])', '" . ($maria ? '\\\\1 0\\\\2\\\\3' : '$1 0$2$3') . "')" : '';
+		}
+
+		return $name === '' ? $order : str_replace('LCASE(pd.name)', $name, $order);
 	}
 
 	/**
@@ -1180,7 +1317,15 @@ class ModelExtensionTiarecolorTheme extends Model {
 			$volumes[] = array('product_id' => (int)$product['product_id'], 'text' => $volume, 'href' => '', 'active' => true);
 		}
 
-		$swatch = '';
+		// кружечок кольору: фото відтінку або його колір, коли на головному фото відтінку не видно (спільна коробка чи фото ще немає)
+		$fields = $this->fields($product['product_id']);
+		$circle = $this->shadePhoto($product['product_id'], $product['image']);
+
+		if ($circle === '' && $fields['tile'] !== '' && $fields['photo'] === '' && is_file(DIR_IMAGE . $fields['tile'])) {
+			$circle = $fields['tile'];
+		}
+
+		$swatch = $circle !== '' ? $this->model_tool_image->resize($circle, 80, 80) : '';
 		$shades = 0;
 		$from = false;   // відтінки коштують по-різному: на картці — «від …»
 
@@ -1249,10 +1394,26 @@ class ModelExtensionTiarecolorTheme extends Model {
 	}
 
 	/* ---------- Набори товарів для слайдерів ---------- */
+	/* «Новинки»: по одному з кожного товару — найменший об'єм і один відтінок, інакше поруч стояли б 350 і 1000 мл того самого шампуню */
 	public function latestIds($limit = 10) {
-		$this->load->model('catalog/product');
+		$volumes = $this->volumeMap();
+		list($shades) = $this->shadeMap();
+		$ids = array();
 
-		return array_keys($this->model_catalog_product->getProducts(array('sort' => 'p.date_added', 'order' => 'DESC', 'start' => 0, 'limit' => $limit)));
+		foreach ($this->db->query("SELECT p.product_id FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . (int)$this->config->get('config_language_id') . "') JOIN " . DB_PREFIX . "product_to_store p2s ON (p2s.product_id = p.product_id AND p2s.store_id = '" . (int)$this->config->get('config_store_id') . "') WHERE p.status = '1' AND p.date_available <= NOW() ORDER BY (p.price <= 0), p.date_added DESC, LCASE(pd.name) DESC")->rows as $row) {
+			$id = (int)$row['product_id'];
+			$group = isset($shades[$id]) ? $shades[$id] : $id;
+
+			if (empty($volumes[$id][2]) && !isset($ids[$group])) {
+				$ids[$group] = $id;
+			}
+
+			if (count($ids) >= $limit) {
+				break;
+			}
+		}
+
+		return array_values($ids);
 	}
 
 	public function specialIds($limit = 10) {

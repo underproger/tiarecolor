@@ -39,7 +39,7 @@ class ModelExtensionModuleTiarecolor extends Model {
 	}
 
 	/* ---------- Заявки майстрів ---------- */
-	// товар: рекомендована ціна продажу (для майстрів) і група об'ємів
+	// товар: рекомендована ціна продажу (для майстрів), група об'ємів і відтінків, відтінок і колір для кружечка
 	public function productTable() {
 		static $ready = false;
 
@@ -57,6 +57,11 @@ class ModelExtensionModuleTiarecolor extends Model {
 		// остання ціна, порахована із закупівлі: за нею видно, чи змінювали ціну вручну
 		if (!$this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "tiarecolor_product` LIKE 'price_calc'")->num_rows) {
 			$this->db->query("ALTER TABLE `" . DB_PREFIX . "tiarecolor_product` ADD COLUMN `price_calc` decimal(15,4) NOT NULL DEFAULT '0.0000', ADD COLUMN `master_calc` decimal(15,4) NOT NULL DEFAULT '0.0000'");
+		}
+
+		// кожен відтінок — окремий товар; tile — картинка кольору для кружечка, якщо фото товару для нього не годиться
+		if (!$this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "tiarecolor_product` LIKE 'shade'")->num_rows) {
+			$this->db->query("ALTER TABLE `" . DB_PREFIX . "tiarecolor_product` ADD COLUMN `shade` varchar(128) NOT NULL DEFAULT '', ADD COLUMN `tile` varchar(255) NOT NULL DEFAULT ''");
 		}
 
 		require_once(DIR_SYSTEM . 'library/tiarecolor/units.php');

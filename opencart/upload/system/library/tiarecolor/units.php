@@ -1,8 +1,10 @@
 <?php
 /**
- * Tiarecolor — торгові одиниці: товар або його відтінок зі своїм штрихкодом, ціною закупівлі й фото.
+ * Tiarecolor — торгові одиниці: товар зі своїм штрихкодом, ціною закупівлі й фото.
  *
- *   - таблиця tiarecolor_unit: товар + відтінок (0 — товар без відтінків) → штрихкод, закупівля в EUR, назва фото з таблиці, фото відтінку;
+ *   - кожен відтінок — окремий товар; відтінки одного товару поєднує поле «Відтінок» (tiarecolor_product.shade): решта назви в них однакова;
+ *   - таблиця tiarecolor_unit: товар (option_value_id = 0) → штрихкод, закупівля в EUR, назва фото з таблиці, фото відтінку.
+ *     Рядки з option_value_id > 0 — відтінки, які в адмінці додали опцією одного товару;
  *   - ціни в гривні: закупівля × курс × (1 + націнка). Ціна, яку змінили вручну, при перерахунку лишається;
  *   - фото з архіву впізнаються за штрихкодом, артикулом, назвою з колонки «Файл фото» або назвою товару;
  *   - фільтри каталогу (OCFilter) доповнюються характеристиками нових товарів.
@@ -160,6 +162,41 @@ class TiarecolorUnits {
 		}
 
 		return $this->values[$option_id][$key] = $id;
+	}
+
+	/** «Фарба X, 100 мл» → array('Фарба X', ', 100 мл'); об'єму в кінці назви немає — array(назва, '') */
+	public static function splitVolume($name) {
+		return preg_match('/^(.+?)(\s*,\s*\d+(?:[.,]\d+)?\s*(?:мл|л|гр|г|кг|шт|ml|l|g|kg)\.?)\s*$/iu', (string)$name, $m) ? array($m[1], $m[2]) : array(trim((string)$name), '');
+	}
+
+	/** Назва без відтінку, що стоїть у її кінці чи на початку: «Фарба X 7.4» і «7.4» → «Фарба X»; відтінку там немає — null */
+	public static function withoutShade($name, $shade) {
+		$shade = preg_quote(preg_replace('/\s+/u', ' ', trim((string)$shade)), '/');
+
+		foreach ($shade === '' ? array() : array('/^(.*\S)\s+' . $shade . '$/iu', '/^' . $shade . '\s+(\S.*)$/iu') as $pattern) {
+			if (preg_match($pattern, preg_replace('/\s+/u', ' ', trim((string)$name)), $m)) {
+				return rtrim($m[1], ' ,');
+			}
+		}
+
+		return null;
+	}
+
+	/** Назва товару-відтінку: «Фарба X, 100 мл» і «7.4» → «Фарба X 7.4, 100 мл»; відтінок уже в назві — без змін */
+	public static function shadeName($name, $shade) {
+		list($base, $volume) = self::splitVolume($name);
+		$shade = preg_replace('/\s+/u', ' ', trim((string)$shade));
+
+		return $shade === '' || self::withoutShade($base, $shade) !== null ? $base . $volume : $base . ' ' . $shade . $volume;
+	}
+
+	/** Адреса сторінки товару-відтінку: назву довгого товару скорочено, а відтінок і об'єм у кінці є завжди */
+	public static function shadeSlug($name, $shade) {
+		require_once(DIR_SYSTEM . 'library/tiarecolor/prose.php');
+		list($base, $volume) = self::splitVolume($name);
+		$family = self::withoutShade($base, $shade);
+
+		return trim(TiarecolorProse::slug($family !== null ? $family : $base) . '-' . TiarecolorProse::slug(trim($shade) . ' ' . $volume), '-');
 	}
 
 	/** Порядок відтінків: спершу за рівнем (1, 2 … 12), потім за тоном (0, 00, 01, 1, 10 …); назви без номера — в кінці */
@@ -617,7 +654,7 @@ class TiarecolorUnits {
 			return $this->index;
 		}
 
-		$index = array('photo' => array(), 'code' => array(), 'name' => array(), 'total' => array());
+		$index = array('photo' => array(), 'code' => array(), 'name' => array(), 'family' => array(), 'shade' => array());
 
 		foreach ($this->db->query("SELECT product_id, option_value_id, ean, photo FROM `" . DB_PREFIX . "tiarecolor_unit`")->rows as $row) {
 			$unit = array((int)$row['product_id'], (int)$row['option_value_id']);
@@ -629,11 +666,9 @@ class TiarecolorUnits {
 			if ($row['ean'] !== '') {
 				$index['code'][self::photoKey($row['ean'])] = $unit;
 			}
-
-			$index['total'][$unit[0]] = (isset($index['total'][$unit[0]]) ? $index['total'][$unit[0]] : 0) + 1;
 		}
 
-		foreach ($this->db->query("SELECT p.product_id, p.model, p.sku, p.ean, pd.name FROM `" . DB_PREFIX . "product` p JOIN `" . DB_PREFIX . "product_description` pd ON (pd.product_id = p.product_id AND pd.language_id = '" . $this->lang . "')")->rows as $row) {
+		foreach ($this->db->query("SELECT p.product_id, p.model, p.sku, p.ean, pd.name, tp.shade FROM `" . DB_PREFIX . "product` p JOIN `" . DB_PREFIX . "product_description` pd ON (pd.product_id = p.product_id AND pd.language_id = '" . $this->lang . "') LEFT JOIN `" . DB_PREFIX . "tiarecolor_product` tp ON (tp.product_id = p.product_id)")->rows as $row) {
 			$unit = array((int)$row['product_id'], 0);
 
 			foreach (array('model', 'sku', 'ean') as $field) {
@@ -644,7 +679,19 @@ class TiarecolorUnits {
 				}
 			}
 
-			$index['name'][self::photoKey(html_entity_decode($row['name'], ENT_QUOTES, 'UTF-8'))] = $unit;
+			$name = html_entity_decode($row['name'], ENT_QUOTES, 'UTF-8');
+			$index['name'][self::photoKey($name)] = $unit;
+
+			// назва без відтінку («Фарба X, 100 мл») — спільне фото всіх відтінків
+			if ((string)$row['shade'] !== '') {
+				$index['shade'][$unit[0]] = true;
+				list($base, $volume) = self::splitVolume($name);
+				$family = self::withoutShade($base, html_entity_decode($row['shade'], ENT_QUOTES, 'UTF-8'));
+
+				if ($family !== null) {
+					$index['family'][self::photoKey($family . $volume)][] = $unit;
+				}
+			}
 		}
 
 		return $this->index = $index;
@@ -671,6 +718,8 @@ class TiarecolorUnits {
 				$units = array($index['code'][$try]);
 			} elseif (isset($index['name'][$try])) {
 				$units = array($index['name'][$try]);
+			} elseif (isset($index['family'][$try])) {
+				$units = $index['family'][$try];
 			}
 
 			if ($units) {
@@ -706,6 +755,11 @@ class TiarecolorUnits {
 				$this->db->query("UPDATE `" . DB_PREFIX . "product` SET image = '" . $this->db->escape($path) . "' WHERE product_id = '" . (int)$product_id . "' AND image = ''");
 			} elseif ($extra > 1) {
 				$this->gallery($product_id, $path, $extra);
+			} elseif (count($products) == 1 && isset($index['shade'][$product_id])) {
+				// фото одного відтінку (пасмо, туба): на сторінці товару й у кружечку; спільне фото (коробка) лишається головним, якщо воно є
+				$now = $this->units($product_id);
+				$this->save($product_id, 0, array('image' => $path));
+				$this->db->query("UPDATE `" . DB_PREFIX . "product` SET image = '" . $this->db->escape($path) . "', date_modified = NOW() WHERE product_id = '" . (int)$product_id . "' AND image IN (''" . (isset($now[0]) && $now[0]['image'] !== '' ? ", '" . $this->db->escape($now[0]['image']) . "'" : '') . ")");
 			} else {
 				$this->db->query("UPDATE `" . DB_PREFIX . "product` SET image = '" . $this->db->escape($path) . "', date_modified = NOW() WHERE product_id = '" . (int)$product_id . "'");
 			}

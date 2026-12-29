@@ -43,8 +43,8 @@ class ModelExtensionTiarecolorSearch extends Model {
 			$text = str_replace(' ' . $from . ' ', ' ' . $to . ' ', $text);
 		}
 
-		// крапка між цифрами — частина номера відтінку («7.4»), решта розділових знаків ділить слова
-		$parts = preg_split('/(?:[\s,;:\/+()]|(?<!\d)\.|\.(?!\d))+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+		// крапка й риска між цифрами — частина номера відтінку («7.4», «7/4»), решта розділових знаків ділить слова
+		$parts = preg_split('/(?:[\s,;:+()]|(?<!\d)[.\/]|[.\/](?!\d))+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
 		$skip = array('для', 'з', 'із', 'зі', 'та', 'и', 'с', 'со', 'от', 'від', 'в', 'у', 'на', 'під', 'под', 'до', 'за', 'по', 'the', 'of', 'for', 'and', 'мл', 'ml', 'л', 'г');
 		$found = array();
 
@@ -53,7 +53,7 @@ class ModelExtensionTiarecolorSearch extends Model {
 				continue;
 			}
 
-			if (preg_match('/^\d+(?:[.\-]\d+)*$/', $word)) {
+			if (preg_match('/^\d+(?:[.\/\-]\d+)*$/', $word)) {
 				$match = $this->total($word) ? $word : '';   // номер відтінку, об'єм, штрихкод — або є, або ні: «схожих» чисел не буває
 			} else {
 				$match = $this->known($word) ? $word : $this->nearest($word);

@@ -5,6 +5,7 @@
  *   php tc-cli.php <папка сайту> photos <папка з фото або файл.zip>
  *   php tc-cli.php <папка сайту> prices <курс> <націнка роздріб %> [<націнка майстер %>] [<округлення>]
  *   php tc-cli.php <папка сайту> sql <файл.sql> — виконати SQL-оновлення (префікс oc_ замінюється на префікс сайту)
+ *   php tc-cli.php <папка сайту> update         — нові оновлення даних (те саме, що кнопка «Оновити дані» в налаштуваннях теми)
  *   php tc-cli.php <папка сайту> refresh        — модифікатори (OCMOD) і кеш
  *   php tc-cli.php <папка сайту> cache          — лише кеш
  */
@@ -104,8 +105,8 @@ if ($command === 'import') {
 		}
 	}
 } elseif ($command === 'photos') {
-	require_once(DIR_SYSTEM . 'library/tiarecolor/units.php');
-	$units = new TiarecolorUnits($registry);
+	$load->model('extension/module/tiarecolor_excel');
+	$units = $registry->get('model_extension_module_tiarecolor_excel')->units();
 	$ok = 0;
 	$list = array();
 
@@ -142,6 +143,19 @@ if ($command === 'import') {
 	}
 
 	echo basename($args[0]), ': запитів ', $done, "\n";
+} elseif ($command === 'update') {
+	require_once(DIR_SYSTEM . 'library/tiarecolor/updates.php');
+	$load->model('extension/module/tiarecolor');
+	$registry->get('model_extension_module_tiarecolor')->productTable();
+	$updates = new TiarecolorUpdates($registry);
+
+	foreach ($updates->pending() as $number => $title) {
+		$started = microtime(true);
+		$updates->run($number);
+		echo $title, ' — ', round(microtime(true) - $started, 1), " с\n";
+	}
+
+	$clean();
 } elseif ($command === 'refresh') {
 	require_once(DIR_APPLICATION . 'controller/marketplace/modification.php');
 	// список модифікаторів, який адмінка показує після оновлення, у консолі не потрібен

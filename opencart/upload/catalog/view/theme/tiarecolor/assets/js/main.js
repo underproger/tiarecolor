@@ -906,7 +906,8 @@
     if (rrp && full) rrp.textContent = full;
   }
 
-  /* ---------- Вибір відтінку (дропдаун + плашки); у довгому списку — пошук за номером ---------- */
+  /* ---------- Вибір відтінку (дропдаун + плашки); у довгому списку — пошук за номером ----------
+     Кожен відтінок — окремий товар: пункти списку й плашки — посилання на його сторінку. Відтінки-опції одного товару міняються на місці */
   $$('[data-shade-select]').forEach(function (box) {
     var option = box.closest('.option') || document;
     var btn = $('[data-shade-toggle]', box);
@@ -950,6 +951,7 @@
     }
     function select(i) {
       var o = options[i]; if (!o) return;
+      if (o.href) { if (!o.classList.contains('is-selected')) location.href = o.href; return; }
       options.forEach(function (x, k) {
         x.classList.toggle('is-selected', k === i);
         x.setAttribute('aria-selected', k === i ? 'true' : 'false');
@@ -969,7 +971,12 @@
 
     btn.addEventListener('click', function () { open(drop.hidden); });
     options.forEach(function (o, k) {
-      o.addEventListener('click', function () { select(k); open(false); btn.focus(); });
+      o.addEventListener('click', function (e) {
+        open(false);
+        if (o.href && !o.classList.contains('is-selected')) return;   // сторінка іншого відтінку
+        if (o.href) e.preventDefault();
+        select(k); btn.focus();
+      });
     });
     find && find.addEventListener('input', function () {
       filter();
@@ -991,6 +998,7 @@
     more && more.addEventListener('click', function () { open(true); });
 
     // перейшли на інший об'єм — лишається обраний відтінок: він передається в адресі (#shade=…)
+    if (options[0] && options[0].href) return;
     var start = options.findIndex(function (o) { return o.classList.contains('is-selected'); });
     $$('a[data-volume]').forEach(function (a) {
       var url = a.getAttribute('href').split('#')[0];
