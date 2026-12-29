@@ -746,8 +746,8 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 				foreach ($this->model_account_order->getOrderProducts($order_id) as $product) {
 					$info = $this->model_catalog_product->getProduct($product['product_id']);
 
-					// товару вже немає або він тимчасово без ціни
-					if (!$info || (float)$info['price'] <= 0) {
+					// товару вже немає
+					if (!$info) {
 						continue;
 					}
 

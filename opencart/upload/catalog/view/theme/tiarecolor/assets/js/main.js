@@ -875,17 +875,15 @@
 
   /* ---------- Відтінок → його фото головним (мініатюра відтінку в галереї міняється разом із вибором) ---------- */
   function shadePhoto(o) {
-    var full = o.getAttribute('data-full'), t = $('[data-gallery-shade]'), main = $('[data-gallery-main]'), first = $('[data-gallery-first]'), note = $('[data-gallery-note]');
+    var full = o.getAttribute('data-full'), t = $('[data-gallery-shade]'), main = $('[data-gallery-main]'), first = $('[data-gallery-first]');
     if (!full) {
       // фото цього відтінку немає — показуємо сам товар, а не попередній відтінок
       if (t) t.hidden = true;
       if (first) first.click(); else if (main) main.src = main.getAttribute('data-base');
-      if (note) note.hidden = false;
       document.dispatchEvent(new Event('gallery:update'));
       return;
     }
     (new Image()).src = full;
-    if (note) note.hidden = true;
     if (t) {
       t.hidden = false;
       t.setAttribute('data-full', full);
@@ -908,62 +906,47 @@
     if (rrp && full) rrp.textContent = full;
   }
 
-  /* ---------- Відтінки без фото: номери плашками, пошук за номером ---------- */
-  $$('[data-shades]').forEach(function (box) {
-    var list = $('[data-shades-list]', box), find = $('[data-shades-find]', box), empty = $('[data-shades-empty]', box);
-    var norm = function (s) { return s.toLowerCase().replace(/[\/,\-]/g, '.').replace(/\s+/g, ' ').trim(); };
-    list.addEventListener('change', function (e) {
-      var o = e.target;
-      if (!o.hasAttribute('data-name')) return;
-      $$('[data-shade-name]', box).forEach(function (el) { el.textContent = o.getAttribute('data-name'); });
-      shadeInfo(o);
-      shadePhoto(o);
-    });
-    if (find) {
-      var pills = $$('.pill--shade', list).map(function (el) { return { el: el, t: norm($('input', el).getAttribute('data-name')) }; });
-      find.addEventListener('input', function () {
-        var q = norm(find.value), shown = 0;
-        pills.forEach(function (x) {
-          // цифри шукаємо з початку номера («7.4» → 7.4, 7.44), слова — будь-де
-          var on = !q || (/^\d/.test(q) ? x.t.indexOf(q) === 0 : x.t.indexOf(q) > -1);
-          x.el.hidden = !on;
-          if (on) shown++;
-        });
-        empty.hidden = shown > 0;
-        list.scrollTop = 0;
-      });
-      find.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        var first = pills.filter(function (x) { return !x.el.hidden; })[0];
-        if (first) { var i = $('input', first.el); i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true })); }
-      });
-    }
-  });
-
-  /* ---------- Вибір відтінку (дропдаун + плашки) ---------- */
+  /* ---------- Вибір відтінку (дропдаун + плашки); у довгому списку — пошук за номером ---------- */
   $$('[data-shade-select]').forEach(function (box) {
-    var form = box.closest('form') || document;
+    var option = box.closest('.option') || document;
     var btn = $('[data-shade-toggle]', box);
+    var drop = $('[data-shade-drop]', box);
     var list = $('[data-shade-list]', box);
+    var find = $('[data-shade-find]', box);
     var options = $$('[role="option"]', list);
-    var swatches = $$('.swatch[data-shade]', form);
-    var more = $('[data-shade-more]', form);
+    var swatches = $$('.swatch[data-shade]', option);
+    var more = $('[data-shade-more]', option);
     var focusIdx = 0;
+    var norm = function (s) { return s.toLowerCase().replace(/[\/,\-]/g, '.').replace(/\s+/g, ' ').trim(); };
 
     function open(state) {
-      list.hidden = !state;
+      drop.hidden = !state;
       btn.setAttribute('aria-expanded', String(state));
-      if (state) {
-        focusIdx = Math.max(0, options.findIndex(function (o) { return o.classList.contains('is-selected'); }));
-        markFocus();
-        list.focus();
-      }
+      if (!state) return;
+      if (find) { find.value = ''; filter(); }
+      focusIdx = Math.max(0, options.findIndex(function (o) { return o.classList.contains('is-selected'); }));
+      markFocus();
+      // на телефоні клавіатура не вискакує сама: поле пошуку відкриває її, коли його торкнуться
+      (find && window.matchMedia('(hover: hover)').matches ? find : list).focus({ preventScroll: true });
     }
     function markFocus() {
       options.forEach(function (o, k) { o.classList.toggle('is-focused', k === focusIdx); });
+      if (!options[focusIdx]) return;
       list.setAttribute('aria-activedescendant', options[focusIdx].id);
       options[focusIdx].scrollIntoView({ block: 'nearest' });
+    }
+    function step(dir) {
+      var i = focusIdx + dir;
+      while (options[i] && options[i].hidden) i += dir;
+      if (options[i]) { focusIdx = i; markFocus(); }
+    }
+    // цифри шукаємо з початку номера («7.4» → 7/4, 7/44), слова — будь-де в назві
+    function filter() {
+      var q = norm(find.value);
+      options.forEach(function (o) {
+        var t = norm(o.getAttribute('data-name'));
+        o.hidden = !!q && !(/^\d/.test(q) ? t.indexOf(q) === 0 : t.indexOf(q) > -1);
+      });
     }
     function select(i) {
       var o = options[i]; if (!o) return;
@@ -984,44 +967,43 @@
       var img = $('[data-shade-img]', box); if (img) img.src = o.getAttribute('data-img');
     }
 
-    btn.addEventListener('click', function () { open(list.hidden); });
+    btn.addEventListener('click', function () { open(drop.hidden); });
     options.forEach(function (o, k) {
       o.addEventListener('click', function () { select(k); open(false); btn.focus(); });
     });
-    list.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowDown') { e.preventDefault(); focusIdx = Math.min(options.length - 1, focusIdx + 1); markFocus(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); focusIdx = Math.max(0, focusIdx - 1); markFocus(); }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(focusIdx); open(false); btn.focus(); }
+    find && find.addEventListener('input', function () {
+      filter();
+      focusIdx = Math.max(0, options.findIndex(function (o) { return !o.hidden; }));
+      markFocus();
+      list.scrollTop = 0;
+    });
+    drop.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+      else if (e.key === 'Enter' || (e.key === ' ' && e.target !== find)) {
+        e.preventDefault();
+        if (options[focusIdx] && !options[focusIdx].hidden) { select(focusIdx); open(false); btn.focus(); }
+      }
       else if (e.key === 'Escape' || e.key === 'Tab') { open(false); if (e.key === 'Escape') btn.focus(); }
     });
     document.addEventListener('click', function (e) { if (!box.contains(e.target) && e.target !== more) open(false); });
     swatches.forEach(function (s) { s.addEventListener('click', function () { select(+s.getAttribute('data-shade')); }); });
     more && more.addEventListener('click', function () { open(true); });
-  });
 
-  /* ---------- Інший об'єм — з тим самим відтінком: він передається в адресі (#shade=…) і обирається на новій сторінці ---------- */
-  $$('a[data-volume]').forEach(function (a) {
-    var url = a.getAttribute('href').split('#')[0], start = $('[data-shades] input:checked[data-ov], [data-shade-list] .is-selected[data-ov]');
-    function keep() {
-      var o = $('[data-shades] input:checked[data-ov], [data-shade-list] .is-selected[data-ov]');
-      a.setAttribute('href', o && o !== start ? url + '#shade=' + o.getAttribute('data-ov') : url);
-    }
-    ['pointerdown', 'focus', 'click'].forEach(function (type) { a.addEventListener(type, keep); });
-  });
-  (function () {
+    // перейшли на інший об'єм — лишається обраний відтінок: він передається в адресі (#shade=…)
+    var start = options.findIndex(function (o) { return o.classList.contains('is-selected'); });
+    $$('a[data-volume]').forEach(function (a) {
+      var url = a.getAttribute('href').split('#')[0];
+      ['pointerdown', 'focus', 'click'].forEach(function (type) {
+        a.addEventListener(type, function () {
+          var i = options.findIndex(function (o) { return o.classList.contains('is-selected'); });
+          a.setAttribute('href', i !== start && options[i] ? url + '#shade=' + options[i].getAttribute('data-ov') : url);
+        });
+      });
+    });
     var id = (/^#shade=(\d+)$/.exec(location.hash) || [])[1];
-    var o = id && $('[data-shades] input[data-ov="' + id + '"], [data-shade-list] [data-ov="' + id + '"]');
-    if (!o) return;
-    if (o.tagName === 'INPUT') {
-      o.checked = true;
-      o.dispatchEvent(new Event('change', { bubbles: true }));
-      var list = o.closest('[data-shades-list]'), pill = o.closest('label');
-      if (list && list.scrollHeight > list.clientHeight) list.scrollTop = pill.offsetTop - list.offsetTop - 8;
-    } else {
-      var dot = $('.swatch[data-shade="' + o.getAttribute('data-shade') + '"]');
-      if (dot) dot.click();
-    }
-  })();
+    if (id) select(options.findIndex(function (o) { return o.getAttribute('data-ov') === id; }));
+  });
 
   /* ---------- Кількість ---------- */
   $$('[data-qty]').forEach(function (q) {
@@ -3240,26 +3222,6 @@
       if (window.innerWidth >= 768) setTimeout(function () { $('input', hForm).focus({ preventScroll: true }); }, 60);
     };
     hBtn.addEventListener('click', function () { hOpen(hPanel.hidden); });
-    // «Запитати ціну» і «Запитати менеджера» (порожня вкладка: data-ask — саме питання): товар з відтінком і артикулом копіюється —
-    // лишається вставити його в чат менеджеру
-    $$('[data-ask-price]').forEach(function (b) {
-      b.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        var q = b.getAttribute('data-ask');
-        var shade = $('[data-shade-name]'), sku = $('[data-sku]');
-        var what = b.getAttribute('data-ask-price') + (shade ? ', відтінок ' + shade.textContent.trim() : '') + (sku ? ', артикул ' + sku.textContent.trim() : '');
-        hOpen(true);
-        var ask = function () {
-          var me = hMsg((q || 'Яка ціна') + ': ' + what + (q === 'Розкажіть про товар' ? '' : '?'), true);
-          hMsg((q ? 'Відповість менеджер. Питання вже скопійовано — вставте його в повідомлення. ' : 'Ціну підкаже менеджер. Назву товару вже скопійовано — вставте її в повідомлення. ') + ((hData && hData.note) || ''));
-          hChips(hManager(true));
-          hScroll(me);
-        };
-        if (navigator.clipboard) navigator.clipboard.writeText('Добрий день! ' + (q || 'Яка ціна') + ': ' + what + (q === 'Розкажіть про товар' ? '' : '?')).catch(function () {});
-        if (hData) ask(); else { var n = 0, t = setInterval(function () { if (hData || ++n > 40) { clearInterval(t); if (hData) ask(); } }, 100); }
-      });
-    });
     $('[data-helper-close]', helper).addEventListener('click', function () { hOpen(false); hBtn.focus({ preventScroll: true }); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !hPanel.hidden) { hOpen(false); hBtn.focus({ preventScroll: true }); } });
     document.addEventListener('click', function (e) { if (!hPanel.hidden && window.innerWidth >= 768 && !helper.contains(e.target) && document.contains(e.target)) hOpen(false); });

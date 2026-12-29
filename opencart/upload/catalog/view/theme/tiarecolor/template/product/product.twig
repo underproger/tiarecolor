@@ -28,7 +28,6 @@
             <div class="gallery__stage">
               {% if popup %}<img class="gallery__main" src="{{ popup }}" alt="{{ heading_title }}" width="520" height="520" fetchpriority="high" data-gallery-main data-base="{{ popup }}">
               {% if not p.no_photo %}<button class="gallery__zoom" type="button" aria-label="Збільшити фото" data-gallery-zoom><svg class="icon icon--zoom" aria-hidden="true"><use href="#i-zoom"></use></svg></button>{% endif %}{% endif %}
-              {% if p.photo_of %}<p class="gallery__note" data-gallery-note>На фото — об'єм {{ p.photo_of }}</p>{% endif %}
             </div>
           </div>
 
@@ -67,35 +66,31 @@
               </div>
             </div>{% endif %}
 
-            {% for option in options %}{% if option.type == 'radio' or option.type == 'select' or option.type == 'image' %}{% if option.with_images and not option.many %}{% set now = option.product_option_value[0] %}
+            {% for option in options %}{% if option.type == 'radio' or option.type == 'select' or option.type == 'image' %}{% if option.product_option_value and (option.is_shade or option.with_images) %}{% set now = option.product_option_value[0] %}
             <div class="option">
               <div class="option__label" id="opt-label-{{ option.product_option_id }}">{{ option.name }}: <span class="option__value" data-shade-name>{{ now.name }}</span></div>
               <div class="shade-select" data-shade-select>
                 <input type="hidden" name="option[{{ option.product_option_id }}]" value="{{ now.product_option_value_id }}" data-shade-input>
                 <button class="shade-select__btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="opt-label-{{ option.product_option_id }}{% if now.total %} shade-price-{{ option.product_option_id }}{% endif %}" data-shade-toggle>
-                  <img class="shade-select__img" src="{{ now.image }}" alt="" width="35" height="35" data-shade-img>
+                  {% if option.with_images %}<img class="shade-select__img" src="{{ now.image }}" alt="" width="35" height="35" data-shade-img>{% endif %}
                   <span class="shade-select__name" data-shade-name>{{ now.name }}</span>
                   {% if now.total %}<b class="shade-select__price" id="shade-price-{{ option.product_option_id }}" data-shade-price>{{ now.total }}</b>{% endif %}
                   <svg class="icon icon--chevron-sel shade-select__chevron" aria-hidden="true"><use href="#i-chevron-sel"></use></svg>
                 </button>
-                <ul class="shade-select__list" role="listbox" aria-labelledby="opt-label-{{ option.product_option_id }}" tabindex="-1" hidden data-shade-list>{% for value in option.product_option_value %}
-                  <li class="shade-select__option{% if loop.first %} is-selected{% endif %}" role="option" id="shade-opt-{{ value.product_option_value_id }}" aria-selected="{% if loop.first %}true{% else %}false{% endif %}" data-shade="{{ loop.index0 }}" data-name="{{ value.name }}" data-value="{{ value.product_option_value_id }}" data-price-text="{{ value.total }}" data-old="{{ value.total_old }}" data-ean="{{ value.ean }}" data-ov="{{ value.option_value_id }}" data-img="{{ value.image }}"{% if value.full %} data-full="{{ value.full }}" data-photo="{{ value.photo }}"{% endif %}>
-                    <img src="{{ value.image }}" alt="" width="35" height="35" loading="lazy"><span>{{ value.name }}</span>{% if value.total %}<b>{{ value.total }}</b>{% endif %}
-                  </li>{% endfor %}
-                </ul>
+                <div class="shade-select__drop" hidden data-shade-drop>{% if option.many %}
+                  <input class="shade-select__find" type="search" placeholder="Номер відтінку" aria-label="Знайти відтінок за номером" autocomplete="off" data-shade-find>{% endif %}
+                  <ul class="shade-select__list" role="listbox" aria-labelledby="opt-label-{{ option.product_option_id }}" tabindex="-1" data-shade-list>{% for value in option.product_option_value %}
+                    <li class="shade-select__option{% if loop.first %} is-selected{% endif %}" role="option" id="shade-opt-{{ value.product_option_value_id }}" aria-selected="{% if loop.first %}true{% else %}false{% endif %}" data-shade="{{ loop.index0 }}" data-name="{{ value.name }}" data-value="{{ value.product_option_value_id }}" data-price-text="{{ value.total }}" data-old="{{ value.total_old }}" data-ean="{{ value.ean }}" data-ov="{{ value.option_value_id }}" data-img="{{ value.image }}"{% if value.full %} data-full="{{ value.full }}" data-photo="{{ value.photo }}"{% endif %}>
+                      {% if option.with_images %}<img src="{{ value.image }}" alt="" width="35" height="35" loading="lazy">{% endif %}<span>{{ value.name }}</span>{% if value.total %}<b>{{ value.total }}</b>{% endif %}
+                    </li>{% endfor %}
+                  </ul>
+                </div>
               </div>
-              <div class="swatches">{% for value in option.product_option_value %}
-                <button class="swatch{% if loop.first %} is-active{% endif %}" type="button" data-shade="{{ loop.index0 }}" aria-label="{{ option.name }} {{ value.name }}" title="{{ value.name }}" aria-pressed="{% if loop.first %}true{% else %}false{% endif %}"><img src="{{ value.image }}" alt="" width="36" height="36"></button>{% endfor %}
-              </div>
-            </div>{% elseif option.is_shade and option.product_option_value %}{% set now = option.product_option_value[0] %}
-            <fieldset class="option option--shades" data-shades>
-              <legend class="option__label">{{ option.name }}: <span class="option__value" data-shade-name>{{ now.name }}</span></legend>
-              {% if option.many %}<div class="shades__find"><svg class="icon icon--search" aria-hidden="true"><use href="#i-search"></use></svg><input type="search" placeholder="Номер або назва відтінку" aria-label="Знайти відтінок" autocomplete="off" data-shades-find><span class="shades__count">{{ option.count }}</span></div>{% endif %}
-              <div class="shades{% if option.many %} shades--many{% endif %}{% if option.with_images %} shades--photo{% endif %}" data-shades-list>{% for value in option.product_option_value %}
-                <label class="pill pill--shade"><input type="radio" name="option[{{ option.product_option_id }}]" value="{{ value.product_option_value_id }}"{% if loop.first %} checked{% endif %} data-name="{{ value.name }}" data-price-text="{{ value.total }}" data-old="{{ value.total_old }}" data-ean="{{ value.ean }}" data-ov="{{ value.option_value_id }}"{% if value.full %} data-full="{{ value.full }}" data-img="{{ value.image }}" data-photo="{{ value.photo }}"{% endif %}><span{% if option.with_images and value.name|length > 6 %} class="is-long"{% endif %}>{% if option.with_images %}{% if value.image %}<img src="{{ value.image }}" alt="" width="60" height="46" loading="lazy">{% else %}<i class="pill__blank" title="Фото цього відтінку ще немає"></i>{% endif %}{% endif %}{{ value.name }}</span></label>{% endfor %}
-                <p class="shades__empty" hidden data-shades-empty>Такого відтінку немає — перевірте номер або запитайте менеджера.</p>
-              </div>
-            </fieldset>{% else %}
+              {% if option.dots %}<div class="swatches">{% for i in option.dots %}{% set value = option.product_option_value[i] %}
+                <button class="swatch{% if i == 0 %} is-active{% endif %}" type="button" data-shade="{{ i }}" aria-label="{{ option.name }} {{ value.name }}" aria-pressed="{% if i == 0 %}true{% else %}false{% endif %}"><img src="{{ value.image }}" alt="" width="36" height="36"></button>{% endfor %}{% if option.more %}
+                <button class="swatch swatch--more" type="button" data-shade-more aria-label="Показати всі: {{ option.count }}">+{{ option.more }}</button>{% endif %}
+              </div>{% endif %}
+            </div>{% else %}
             <fieldset class="option">
               <legend class="option__label">{{ option.name }}:</legend>
               <div class="option__pills">{% for value in option.product_option_value %}
@@ -110,7 +105,7 @@
             </fieldset>{% elseif option.type == 'text' or option.type == 'textarea' %}
             <label class="field option"><span class="option__label">{{ option.name }}{% if option.required %} *{% endif %}</span><input type="text" name="option[{{ option.product_option_id }}]" value="{{ option.value }}"{% if option.required %} required{% endif %}></label>{% endif %}{% endfor %}
 
-            {% if p.no_price %}<div class="product__prices"><div class="product__price"><div class="product__ask">Ціна за запитом</div></div></div>{% elseif price %}<div class="product__prices">
+            {% if price %}<div class="product__prices">
               <div class="product__price">
                 {% if special %}<div class="product__old"><s>{{ price }}</s>{% if p.is_master %}<span class="discount discount--master">ціна майстра</span>{% elseif p.discount %}<span class="discount">-{{ p.discount }}%</span>{% endif %}</div>
                 <div class="product__current">{{ special }}</div>{% else %}
@@ -121,9 +116,9 @@
             </div>{% endif %}
 
             {% set out = not p.in_stock and not tc.stock_checkout %}{# немає в наявності, а замовляти «в мінус» заборонено #}
-            {% if not p.no_price and not out %}<label class="product__qty-label" for="qty">Кількість, шт:</label>{% endif %}
+            {% if not out %}<label class="product__qty-label" for="qty">Кількість, шт:</label>{% endif %}
             <div class="product__buy">
-              {% if p.no_price %}<button class="btn-cart btn-cart--ask" type="button" data-ask-price="{{ heading_title }}"><span>Запитати ціну</span></button>{% elseif out %}<button class="btn-cart btn-cart--ask" type="button" data-ask-price="{{ heading_title }}" data-ask="Коли буде в наявності"><span>Запитати про наявність</span></button>{% else %}<div class="qty" data-qty>
+              {% if out %}<button class="btn-cart" type="button" disabled><span>Немає в наявності</span></button>{% else %}<div class="qty" data-qty>
                 <button class="qty__btn" type="button" aria-label="Менше" data-qty-minus><svg class="icon icon--minus" aria-hidden="true"><use href="#i-minus"></use></svg></button>
                 <input class="qty__input" id="qty" name="quantity" type="number" inputmode="numeric" min="{{ minimum }}" max="999" value="{{ minimum }}">
                 <button class="qty__btn" type="button" aria-label="Більше" data-qty-plus><svg class="icon icon--plus" aria-hidden="true"><use href="#i-plus"></use></svg></button>
@@ -159,10 +154,7 @@
           <div class="tab-panel tab-panel--desc" role="tabpanel" id="panel-desc" aria-labelledby="tab-desc"{% if not p.has_desc %} hidden{% endif %}>
             <div class="tab-panel__main">
               <h2 class="tab-panel__title">Опис</h2>
-              {% if p.has_desc %}<div class="text">{{ description }}</div>{% else %}<div class="tab-empty">
-                <p>Опис цього товару ще додаємо. Що важливо знати перед покупкою, підкаже менеджер.</p>
-                <a class="btn btn--pink" href="{{ tc.links.contact }}" data-ask-price="{{ heading_title }}" data-ask="Розкажіть про товар">Запитати менеджера</a>
-              </div>{% endif %}
+              {% if p.has_desc %}<div class="text">{{ description }}</div>{% else %}<p class="tab-empty">Опис цього товару ще додаємо.</p>{% endif %}
             </div>
 
             <aside class="referral" aria-label="Реферальна програма">
@@ -185,10 +177,7 @@
 
           <div class="tab-panel" role="tabpanel" id="panel-ingr" aria-labelledby="tab-ingr" hidden>
             <h2 class="tab-panel__title">Склад INCI</h2>
-            {% if p.ingredients %}<div class="text"><p>{{ p.ingredients }}</p></div>{% else %}<div class="tab-empty">
-              <p>Склад цього товару на сайт ще не додано. Якщо це косметичний засіб, повний перелік інгредієнтів є на упаковці, а до покупки його підкаже менеджер.</p>
-              <a class="btn btn--pink" href="{{ tc.links.contact }}" data-ask-price="{{ heading_title }}" data-ask="Який склад INCI">Запитати менеджера</a>
-            </div>{% endif %}
+            {% if p.ingredients %}<div class="text"><p>{{ p.ingredients }}</p></div>{% else %}<p class="tab-empty">Склад цього товару ще додаємо.</p>{% endif %}
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-usage" aria-labelledby="tab-usage" hidden>
@@ -197,10 +186,7 @@
                 <li class="howto__step"><span class="howto__num">{{ loop.index < 10 ? '0' ~ loop.index : loop.index }}</span><span class="howto__text">{{ step }}</span>{% if not loop.last %}<svg class="icon icon--arrow-step howto__arrow" aria-hidden="true"><use href="#i-arrow-step"></use></svg>{% endif %}</li>{% endfor %}
             </ol>{% endif %}
             {% if p.notice %}<p class="notice"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span><b>Увага.</b> {{ p.notice }}</span></p>{% endif %}
-            {% if not p.steps and not p.notice %}<div class="tab-empty">
-              <p>Спосіб застосування цього товару на сайт ще не додано. Інструкція є на упаковці, а до покупки її підкаже менеджер.</p>
-              <a class="btn btn--pink" href="{{ tc.links.contact }}" data-ask-price="{{ heading_title }}" data-ask="Як застосовувати">Запитати менеджера</a>
-            </div>{% endif %}
+            {% if not p.steps and not p.notice %}<p class="tab-empty">Спосіб застосування цього товару ще додаємо.</p>{% endif %}
           </div>
         </div>
       </section>

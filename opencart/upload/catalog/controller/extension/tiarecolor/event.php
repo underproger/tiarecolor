@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026122902';
+		$tc['ver'] = '2026122903';
 		$tc['stock_checkout'] = (bool)$this->config->get('config_stock_checkout');
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
@@ -369,7 +369,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 					$product['brand'] = $info ? $info['manufacturer'] : '';
 					$product['product_id'] = $row['product_id'];
 
-					list($image) = $m->image($row['product_id'], $row['image'], array_column($row['option'], 'option_value_id'));
+					$image = $m->image($row['product_id'], $row['image'], array_column($row['option'], 'option_value_id'));
 
 					if ($image === '' || $image !== $row['image']) {
 						$product['thumb'] = $m->photo($image, 160, 160);   // фото обраного відтінку; без фото — заглушка, а не логотип OpenCart
@@ -734,11 +734,6 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$p = array();
 		$p['sku'] = $info['sku'] ? $info['sku'] : ($m->autoCode($info['model'], $info['name']) ? '' : $info['model']);
-
-		// службовий товар на 1 грн для перевірки оплати не має потрапити в Google
-		if ($info['model'] === 'TC-TEST') {
-			$this->response->addHeader('X-Robots-Tag: noindex, nofollow');
-		}
 		$p['brand'] = $info['manufacturer'];
 		$p['in_stock'] = (int)$info['quantity'] > 0;
 		$p['stock'] = $p['in_stock'] ? 'В наявності' : $m->outOfStock($info['stock_status']);
@@ -760,6 +755,12 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$p['rrp'] = $this->currency->format($this->tax->calculate($rrp > 0 ? $rrp : (float)$info['price'], $info['tax_class_id'], $this->config->get('config_tax')), $this->session->data['currency']);
 		}
 		$p['no_price'] = (float)$info['price'] <= 0;
+
+		// ціну ще не внесено — рядка з ціною немає, кнопка звичайна
+		if ($p['no_price']) {
+			$data['price'] = $data['special'] = false;
+		}
+
 		$p['discount'] = ((float)$info['special'] > 0 && (float)$info['special'] < (float)$info['price']) ? (int)round((1 - $info['special'] / $info['price']) * 100) : 0;
 		$p['volume_text'] = $m->volume($product_id);
 		$p['volumes'] = array();
@@ -916,13 +917,22 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 			unset($value);
 
-			$option['with_images'] = $with > 0 && $with * 2 >= count($option['product_option_value']);
-			$option['many'] = count($option['product_option_value']) > 12;
+			$option['with_images'] = $with > 0;
+			$option['many'] = count($option['product_option_value']) > 12;   // довгий список — з пошуком за номером
 			$option['count'] = count($option['product_option_value']) . ' ' . $m->plural(count($option['product_option_value']), 'відтінок', 'відтінки', 'відтінків');
 			$option['is_shade'] = utf8_strpos(utf8_strtolower($option['name']), 'відтін') === 0;
 
+			// кружечки під списком: коротку палітру видно всю, довгу — п'ять перших і «+N»
+			$option['dots'] = $with ? array_keys($option['product_option_value']) : array();
+
+			if ($option['many']) {
+				$option['dots'] = array_slice(array_keys(array_filter($option['product_option_value'], function ($value) { return $value['full'] !== ''; })), 0, 5);
+			}
+
+			$option['more'] = $option['dots'] ? count($option['product_option_value']) - count($option['dots']) : 0;
+
 			foreach ($option['product_option_value'] as $i => &$value) {
-				if ($option['with_images'] && !$option['many'] && $value['image'] === '') {
+				if ($option['with_images'] && $value['image'] === '') {
 					$value['image'] = $this->model_tool_image->resize($m->noPhoto(), 96, 96);
 				}
 
@@ -962,12 +972,14 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$related[] = $row;
 		}
 
-		// свого фото ще немає: фото іншого об'єму з підписом, а немає й такого — заглушка магазину
-		if (empty($data['popup'])) {
-			list($image, $p['photo_of']) = $m->image($product_id);
-			$p['no_photo'] = $image === '';
-			$data['thumb'] = $this->model_tool_image->resize($p['no_photo'] ? $m->noPhoto() : $image, 132, 132);
-			$data['popup'] = $p['no_photo'] ? $this->model_tool_image->resize($m->noPhoto(), 520, 520) : $this->shadeImage($image);
+		// фото ще немає — заглушка магазину; якщо є фото першого відтінку — воно
+		if (empty($data['popup']) && $p['shade'] && $p['shade']['first']) {
+			$data['thumb'] = '';
+			$data['popup'] = $p['shade']['full'];
+		} elseif (empty($data['popup'])) {
+			$p['no_photo'] = true;
+			$data['thumb'] = $this->model_tool_image->resize($m->noPhoto(), 132, 132);
+			$data['popup'] = $this->model_tool_image->resize($m->noPhoto(), 520, 520);
 		}
 
 		$p['related'] = $m->cards($related);
@@ -1004,20 +1016,6 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$data['tc'] = $tc;
 		$data['p'] = $p;
-	}
-
-	/* controller/checkout/cart/add/before — товар без ціни в кошик не додається */
-	public function cartadd(&$route, &$args) {
-		$product_id = isset($this->request->post['product_id']) ? (int)$this->request->post['product_id'] : 0;
-
-		if (!$product_id || !$this->db->query("SELECT product_id FROM " . DB_PREFIX . "product WHERE product_id = '" . $product_id . "' AND price <= 0")->num_rows) {
-			return null;
-		}
-
-		$this->response->addHeader('Content-Type: application/json');
-		$this->response->setOutput(json_encode(array('error' => array('warning' => 'Ціну на цей товар підкаже менеджер — напишіть нам.')), JSON_UNESCAPED_UNICODE));
-
-		return true;
 	}
 
 	/* Фото відтінку для галереї: до 1200×1200, маленькі оригінали не розтягуємо */

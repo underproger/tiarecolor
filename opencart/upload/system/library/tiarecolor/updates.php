@@ -61,6 +61,13 @@ class TiarecolorUpdates {
 			throw $e;
 		}
 
+		// копії попередніх оновлень більше не потрібні
+		foreach ($this->db->query("SHOW TABLES LIKE '" . $this->db->escape(str_replace('_', '\\_', DB_PREFIX)) . "tcold\\_%'")->rows as $row) {
+			if (strpos(current($row), DB_PREFIX . 'tcold_' . $number . '_') !== 0) {
+				$this->db->query("DROP TABLE `" . current($row) . "`");
+			}
+		}
+
 		$this->db->query("DELETE FROM " . DB_PREFIX . "setting WHERE store_id = '0' AND code = 'tiarecolor_updates' AND `key` = 'tiarecolor_updates_" . $number . "'");
 		$this->db->query("INSERT INTO " . DB_PREFIX . "setting SET store_id = '0', code = 'tiarecolor_updates', `key` = 'tiarecolor_updates_" . $number . "', `value` = '" . date('Y-m-d H:i:s') . "', serialized = '0'");
 
@@ -122,11 +129,8 @@ class TiarecolorUpdates {
 	}
 
 	private function copy($number, $tables) {
-		foreach ($this->db->query("SHOW TABLES LIKE '" . $this->db->escape(str_replace('_', '\\_', DB_PREFIX)) . "tcold\\_%'")->rows as $row) {
-			$this->db->query("DROP TABLE `" . current($row) . "`");
-		}
-
 		foreach ($tables as $table) {
+			$this->db->query("DROP TABLE IF EXISTS `" . $this->copyName($number, $table) . "`");
 			$this->db->query("CREATE TABLE `" . $this->copyName($number, $table) . "` LIKE `" . $table . "`");
 			$this->db->query("INSERT INTO `" . $this->copyName($number, $table) . "` SELECT * FROM `" . $table . "`");
 		}
