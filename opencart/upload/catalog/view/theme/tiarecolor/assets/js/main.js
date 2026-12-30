@@ -215,6 +215,7 @@
   var openLayer = null; // 'mega' | 'drawer'
 
   function showOverlay(kind) {
+    if (kind !== 'search') searchClose();   // каталог, меню, фільтр чи кошик відкрились — підказки пошуку ховаються
     overlay.hidden = false;
     overlay.classList.toggle('is-drawer', kind === 'drawer');
     overlay.classList.toggle('is-cart', kind === 'cart');
@@ -284,6 +285,7 @@
   }
   function closeDrawer() {
     if (!drawer || drawer.hidden) return;
+    searchClose();
     drawer.hidden = true;
     resetDrawerPanels();
     drawerOpenBtn && drawerOpenBtn.setAttribute('aria-expanded', 'false');
@@ -363,7 +365,7 @@
     });
   });
 
-  overlay && overlay.addEventListener('click', function () { setMega(false); closeDrawer(); closeMini(); });
+  overlay && overlay.addEventListener('click', function () { setMega(false); closeDrawer(); closeMini(); searchClose(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { setMega(false); closeDrawer(); closeMini(); }
   });
@@ -379,7 +381,7 @@
     var setSearch = function (open) {
       headerSearch.classList.toggle('is-open', open);
       searchToggle.setAttribute('aria-expanded', String(open));
-      if (open) $('input', headerSearch).focus();
+      if (open) $('.search__input', headerSearch).focus();
     };
     searchToggle.addEventListener('click', function (e) {
       e.preventDefault();
@@ -397,6 +399,277 @@
       searchToggle.focus();
     });
   }
+
+  /* ---------- Розумний пошук: вікно підказок ----------
+     Вікно приходить готовим із сервера (extension/tiarecolor/search/suggest): запити, розділи, бренди, сторінки, товари з цінами. Тут — набір із
+     паузою, клавіатура, історія запитів (лише в цьому браузері), «у кошик» просто з підказок і статистика «що шукають» для адмінки. */
+  var SEARCH_KEY = 'tc_search';
+  var searchSeen = {};   // відповіді сервера за введеним текстом
+  var searchClose = function () {};
+  // як кодує адреси сам магазин: інакше сторінка результатів відкривається через зайве перенаправлення
+  function searchCode(q) { return encodeURIComponent(q).replace(/[!'()*]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase(); }); }
+  function searchHistory() {
+    try {
+      var l = JSON.parse(localStorage.getItem(SEARCH_KEY));
+      return Array.isArray(l) ? l.filter(function (q) { return typeof q === 'string' && q; }).slice(0, 8) : [];
+    } catch (err) { return []; }
+  }
+  function searchHistorySet(l) { try { localStorage.setItem(SEARCH_KEY, JSON.stringify(l.slice(0, 8))); } catch (err) { /* приватний режим */ } }
+  function searchRemember(q) {
+    q = String(q || '').trim().slice(0, 80);
+    if (q.length < 2) return;
+    searchHistorySet([q].concat(searchHistory().filter(function (x) { return x.toLowerCase() !== q.toLowerCase(); })));
+  }
+  function searchLog(q, click) {
+    if (!q) return;
+    var body = new URLSearchParams({ search: q, click: click ? 1 : 0 });
+    if (navigator.sendBeacon && navigator.sendBeacon(ocUrl('extension/tiarecolor/search/log'), body)) return;
+    fetch(ocUrl('extension/tiarecolor/search/log'), { method: 'POST', body: body, credentials: 'same-origin', keepalive: true }).catch(function () {});
+  }
+
+  $$('form.search').forEach(function (form, n) {
+    var input = $('input[name="search"]', form);
+    if (!input || !window.TC_OC) return;
+    var drawerMode = form.classList.contains('drawer__search');   // у бургер-меню вікно стоїть замість пунктів меню
+    var shade = form.classList.contains('header__search');        // у шапці сторінка за вікном темнішає, як у каталозі
+    var box = document.createElement('div');
+    var timer = null, slow = null, zero = null, ctrl = null;
+    var active = -1, typed = input.value, focused = 0, quiet = false, logged = {};
+
+    box.className = 'search-panel' + (drawerMode ? ' search-panel--flow' : '');
+    box.id = 'search-panel-' + (n + 1);
+    box.hidden = true;
+    box.setAttribute('role', 'dialog');   // усередині звичайні посилання й кнопки, тому не listbox
+    box.setAttribute('aria-label', 'Підказки пошуку');
+    box.setAttribute('data-lenis-prevent', '');
+    if (drawerMode) form.closest('.drawer__head').insertAdjacentElement('afterend', box); else form.appendChild(box);
+    // для екранних читачів: скільки знайдено
+    var say = document.createElement('span'), saying = null;
+    say.className = 'visually-hidden';
+    say.setAttribute('role', 'status');
+    form.appendChild(say);
+
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-haspopup', 'dialog');
+    input.setAttribute('aria-expanded', 'false');
+    input.setAttribute('aria-controls', box.id);
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('spellcheck', 'false');
+    input.setAttribute('enterkeyhint', 'search');
+
+    function options() { return $$('[data-search-option]', box); }
+    function text() { return typed.replace(/\s+/g, ' ').replace(/^ /, '').slice(0, 80); }
+    function action(q) { return form.action.replace(/[?#].*$/, '') + '?search=' + searchCode(q); }
+
+    // висота — до низу екрана або до клавіатури телефона
+    function fit() {
+      if (box.hidden || drawerMode) return;
+      var vv = window.visualViewport;
+      var bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      box.style.maxHeight = Math.max(160, Math.floor(bottom - box.getBoundingClientRect().top - 12)) + 'px';
+    }
+    function open() {
+      if (!box.hidden) { fit(); return; }
+      searchClose();
+      box.hidden = false;
+      form.classList.add('has-panel');
+      input.setAttribute('aria-expanded', 'true');
+      if (drawerMode) drawer.classList.add('is-searching');
+      if (shade) { setMega(false); showOverlay('search'); }
+      searchClose = close;
+      fit();
+    }
+    function close() {
+      clearTimeout(timer); clearTimeout(slow); clearTimeout(zero); clearTimeout(saying);
+      say.textContent = '';
+      if (ctrl) { ctrl.abort(); ctrl = null; }
+      form.classList.remove('is-loading');
+      setActive(-1);
+      if (box.hidden) return;
+      box.hidden = true;
+      form.classList.remove('has-panel');
+      input.setAttribute('aria-expanded', 'false');
+      if (drawerMode) drawer.classList.remove('is-searching');
+      if (openLayer === 'search') hideOverlay();
+      searchClose = function () {};
+    }
+
+    function setActive(i, scroll) {
+      var list = options(), old = $('.is-active[data-search-option]', box);
+      old && old.classList.remove('is-active');
+      active = i;
+      if (i < 0 || !list[i]) {
+        active = -1;
+        input.removeAttribute('aria-activedescendant');
+        if (input.value !== typed) input.value = typed;
+        return;
+      }
+      list[i].classList.add('is-active');
+      input.setAttribute('aria-activedescendant', list[i].id);
+      // вибраний готовий запит видно в полі, його можна доповнити
+      input.value = list[i].getAttribute('data-search-text') || typed;
+      if (scroll) list[i].scrollIntoView({ block: 'nearest' });
+    }
+
+    function historyHtml() {
+      var l = searchHistory().slice(0, 5);
+      if (!l.length) return '';
+      return '<div class="sp__group" role="group" aria-label="Ви шукали"><div class="sp__title">Ви шукали<button class="sp__clear" type="button" data-search-clear>Очистити</button></div>' + l.map(function (q) {
+        return '<div class="sp__row"><a class="sp__line sp__line--idea" data-search-option href="' + escHtml(action(q)) + '" data-search-text="' + escHtml(q) + '"><svg class="icon sp__clock" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><path d="M8 4.4V8l2.4 1.6"/></svg><span>' + escHtml(q) + '</span></a>'
+          + '<button class="sp__x" type="button" data-search-forget="' + escHtml(q) + '" aria-label="Прибрати «' + escHtml(q) + '» з історії"><svg class="icon icon--x-small" aria-hidden="true"><use href="#i-x-small"></use></svg></button></div>';
+      }).join('') + '</div>';
+    }
+
+    function show(html, q) {
+      form.classList.remove('is-loading');
+      clearTimeout(slow);
+      box.innerHTML = html;
+      active = -1;
+      input.removeAttribute('aria-activedescendant');
+      if (q === '') { var root = $('.sp', box); root && root.insertAdjacentHTML('afterbegin', historyHtml()); }
+      options().forEach(function (o, i) { o.id = box.id + '-' + i; });
+      box.scrollTop = 0;
+      if (!options().length && !$('.sp__note', box)) { close(); return; }
+      open();
+      var sp = $('.sp', box), total = sp ? +sp.getAttribute('data-total') : 0, note = $('.sp__note', box);
+      clearTimeout(saying);
+      saying = setTimeout(function () {
+        say.textContent = q === '' ? '' : (note ? note.textContent + ' ' : '') + (total > 0 ? 'Знайдено товарів: ' + total + '. Підказки — стрілками вгору й вниз.' : '');
+      }, 700);
+      // так і не знайшли: через дві секунди без змін — у статистику
+      clearTimeout(zero);
+      if (q.length > 2 && sp && total === 0 && !$('.sp__cols', sp) && !logged[q]) zero = setTimeout(function () { logged[q] = true; searchLog(q, false); }, 2000);
+    }
+
+    function load(now) {
+      var q = text();
+      clearTimeout(timer);
+      if (q.trim() === '') q = '';
+      if (searchSeen[q]) { if (ctrl) { ctrl.abort(); ctrl = null; } show(searchSeen[q], q); return; }
+      timer = setTimeout(function () {
+        if (ctrl) ctrl.abort();
+        ctrl = window.AbortController ? new AbortController() : null;
+        var mine = ctrl;
+        clearTimeout(slow);
+        slow = setTimeout(function () { form.classList.add('is-loading'); }, 250);
+        fetch(ocUrl('extension/tiarecolor/search/suggest&search=' + searchCode(q)), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: mine ? mine.signal : undefined }).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        }).then(function (html) {
+          if (html.indexOf('class="sp"') < 0) throw new Error('panel');
+          searchSeen[q] = html;
+          if (mine === ctrl && q === (text().trim() === '' ? '' : text()) && (document.activeElement === input || box.contains(document.activeElement))) show(html, q);
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          clearTimeout(slow);
+          form.classList.remove('is-loading');
+          // підказки — лише допомога: пошук за Enter працює й без них
+          if (mine === ctrl && q !== '') show('<div class="sp" data-total="-1"><p class="sp__note">Підказки зараз недоступні. Натисніть Enter — покажемо результати.</p></div>', q);
+        });
+      }, now ? 0 : 170);
+    }
+
+    function go(o, e) {
+      var sp = $('.sp', box);
+      var save = o.getAttribute('data-search-text') || (sp && sp.getAttribute('data-save')) || '';
+      searchRemember(save);
+      searchLog(save || text().trim(), true);
+      // з клавіатури: Ctrl + Enter — у новій вкладці
+      if (e && e.type === 'keydown') { if (e.ctrlKey || e.metaKey) window.open(o.href, '_blank', 'noopener'); else location.href = o.href; }
+    }
+
+    input.addEventListener('focus', function () { focused = Date.now(); if (box.hidden && !quiet) { typed = input.value; load(true); } });
+    input.addEventListener('click', function () { if (box.hidden && Date.now() - focused > 500) { typed = input.value; load(true); } });
+    input.addEventListener('input', function () { typed = input.value; setActive(-1); if (!quiet) load(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
+      var list = options();
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (box.hidden) { load(true); return; }
+        if (!list.length) return;
+        var next = active + (e.key === 'ArrowDown' ? 1 : -1);
+        setActive(next >= list.length ? -1 : (next < -1 ? list.length - 1 : next), true);
+      } else if (e.key === 'Enter' && active > -1 && list[active] && !box.hidden) {
+        e.preventDefault();
+        go(list[active], e);
+      }
+    });
+    // Esc: перше натискання закриває підказки (де б не стояв курсор), друге — саме поле на телефоні чи бургер-меню
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      // друге натискання: браузер сам стирає введене — вікно через це не відкривається знову
+      if (box.hidden) { quiet = true; setTimeout(function () { quiet = false; }, 0); return; }
+      e.preventDefault(); e.stopPropagation();
+      close();
+      if (document.activeElement !== input) { quiet = true; input.focus({ preventScroll: true }); quiet = false; }
+    }, true);
+    form.addEventListener('submit', function (e) {
+      var q = input.value.replace(/\s+/g, ' ').trim();
+      if (!q) { e.preventDefault(); input.focus(); return; }
+      if ($('input[name="route"]', form)) return;
+      e.preventDefault();
+      form.classList.add('is-loading');
+      location.href = action(q);
+    });
+
+    box.addEventListener('mousedown', function (e) { if (!e.target.closest('a, button')) e.preventDefault(); });   // клік між рядками не забирає курсор із поля
+    box.addEventListener('mousemove', function () { if (active > -1) setActive(-1); });
+    box.addEventListener('focusin', function () { if (active > -1) setActive(-1); });
+    // гортають підказки на телефоні — клавіатура ховається й не закриває їх
+    box.addEventListener('touchmove', function () { if (document.activeElement === input) input.blur(); }, { passive: true });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (b) {
+        e.preventDefault(); e.stopPropagation();
+        if (b.hasAttribute('data-search-clear')) searchHistorySet([]);
+        if (b.hasAttribute('data-search-forget')) { var f = b.getAttribute('data-search-forget'); searchHistorySet(searchHistory().filter(function (x) { return x !== f; })); }
+        if (b.hasAttribute('data-search-clear') || b.hasAttribute('data-search-forget')) { input.focus({ preventScroll: true }); if (searchSeen['']) show(searchSeen[''], ''); return; }
+        if (b.hasAttribute('data-search-buy')) buy(b);
+        return;
+      }
+      var o = e.target.closest('[data-search-option]');
+      if (o) go(o);
+    });
+    function buy(b) {
+      if (b.classList.contains('is-loading')) return;
+      var id = b.getAttribute('data-search-buy');
+      b.classList.add('is-loading');
+      addToCart({ product_id: id, qty: 1 }, true).then(function (ok) {
+        b.classList.remove('is-loading');
+        if (!ok) return;
+        b.classList.add('is-added');
+        setTimeout(function () { b.classList.remove('is-added'); }, 1600);
+        searchLog($('.sp', box).getAttribute('data-save') || text().trim(), true);
+        // товар має з'явитися і в самому замовленні: у кошику сторінка відкривається знову, на оформленні оновлюються склад і суми, введене в полях лишається
+        if (document.body.classList.contains('page-cart')) { location.reload(); return; }
+        if ($('[data-checkout]')) refreshCheckout('keep');
+        renderMini(id);
+        toast('Товар додано в кошик');
+      });
+    }
+
+    // клік чи Tab поза пошуком закриває вікно
+    document.addEventListener('pointerdown', function (e) {
+      if (box.hidden || form.contains(e.target) || box.contains(e.target)) return;
+      close();
+    });
+    [form, box].forEach(function (el) {
+      el.addEventListener('focusout', function (e) {
+        if (!box.hidden && e.relatedTarget && !form.contains(e.relatedTarget) && !box.contains(e.relatedTarget)) close();
+      });
+    });
+    window.addEventListener('resize', fit);
+    if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
+    window.addEventListener('pageshow', function (e) { if (e.persisted) { close(); form.classList.remove('is-loading'); } });
+  });
+  // сторінка результатів: запит, за яким щось знайдено, — в історію
+  (function () {
+    var page = $('[data-search-query]');
+    if (page) searchRemember(page.getAttribute('data-search-query'));
+  })();
 
   /* ---------- Slider (scroll-snap + стрілки + точки) ---------- */
   /* ---------- Перетягування мишею (grab) ---------- */

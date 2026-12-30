@@ -1,0 +1,3 @@
+-- Tiarecolor №25 від 30.12.2026: розумний пошук — статистика запитів для сторінки «Пошук на сайті» в адмінці.
+-- Те саме робить кнопка «Оновити дані» (system/library/tiarecolor/updates/25.php).
+CREATE TABLE IF NOT EXISTS `oc_tiarecolor_search` (`search_id` int(11) NOT NULL AUTO_INCREMENT, `day` date NOT NULL, `query` varchar(80) NOT NULL, `fixed` varchar(80) NOT NULL DEFAULT '', `found` int(11) NOT NULL DEFAULT '0', `lost` tinyint(1) NOT NULL DEFAULT '0', `times` int(11) NOT NULL DEFAULT '0', `clicks` int(11) NOT NULL DEFAULT '0', `date_modified` datetime NOT NULL, PRIMARY KEY (`search_id`), UNIQUE KEY `day_query` (`day`, `query`)) ENGINE=MyISAM DEFAULT CHARSET=utf8;

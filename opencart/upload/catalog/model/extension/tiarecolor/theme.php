@@ -17,10 +17,10 @@ class ModelExtensionTiarecolorTheme extends Model {
 	private static $volume_map = null;
 	private static $volume_groups = null;
 	private static $volume_hidden = array();
+	private static $found_order = '';
 	private static $fields = null;
 	private static $shade_map = null;
 	private static $retail_group = null;
-	private static $units_ready = null;
 	private static $units = array();
 	private static $products_mark = null;
 	private static $bonus_free = null;
@@ -931,6 +931,32 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return isset($map[(int)$product_id]) ? $map[(int)$product_id][0] : '';
 	}
 
+	/** Мітка для індексу пошуку: змінюється разом із товарами, розділами й бестселерами */
+	public function searchMark() {
+		return $this->productsMark() . '.' . substr(md5($this->treeMark() . '|' . json_encode($this->get('hits'))), 0, 8);
+	}
+
+	/** Той самий засіб в іншому об'ємі або відтінку: [product_id => група об'ємів], [product_id => група відтінків] (для пошуку) */
+	public function families() {
+		$volumes = $shades = $first = array();
+
+		foreach ($this->volumeGroups() as $main => $ids) {
+			foreach ($ids as $id) {
+				$volumes[(int)$id] = (int)$main;
+			}
+		}
+
+		list($keys) = $this->shadeMap();
+
+		foreach ($keys as $id => $key) {
+			$name = substr($key, 0, strrpos($key, '|'));
+			$first += array($name => (int)$id);
+			$shades[(int)$id] = $first[$name];
+		}
+
+		return array($volumes, $shades);
+	}
+
 	/* Групи об'ємів: головний товар картки => усі товари групи (головний перший, далі від меншого об'єму) */
 	private function volumeGroups() {
 		if (self::$volume_groups === null) {
@@ -947,38 +973,31 @@ class ModelExtensionTiarecolorTheme extends Model {
 	}
 
 	/**
-	 * Пошук (catalog/model/catalog/product.php через tiarecolor.ocmod.xml): де шукати слово, крім назви й тегів, — артикул, модель, бренд, штрихкод
-	 * товару чи відтінку, назва відтінку («7.4», «copper»). Коротке число («окисник 6», «маска 350») — це відсоток чи об'єм із назви: в артикулах і
-	 * штрихкодах такі цифри трапляються випадково. $word уже екрановане для LIKE.
+	 * Пошук (catalog/model/catalog/product.php через tiarecolor.ocmod.xml). Товари відбирає розумний пошук (tiarecolor/search → find), їхні номери додає
+	 * до запиту oneVolumeSql; тому тут кожне слово «підходить», щоб стандартна умова LIKE нічого зі знайденого не викинула.
 	 */
 	public function searchSql($word) {
-		$number = preg_match('/^\d+$/', $word) ? strlen($word) : 0;
+		return " OR 1 = 1";
+	}
 
-		if ($number == 1) {
+	/* Товари, знайдені розумним пошуком, — умова для SQL; їхній порядок запам'ятовується для nameOrder */
+	private function foundSql($data) {
+		self::$found_order = '';
+
+		if (empty($data['filter_name'])) {
 			return '';
 		}
 
-		// номер відтінку в назві пишуть по-різному: «7.4» знаходить і «7/4», «7/43»
-		$sql = preg_match('/^(\d{1,2})[.,\/](\d{1,4})$/', $word, $m) ? " OR pd.name LIKE '% " . $m[1] . "/" . $m[2] . "%' OR pd.name LIKE '% " . $m[1] . "." . $m[2] . "%'" : '';
-		// відтінки-опції: номер шукаємо з початку — «7.4» це 7.4 і 7.43, але не 17.4
-		$shade = preg_match('/^\d+(?:[.,\/\-]\d+)*$/', $word) ? $word . '%' : '%' . $word . '%';
-		$sql .= " OR p.product_id IN (SELECT tcv.product_id FROM " . DB_PREFIX . "product_option_value tcv JOIN " . DB_PREFIX . "option_value_description tcd ON (tcd.option_value_id = tcv.option_value_id AND tcd.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE tcd.name LIKE '" . $shade . "')";
+		$this->load->model('extension/tiarecolor/search');
+		$found = $this->model_extension_tiarecolor_search->find($data['filter_name']);
+		$ids = $found['ids'] ? implode(',', $found['ids']) : '0';
 
-		if ($number && $number < 4) {
-			return $sql;
+		// без вибраного сортування — від найдоречнішого
+		if ($found['ids'] && (empty($data['sort']) || $data['sort'] == 'p.sort_order') && (empty($data['order']) || $data['order'] == 'ASC')) {
+			self::$found_order = "FIELD(p.product_id, " . $ids . ")";
 		}
 
-		if (self::$units_ready === null) {
-			self::$units_ready = (bool)$this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "tiarecolor_unit'")->num_rows;
-		}
-
-		foreach (array('p.sku', 'p.model', 'p.ean') as $field) {
-			$sql .= " OR " . $field . " LIKE '%" . $word . "%'";
-		}
-
-		$sql .= " OR p.manufacturer_id IN (SELECT tcm.manufacturer_id FROM " . DB_PREFIX . "manufacturer tcm WHERE tcm.name LIKE '%" . $word . "%')";
-
-		return $sql . (self::$units_ready ? " OR p.product_id IN (SELECT tcu.product_id FROM " . DB_PREFIX . "tiarecolor_unit tcu WHERE tcu.ean LIKE '%" . $word . "%')" : '');
+		return " AND p.product_id IN (" . $ids . ")";
 	}
 
 	/**
@@ -987,48 +1006,27 @@ class ModelExtensionTiarecolorTheme extends Model {
 	 * або його немає в цьому розділі, картку показує інший об'єм, що підходить.
 	 */
 	public function oneVolumeSql($data) {
+		$found = $this->foundSql($data);
+
 		if (!$this->get('volumes_one') || !$this->volumeGroups()) {
-			return '';
+			return $found;
 		}
 
 		$join = '';
 		$where = '';
 
-		// ті самі умови, що й у самому пошуку: слова — в назві, тегах, артикулі, штрихкоді, відтінку
-		if (!empty($data['filter_name']) || !empty($data['filter_tag'])) {
+		// ті самі товари, що й у самому пошуку
+		if (!empty($data['filter_name'])) {
+			$where .= $found;
+		} elseif (!empty($data['filter_tag'])) {
 			$join .= " JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . (int)$this->config->get('config_language_id') . "')";
-			$any = array();
+			$tags = array();
 
-			if (!empty($data['filter_name'])) {
-				$words = array();
-
-				foreach (explode(' ', trim(preg_replace('/\s+/', ' ', $data['filter_name']))) as $word) {
-					$word = $this->db->escape(addcslashes($word, '%_'));
-					$words[] = "(pd.name LIKE '%" . $word . "%' OR pd.tag LIKE '%" . $word . "%'" . $this->searchSql($word) . ")";
-				}
-
-				$any[] = "(" . implode(" AND ", $words) . ")";
-
-				foreach (array('p.model', 'p.sku', 'p.ean') as $field) {
-					$any[] = $field . " = '" . $this->db->escape($data['filter_name']) . "'";
-				}
-
-				if (!empty($data['filter_description'])) {
-					$any[] = "pd.description LIKE '%" . $this->db->escape($data['filter_name']) . "%'";
-				}
+			foreach (explode(' ', trim(preg_replace('/\s+/', ' ', $data['filter_tag']))) as $word) {
+				$tags[] = "pd.tag LIKE '%" . $this->db->escape($word) . "%'";
 			}
 
-			if (!empty($data['filter_tag'])) {
-				$words = array();
-
-				foreach (explode(' ', trim(preg_replace('/\s+/', ' ', $data['filter_tag']))) as $word) {
-					$words[] = "pd.tag LIKE '%" . $this->db->escape($word) . "%'";
-				}
-
-				$any[] = "(" . implode(" AND ", $words) . ")";
-			}
-
-			$where .= " AND (" . implode(" OR ", $any) . ")";
+			$where .= " AND (" . implode(" AND ", $tags) . ")";
 		}
 
 		if (!empty($data['filter_category_id'])) {
@@ -1091,7 +1089,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 			self::$volume_hidden[$key] = $hidden ? " AND p.product_id NOT IN (" . implode(',', $hidden) . ")" : '';
 		}
 
-		return self::$volume_hidden[$key];
+		return $found . self::$volume_hidden[$key];
 	}
 
 	/**
@@ -1100,6 +1098,12 @@ class ModelExtensionTiarecolorTheme extends Model {
 	 */
 	public function nameOrder($order) {
 		static $name = null;
+
+		// результати пошуку — за доречністю (foundSql)
+		if (self::$found_order !== '' && strpos($order, 'p.sort_order ASC') === 0) {
+			$order = self::$found_order . substr($order, strlen('p.sort_order ASC'));
+			self::$found_order = '';
+		}
 
 		if ($name === null) {
 			$version = (string)$this->db->query("SELECT VERSION() AS version")->row['version'];

@@ -1,0 +1,28 @@
+{# Вікно підказок пошуку: catalog/controller/extension/tiarecolor/search.php → suggest. Клавіатура, історія та закриття — у main.js (initSearch) #}
+<div class="sp" data-total="{{ total }}" data-save="{{ save }}" data-query="{{ query }}">
+  {% if fixed and goods %}<p class="sp__note">{% if lost %}Точних збігів немає. {% endif %}Показуємо результати для <b>«{{ fixed }}»</b></p>{% endif %}
+  {% if query and not goods and not (cats or brands or ready or pages) %}<p class="sp__note sp__note--empty"><b>За запитом «{{ query }}» товарів не знайдено.</b> Спробуйте коротше: бренд, тип засобу, номер відтінку або штрихкод.</p>{% endif %}
+  {% if ideas or cats or brands or ready or pages or goods %}<div class="sp__cols{% if not goods %} sp__cols--one{% endif %}">
+    {% if ideas or cats or brands or ready or pages %}<div class="sp__side">
+      {% if ideas %}<div class="sp__group sp__group--ideas" role="group" aria-label="Запити">{% for item in ideas %}<a class="sp__line sp__line--idea" href="{{ item.href }}" data-search-option data-search-text="{{ item.text }}"><svg class="icon icon--search" aria-hidden="true"><use href="#i-search"></use></svg><span>{{ item.html }}</span></a>{% endfor %}</div>{% endif %}
+      {% if cats %}<div class="sp__group" role="group" aria-label="Розділи"><div class="sp__title">Розділи</div>{% for item in cats %}<a class="sp__line" href="{{ item.href }}" data-search-option><span>{{ item.name }}{% if item.parent %}<small>{{ item.parent }}</small>{% endif %}</span><i>{{ item.total }}</i></a>{% endfor %}</div>{% endif %}
+      {% if brands %}<div class="sp__group" role="group" aria-label="Бренди"><div class="sp__title">Бренди</div>{% for item in brands %}<a class="sp__line" href="{{ item.href }}" data-search-option><span>{{ item.name }}</span><i>{{ item.total }}</i></a>{% endfor %}</div>{% endif %}
+      {% if ready %}<div class="sp__group sp__group--after" role="group" aria-label="Готові рішення"><div class="sp__title">Готові рішення</div>{% for item in ready %}<a class="sp__line" href="{{ item.href }}" data-search-option><span>{{ item.name }}</span></a>{% endfor %}</div>{% endif %}
+      {% if pages %}<div class="sp__group sp__group--after" role="group" aria-label="Сторінки та статті"><div class="sp__title">Сторінки та статті</div>{% for item in pages %}<a class="sp__line" href="{{ item.href }}" data-search-option><span>{{ item.name }}</span></a>{% endfor %}</div>{% endif %}
+    </div>{% endif %}
+    {% if goods %}<div class="sp__main">
+      <div class="sp__group" role="group" aria-label="Товари"><div class="sp__title">Товари</div>{% for item in goods %}
+        <div class="sp__good{% if not item.in_stock %} is-out{% endif %}">
+          <a class="sp__good-link" href="{{ item.href }}" data-search-option title="{{ item.name }}">
+            <span class="sp__img"><img src="{{ item.thumb }}" alt="" width="52" height="52">{% if item.swatch %}<img class="sp__swatch" src="{{ item.swatch }}" alt="" width="20" height="20">{% endif %}</span>
+            <span class="sp__text"><span class="sp__brand">{{ item.brand }}</span><span class="sp__name">{{ item.title }}</span>{% if item.volume or item.shades %}<span class="sp__more">{{ item.volume }}{% if item.volume and item.shades %} · {% endif %}{{ item.shades }}</span>{% endif %}</span>
+            <span class="sp__price{% if item.special %} sp__price--sale{% endif %}">{% if item.price %}{% if item.master %}<small>ціна майстра</small>{% endif %}<b>{% if item.from %}від {% endif %}{% if item.special %}{{ item.special }}{% else %}{{ item.price }}{% endif %}</b>{% if item.special %}<s>{{ item.price }}</s>{% endif %}{% endif %}{% if not item.in_stock %}<small>{{ item.stock }}</small>{% endif %}</span>
+          </a>
+          {% if item.price and item.in_stock and not item.options %}<button class="sp__buy" type="button" data-search-buy="{{ item.product_id }}" aria-label="Додати в кошик: {{ item.name }}" title="Додати в кошик"><svg class="icon icon--bag" aria-hidden="true"><use href="#i-bag"></use></svg></button>{% endif %}
+        </div>{% endfor %}
+      </div>
+    </div>{% endif %}
+  </div>{% endif %}
+  {% if goods %}<a class="sp__all" href="{{ all }}" data-search-option>Усі результати<i>{{ total }}</i><svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>{% endif %}
+  {% if popular %}<div class="sp__group sp__group--popular" role="group" aria-label="Часто шукають"><div class="sp__title">Часто шукають</div><div class="sp__chips">{% for item in popular %}<a class="filter-pill" href="{{ item.href }}" data-search-option data-search-text="{{ item.text }}">{{ item.text }}</a>{% endfor %}</div></div>{% endif %}
+</div>

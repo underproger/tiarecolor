@@ -334,8 +334,15 @@
                 <div class="form-group">
                   <label class="col-sm-2 control-label" for="input-synonyms">Словник пошуку</label>
                   <div class="col-sm-10">
-                    <textarea name="tc[search_synonyms]" rows="7" id="input-synonyms" class="form-control">{{ search_synonyms }}</textarea>
-                    <p class="help-block">Пошук сам розуміє іншу розкладку, назви брендів кирилицею (фанола → Fanola) і помилки в них. Тут — слова, які покупці пишуть інакше, ніж у назвах товарів: по одному на рядок, «як шукають = як написано на сайті».</p>
+                    <textarea name="tc[search_synonyms]" rows="6" id="input-synonyms" class="form-control" placeholder="як шукають = як написано на сайті">{{ search_synonyms }}</textarea>
+                    <p class="help-block">Пошук уже знає слова покупців і майстрів українською, російською та англійською («оксид», «краска», «бальзам»), бренди на слух («фанола»), іншу розкладку й помилки. Тут — лише ваші доповнення: по одному на рядок, «як шукають = як написано на сайті». Чого не знаходять, видно в <a href="{{ search_stats }}">Каталог → «Пошук на сайті»</a>.</p>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="col-sm-2 control-label" for="input-popular">Часті запити</label>
+                  <div class="col-sm-10">
+                    <textarea name="tc[search_popular]" rows="4" id="input-popular" class="form-control">{{ search_popular }}</textarea>
+                    <p class="help-block">Кнопки «Часто шукають» у вікні пошуку, по одному запиту на рядок, до восьми. Порожньо — підставляються самі: те, що найчастіше шукають покупці, а поки статистики мало — ваші бренди й типи засобів.</p>
                   </div>
                 </div>
               </fieldset>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Для «Установника розширень»: він не змінює system/tiarecolor.ocmod.xml, тому правка 2.1 іде окремим модифікатором.
+     Коли на сайті вже стоїть tiarecolor.ocmod.xml версії 2.1, цей модифікатор повторює те саме, і його можна видалити. -->
+<modification>
+  <name>Tiarecolor: фільтр на сторінці пошуку — лічильники й захист адреси</name>
+  <code>tiarecolor_search_filter</code>
+  <version>1.0</version>
+  <author>Tiarecolor</author>
+  <link></link>
+  <file path="catalog/model/extension/module/ocfilter.php">
+    <operation error="skip">
+      <search><![CDATA[$sql['search'] .= ")";]]></search>
+      <add position="after"><![CDATA[
+      // Tiarecolor: лічильники фільтра — за тими самими товарами, що й результати розумного пошуку
+      if (is_file(DIR_APPLICATION . 'model/extension/tiarecolor/search.php')) {
+        $this->load->model('extension/tiarecolor/search');
+        $tc_found = $this->model_extension_tiarecolor_search->find($data['filter_search']);
+        $sql['search'] = "{prefix}product_id IN (" . ($tc_found['ids'] ? implode(',', $tc_found['ids']) : '0') . ")";
+      }
+]]></add>
+    </operation>
+  </file>
+  <file path="catalog/controller/extension/module/ocfilter.php">
+    <operation error="skip">
+      <search><![CDATA[$data['filter_params'] = $this->ocfilter->seo->getParams();]]></search>
+      <add position="after"><![CDATA[
+    // Tiarecolor: ці значення беруться з адреси сторінки й стоять у сценарії між лапками — без заміни лапок чуже посилання виконало б на сайті свій код
+    foreach (array('url_params', 'filter_params') as $tc_key) {
+      $data[$tc_key] = strtr((string)$data[$tc_key], array("'" => '%27', '"' => '%22', '\\' => '%5C', '<' => '%3C', '>' => '%3E', "\r" => '', "\n" => ''));
+    }
+]]></add>
+    </operation>
+  </file>
+</modification>

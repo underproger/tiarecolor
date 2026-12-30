@@ -1,5 +1,5 @@
 {{ header }}
-  <main id="main" class="catalog-page" data-oc-catalog>
+  <main id="main" class="catalog-page" data-oc-catalog{% if list.typed and list.cards %} data-search-query="{{ list.fixed ?: list.typed }}"{% endif %}>
     <div class="container">
       <nav class="breadcrumbs" aria-label="Хлібні крихти">
         <ol itemscope itemtype="https://schema.org/BreadcrumbList">{% for breadcrumb in breadcrumbs %}{% if loop.last %}
@@ -67,6 +67,7 @@
           <div class="catalog__empty">
             <p class="catalog__empty-title">{% if list.typed or tag %}Нічого не знайдено{% else %}Що шукаємо?{% endif %}</p>
             <p class="catalog__empty-text">{% if list.typed or tag %}Спробуйте інший запит: назву бренду, лінійки або тип засобу.{% else %}Введіть у поле пошуку назву товару, бренд або артикул.{% endif %}</p>
+            {% if list.help %}<nav class="filter-pills catalog__help" aria-label="Можливо, вам потрібно">{% for item in list.help %}<a class="filter-pill{% if item.main %} is-active{% endif %}" href="{{ item.href }}">{{ item.name }}</a>{% endfor %}</nav>{% endif %}
             <a class="btn btn--pink" href="{{ list.all_href }}">До каталогу</a>
           </div>
           {% endif %}

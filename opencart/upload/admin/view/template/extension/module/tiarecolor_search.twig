@@ -1,0 +1,35 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="pull-right"><a href="{{ settings }}" class="btn btn-default"><i class="fa fa-cog"></i> Словник і часті запити</a></div>
+      <h1>Пошук на сайті</h1>
+      <ul class="breadcrumb">{% for breadcrumb in breadcrumbs %}<li><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="container-fluid">
+    {% if success %}<div class="alert alert-success alert-dismissible"><i class="fa fa-check-circle"></i> {{ success }} <button type="button" class="close" data-dismiss="alert">&times;</button></div>{% endif %}
+    {% if error %}<div class="alert alert-danger alert-dismissible"><i class="fa fa-exclamation-circle"></i> {{ error }} <button type="button" class="close" data-dismiss="alert">&times;</button></div>{% endif %}
+    {% if not ready %}<div class="alert alert-warning"><i class="fa fa-exclamation-triangle"></i> Щоб почати збирати статистику, натисніть «Оновити дані» в Дизайн → «Тема Tiarecolor».</div>{% endif %}
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-search"></i> Що шукають покупці: {{ times }}{% if times %}, не знайшли {{ missed }} ({{ missed_pct }} %){% endif %}</h3></div>
+      <div class="panel-body">
+        <div class="clearfix" style="margin-bottom:15px">
+          <div class="btn-group pull-left"><a href="{{ all }}" class="btn btn-default{% if show != 'lost' %} active{% endif %}">Усі запити</a><a href="{{ lost }}" class="btn btn-default{% if show == 'lost' %} active{% endif %}">Чого не знаходять</a></div>
+          <div class="btn-group pull-right">{% for item in periods %}<a href="{{ item.href }}" class="btn btn-default{% if item.active %} active{% endif %}">{{ item.name }}</a>{% endfor %}</div>
+        </div>
+        <p class="text-muted">Рахуються пошуки за Enter і переходи з підказок; той самий запит від одного відвідувача — раз на пів години. Імен, адрес і телефонів тут немає. Якщо покупці називають товар інакше, ніж він підписаний на сайті, впишіть у рядку назву з сайту й натисніть «До словника».</p>
+        <div class="table-responsive"><table class="table table-bordered table-hover">
+          <thead><tr><td>Запит</td><td class="text-right" style="width:90px">Шукали</td><td class="text-right" style="width:110px">Товарів</td><td style="width:170px">Показано за запитом</td><td class="text-right" style="width:130px">Відкрили з підказок</td><td style="width:140px">Востаннє</td><td style="width:310px">Як це звуть на сайті</td></tr></thead>
+          <tbody>{% for r in rows %}
+            <tr{% if r.lost %} class="warning"{% endif %}><td style="word-break:break-word"><a href="{{ r.href }}" target="_blank" rel="noopener" title="Подивитися результати на сайті">{{ r.query }}</a></td><td class="text-right">{{ r.times }}</td><td class="text-right">{% if r.found %}{{ r.found }}{% elseif r.lost %}<b>0</b>{% else %}<span class="text-muted" title="Товарів за цим словом немає, пошук показав розділ або сторінку сайту">сторінка</span>{% endif %}</td><td style="word-break:break-word">{{ r.fixed }}</td><td class="text-right">{{ r.clicks }}</td><td>{{ r.date }}</td><td><form action="{{ action }}" method="post" class="form-inline"><input type="hidden" name="from" value="{{ r.query }}"><div class="input-group input-group-sm"><input type="text" name="to" value="" maxlength="80" class="form-control" placeholder="наприклад, окисник" aria-label="Назва на сайті для «{{ r.query }}»" required><span class="input-group-btn"><button type="submit" class="btn btn-default">До словника</button></span></div></form></td></tr>
+            {% else %}<tr><td colspan="7" class="text-center">{% if show == 'lost' %}За цей час усе знайшлося.{% else %}Поки нічого не шукали.{% endif %}</td></tr>{% endfor %}
+          </tbody>
+        </table></div>
+        {{ pagination }}
+        {% if times %}<form action="{{ action }}" method="post" class="text-right" onsubmit="return confirm('Очистити статистику пошуку? Повернути її не можна.');"><input type="hidden" name="clear" value="1"><button type="submit" class="btn btn-link btn-sm">Очистити статистику</button></form>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{{ footer }}

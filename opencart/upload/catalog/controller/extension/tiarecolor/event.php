@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026123004';
+		$tc['ver'] = '2026123005';
 		$tc['stock_checkout'] = (bool)$this->config->get('config_stock_checkout');
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
@@ -667,6 +667,11 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				unset($variants['p.date_added-DESC']);
 			}
 
+			// результати пошуку стоять від найдоречніших
+			if ($this->registry->has('tc_search') && $this->registry->get('tc_search')['typed'] !== '') {
+				$variants['p.sort_order-ASC'] = $list['sort_first'] = 'за релевантністю';
+			}
+
 			foreach ($variants as $value => $text) {
 				list($s, $o) = explode('-', $value);
 				$href = str_replace(array('sort=' . $price_key, 'order=ASC'), array('sort=' . $s, 'order=' . $o), $base);
@@ -674,7 +679,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			}
 		}
 
-		$list['sort_text'] = 'за популярністю';
+		$list['sort_text'] = isset($list['sort_first']) ? $list['sort_first'] : 'за популярністю';
 
 		foreach ($list['sorts'] as $sort) {
 			if ($sort['active']) {
@@ -705,6 +710,22 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$fixed = $this->registry->has('tc_search') ? $this->registry->get('tc_search') : null;
 		$list['typed'] = $fixed ? $fixed['typed'] : '';
 		$list['fixed'] = $fixed && $fixed['fixed'] !== $fixed['typed'] ? $fixed['fixed'] : '';
+		$list['help'] = array();
+
+		// нічого не знайшли: розділи й сторінки, схожі на запит («доставка» → «Доставка і оплата»), і часті запити
+		if ($list['typed'] !== '' && empty($data['products'])) {
+			$this->load->model('extension/tiarecolor/search');
+
+			foreach ($this->model_extension_tiarecolor_search->places($fixed['parts']) as $rows) {
+				foreach ($rows as $row) {
+					$list['help'][] = array('name' => $row['name'], 'href' => $row['href'], 'main' => true);
+				}
+			}
+
+			foreach ($this->model_extension_tiarecolor_search->popular() as $row) {
+				$list['help'][] = array('name' => $row['text'], 'href' => $row['href'], 'main' => false);
+			}
+		}
 		// «Готові рішення» ведуть на пошук за тегом: заголовок — назва рішення, а не слово «Пошук»
 		$list['tag_title'] = $list['typed'] === '' && $this->route() == 'product/search' && !empty($this->request->get['tag']) ? $m->tagTitle($this->request->get['tag']) : '';
 
@@ -2570,8 +2591,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	}
 
 	/**
-	 * controller/product/search/before — запит чиститься (довжина, знаки < >) і, якщо за ним нічого немає, виправляється:
-	 * інша мова, помилки в назві бренду, синоніми (model/extension/tiarecolor/search.php).
+	 * controller/product/search/before — запит чиститься (довжина, знаки < >), рахується в статистиці «Пошук на сайті»; повний штрихкод або артикул
+	 * відкриває сам товар. Шукає розумний пошук (model/extension/tiarecolor/search.php), той самий, що й у вікні підказок.
 	 */
 	public function searchbefore(&$route, &$args) {
 		if (!isset($this->request->get['search'])) {
@@ -2590,9 +2611,22 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			return null;
 		}
 
-		$fixed = $this->model_extension_tiarecolor_search->fix($typed);
-		$this->request->get['search'] = htmlspecialchars($fixed, ENT_COMPAT, 'UTF-8');
-		$this->registry->set('tc_search', array('typed' => htmlspecialchars($typed, ENT_QUOTES, 'UTF-8'), 'fixed' => htmlspecialchars($fixed, ENT_QUOTES, 'UTF-8')));
+		$found = $this->model_extension_tiarecolor_search->find($typed);
+		$plain = count(array_diff(array_keys($this->request->get), array('route', '_route_', 'search'))) == 0;
+
+		if ($plain) {
+			$this->model_extension_tiarecolor_search->log($typed);
+
+			// повний штрихкод або артикул одного товару — одразу його сторінка
+			if ($found['exact'] && count($found['ids']) == 1) {
+				$this->response->redirect(str_replace('&amp;', '&', $this->url->link('product/product', 'product_id=' . $found['ids'][0])));
+
+				return true;
+			}
+		}
+
+		$this->request->get['search'] = htmlspecialchars($typed, ENT_COMPAT, 'UTF-8');
+		$this->registry->set('tc_search', array('typed' => htmlspecialchars($typed, ENT_QUOTES, 'UTF-8'), 'fixed' => htmlspecialchars($found['fixed'] !== '' ? $found['fixed'] : $typed, ENT_QUOTES, 'UTF-8'), 'parts' => $found['parts']));
 
 		return null;
 	}

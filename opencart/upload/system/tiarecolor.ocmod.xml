@@ -2,7 +2,7 @@
 <modification>
   <name>Tiarecolor — оптова ціна разом з акцією, мінімальна сума для цін майстра, пошук за брендом і артикулом, листи в оформленні сайту</name>
   <code>tiarecolor_cart</code>
-  <version>2.0</version>
+  <version>2.1</version>
   <author>Tiarecolor</author>
   <link></link>
   <!--
@@ -115,6 +115,17 @@
       }
 ]]></add>
     </operation>
+    <operation error="skip">
+      <search><![CDATA[$sql['search'] .= ")";]]></search>
+      <add position="after"><![CDATA[
+      // Tiarecolor: лічильники фільтра — за тими самими товарами, що й результати розумного пошуку
+      if (is_file(DIR_APPLICATION . 'model/extension/tiarecolor/search.php')) {
+        $this->load->model('extension/tiarecolor/search');
+        $tc_found = $this->model_extension_tiarecolor_search->find($data['filter_search']);
+        $sql['search'] = "{prefix}product_id IN (" . ($tc_found['ids'] ? implode(',', $tc_found['ids']) : '0') . ")";
+      }
+]]></add>
+    </operation>
   </file>
   <!-- суми з пробілом між тисячами: «4 080 грн» (у мовному пакеті uk-ua роздільник порожній) -->
   <file path="system/library/cart/currency.php">
@@ -202,6 +213,17 @@
     <operation error="skip">
       <search><![CDATA[ENT_QUOTES, 'UTF-8')) < 4)]]></search>
       <add position="replace"><![CDATA[ENT_QUOTES, 'UTF-8')) < 8)]]></add>
+    </operation>
+  </file>
+  <file path="catalog/controller/extension/module/ocfilter.php">
+    <operation error="skip">
+      <search><![CDATA[$data['filter_params'] = $this->ocfilter->seo->getParams();]]></search>
+      <add position="after"><![CDATA[
+    // Tiarecolor: ці значення беруться з адреси сторінки й стоять у сценарії між лапками — без заміни лапок чуже посилання виконало б на сайті свій код
+    foreach (array('url_params', 'filter_params') as $tc_key) {
+      $data[$tc_key] = strtr((string)$data[$tc_key], array("'" => '%27', '"' => '%22', '\\' => '%5C', '<' => '%3C', '>' => '%3E', "\r" => '', "\n" => ''));
+    }
+]]></add>
     </operation>
   </file>
 </modification>

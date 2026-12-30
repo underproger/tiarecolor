@@ -4210,3 +4210,122 @@ body.is-locked .toast { top: calc(16px + env(safe-area-inset-top)); bottom: auto
   main:not(.product-page):not(.article-page) .breadcrumbs li + li::before { content: none; }
   main:not(.product-page):not(.article-page) .breadcrumbs li:not(:last-child)::after { content: "|"; margin: 0 9px; color: var(--c-gray); }
 }
+/* ==========================================================================
+   РОЗУМНИЙ ПОШУК: вікно підказок під полем (шапка, бургер-меню, сторінка 404)
+   ========================================================================== */
+.search-panel {
+  position: absolute; left: 0; top: calc(100% + 10px); width: 800px; max-width: calc(100vw - var(--edge) - var(--gutter) - 52px); max-height: 78vh;
+  padding: 8px; border-radius: var(--radius); background: #fff; box-shadow: 0 0 0 1px var(--c-line), 0 24px 60px rgba(34, 34, 34, .18);
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--c-line) transparent;
+  text-align: left; animation: select-in .16s var(--ease);
+}
+.search-panel[hidden] { display: none; }
+.search.has-panel { z-index: 6; }
+.sp__note { margin: 8px 14px; font-size: 15px; line-height: 20px; }
+.sp__note--empty { max-width: 560px; }
+.sp__note--empty b { display: block; margin-bottom: 3px; font-size: 17px; line-height: 22px; overflow-wrap: anywhere; }
+.sp__cols { display: grid; grid-template-columns: 292px minmax(0, 1fr); }
+.sp__cols--one { grid-template-columns: minmax(0, 1fr); }
+.sp__side { padding-right: 8px; border-right: 1px solid var(--c-line); }
+.sp__cols--one .sp__side { padding-right: 0; border-right: 0; }
+.sp__main { min-width: 0; padding-left: 8px; }
+.sp__main:only-child { grid-column: 1 / -1; padding-left: 0; }
+.sp__group + .sp__group { margin-top: 6px; }
+.sp__title { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px 5px; font-size: 13px; line-height: 16px; font-weight: 700; text-transform: uppercase; color: var(--c-gray-dark); }
+.sp__line { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; border-radius: 10px; font-size: 16px; line-height: 20px; }
+.sp__line > span { min-width: 0; overflow-wrap: anywhere; }
+.sp__line small { display: block; margin-top: 1px; font-size: 13px; line-height: 16px; color: var(--c-gray-dark); }
+.sp__line i { flex: none; margin-left: auto; font-size: 14px; font-style: normal; color: var(--c-gray-dark); }
+.sp__line .icon { flex: none; width: 14px; height: 14px; color: var(--c-gray-dark); }
+.sp__clock { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.sp__line:hover, .sp__line.is-active, .sp__good:hover, .sp__good-link.is-active { background: var(--c-beige); }
+.sp__good:has(.is-active) { background: var(--c-beige); }
+.sp__row { display: flex; align-items: center; }
+.sp__row .sp__line { flex: 1; }
+.sp__x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--c-gray-dark); }
+.sp__x:hover { background: var(--c-beige); color: var(--c-text); }
+.sp__x .icon { width: 8px; height: 8px; }
+.sp__clear { padding: 4px 0; font-size: 13px; line-height: 16px; font-weight: 400; text-transform: none; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
+.sp__clear:hover { color: var(--c-text); }
+.sp__chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 12px 12px; }
+.sp__chips .filter-pill { display: inline-flex; align-items: center; padding: 0 16px; }
+.sp__chips .filter-pill.is-active { background: var(--c-pink-50); }
+
+.sp__good { display: flex; align-items: center; gap: 6px; padding-right: 8px; border-radius: 12px; }
+.sp__good-link { flex: 1; display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-width: 0; padding: 7px 4px 7px 8px; border-radius: 12px; }
+.sp__img { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px var(--c-line); }
+.sp__img img { width: 52px; height: 52px; object-fit: contain; }
+.sp__img .sp__swatch { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; }
+.sp__text { min-width: 0; }
+.sp__brand { display: block; font-size: 12px; line-height: 14px; font-weight: 700; text-transform: uppercase; }
+.sp__name { display: -webkit-box; margin-top: 2px; font-size: 16px; line-height: 19px; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.sp__name b, .sp__brand b { font-weight: 700; color: inherit; }
+.sp__more { display: block; margin-top: 2px; font-size: 14px; line-height: 17px; color: var(--c-gray-dark); }
+.sp__price { text-align: right; white-space: nowrap; }
+.sp__price b { display: block; font-size: 17px; line-height: 20px; font-weight: 700; }
+.sp__price s, .sp__price small { display: block; font-size: 13px; line-height: 16px; color: var(--c-gray-dark); }
+.sp__good.is-out .sp__img, .sp__good.is-out .sp__name { opacity: .6; }
+.sp__buy { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--c-pink-100); transition: background-color .2s, color .2s; }
+.sp__buy::before { content: ""; position: absolute; inset: -4px; }   /* зона натискання 48 px */
+.sp__buy .icon { width: 14.1px; height: 18.1px; margin-top: -2px; }
+.sp__buy:hover { background: var(--c-pink-300); }
+.sp__buy.is-loading { opacity: .5; pointer-events: none; }
+.sp__buy.is-added { background: var(--c-dark); color: #fff; }
+.sp__all { display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 8px 0 0; border-radius: 22px; background: var(--c-pink-50); font-size: 14px; font-weight: 700; text-transform: uppercase; transition: background-color .2s; }
+.sp__all i { font-style: normal; font-weight: 400; }
+.sp__all .icon { width: 9.5px; height: 9.5px; }
+.sp__all:hover, .sp__all.is-active { background: var(--c-pink-100); }
+.sp__cols + .sp__group--popular, .sp__note + .sp__group--popular { margin-top: 4px; }
+
+/* хрестик «стерти» — кольором сайту, а не синій браузерний */
+.search__input::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-right: -4px; cursor: pointer;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%23222' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='m9.5 9.5 9 9m0-9-9 9'/%3E%3C/svg%3E") center / 28px no-repeat;
+}
+/* поки шукаємо — замість лупи кружечок */
+.search.is-loading .search__go .search__icon { opacity: 0; }
+.search.is-loading .search__go::after { content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 2px solid var(--c-pink-100); border-top-color: var(--c-gray-dark); border-radius: 50%; animation: spin .7s linear infinite; }
+
+/* бургер-меню: підказки стоять замість пунктів меню */
+.search-panel.search-panel--flow { position: static; width: auto; max-width: none; max-height: none; padding: 0 13px 28px; border-radius: 0; box-shadow: none; overflow: visible; animation: none; }
+.drawer.is-searching { height: 100vh; height: 100dvh; }   /* висота не стрибає, поки набирають */
+.drawer.is-searching > :not(.drawer__head):not(.search-panel) { display: none; }
+.not-found__search.has-panel { z-index: calc(var(--header-z) - 1); }   /* над кнопкою зв'язку */
+.not-found__search .search-panel { right: 0; width: auto; max-width: none; }
+.search-panel a { text-decoration: none; }
+
+/* одна колонка: бургер-меню, сторінка 404, планшет і телефон */
+.search-panel--flow .sp__cols, .not-found__search .sp__cols { display: flex; flex-direction: column; }
+.search-panel--flow .sp__side, .not-found__search .sp__side { display: contents; }
+.search-panel--flow .sp__main, .not-found__search .sp__main { padding-left: 0; }
+@media (max-width: 1023px) {
+  .header__search .search-panel { right: 0; width: auto; max-width: none; }
+}
+@media (max-width: 767px) {
+  .search-panel { padding: 6px; }
+  .search-panel .sp__cols { display: flex; flex-direction: column; }
+  .search-panel .sp__side { display: contents; }
+  .search-panel .sp__main { padding-left: 0; }
+}
+/* в одній колонці товари — одразу після готових запитів і розділів, сторінки й статті — після товарів */
+@media (max-width: 767px) { .sp__main { order: 2; } .sp__group--after { order: 3; } }
+.search-panel--flow .sp__main, .not-found__search .sp__main { order: 2; }
+.search-panel--flow .sp__group--after, .not-found__search .sp__group--after { order: 3; }
+@media (max-width: 767px) {
+  .sp__line { min-height: 44px; }
+  .sp__x { width: 44px; height: 44px; }
+  .sp__group--ideas .sp__line:nth-child(n + 5) { display: none; }
+  .sp__good-link { grid-template-columns: 60px minmax(0, 1fr); gap: 4px 12px; }
+  .sp__img { grid-row: span 2; }
+  .sp__price { display: flex; align-items: baseline; gap: 8px; text-align: left; flex-wrap: wrap; }
+  .sp__price small { order: 3; }
+  .sp__buy { width: 44px; height: 44px; }
+  .sp__chips .filter-pill { position: relative; }
+  .sp__chips .filter-pill::before { content: ""; position: absolute; inset: -4px; }   /* зона натискання 44 px */
+}
+@media (max-width: 400px) { .sp__name { -webkit-line-clamp: 3; } }   /* номер відтінку стоїть наприкінці назви */
+.search-panel--flow .sp__good-link { grid-template-columns: 60px minmax(0, 1fr); gap: 4px 12px; }
+.search-panel--flow .sp__img { grid-row: span 2; }
+.search-panel--flow .sp__price { display: flex; align-items: baseline; gap: 8px; text-align: left; flex-wrap: wrap; }
+.catalog__help { justify-content: center; max-width: 720px; margin: 14px 0 4px; }
+.catalog__help .filter-pill { display: inline-flex; align-items: center; }

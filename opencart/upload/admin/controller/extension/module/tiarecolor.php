@@ -12,6 +12,7 @@
  *   extension/module/tiarecolor/page     — вміст інформаційної сторінки з вёрстки (поля замість HTML), &key=about|delivery|…
  *   extension/module/tiarecolor/videos, video, videoupload, videodelete — відео на сайті (admin/controller/extension/tiarecolor/video.php)
  *   extension/module/tiarecolor/referrals, subscribers, document — зведення рефералів, підписники, перегляд документів майстра (…/people.php)
+ *   extension/module/tiarecolor/search   — «Пошук на сайті»: статистика запитів і словник (…/search.php)
  *   extension/module/tiarecolor/menu     — подія admin/view/common/column_left/before: пункти меню
  *   extension/module/tiarecolor/infonotice — подія admin/view/catalog/information_form/after: підказка, де редагувати вміст
  */
@@ -270,6 +271,8 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$data['hide_empty'] = (int)$s['hide_empty'];
 		$data['volumes_one'] = (int)$s['volumes_one'];
 		$data['search_synonyms'] = $s['search_synonyms'];
+		$data['search_popular'] = $s['search_popular'];
+		$data['search_stats'] = $this->link('extension/module/tiarecolor/search');
 		$data['reviews_buyers'] = (int)$s['reviews_buyers'];
 
 		$data['hits'] = array();
@@ -555,6 +558,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$out['volumes_one'] = !empty($p['volumes_one']) ? 1 : 0;
 		$out['reviews_buyers'] = !empty($p['reviews_buyers']) ? 1 : 0;
 		$out['search_synonyms'] = isset($p['search_synonyms']) ? $str($p['search_synonyms']) : '';
+		$out['search_popular'] = isset($p['search_popular']) ? $str($p['search_popular']) : '';
 		$out['new_days'] = isset($p['new_days']) ? (int)$p['new_days'] : 0;
 		$out['hits'] = array_values(array_unique(array_filter(array_map('intval', $rows('hits')))));
 
@@ -1186,6 +1190,11 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 		$this->sub('people', 'document');
 	}
 
+	/* «Пошук на сайті»: що шукають і чого не знаходять */
+	public function search() {
+		$this->sub('search', 'index');
+	}
+
 	/* «Нова Пошта»: підказки міст і відділень, накладна зі сторінки замовлення */
 	public function npfind() {
 		$this->sub('order', 'find');
@@ -1688,6 +1697,7 @@ class ControllerExtensionModuleTiarecolor extends Controller {
 			if ($menu['id'] == 'menu-catalog') {
 				$menu['children'][] = array('name' => 'Товари в Excel', 'href' => $this->link('extension/module/tiarecolor/excel'), 'children' => array());
 				$menu['children'][] = array('name' => 'Відео', 'href' => $this->link('extension/module/tiarecolor/videos'), 'children' => array());
+				$menu['children'][] = array('name' => 'Пошук на сайті', 'href' => $this->link('extension/module/tiarecolor/search'), 'children' => array());
 			}
 
 			if ($menu['id'] == 'menu-design') {
