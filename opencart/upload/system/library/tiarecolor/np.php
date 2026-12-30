@@ -12,7 +12,9 @@ class TiarecolorNp {
 	const PRINT_URL = 'https://my.novaposhta.ua/orders/';
 	const POSTOMAT = 'f9316480-5f2d-425d-bc2c-ac7cd29decf0';
 	const DAY = 86400;
-	const LOCKER_COST = 29000;   // поштомат видає посилки з оголошеною вартістю до 29 000 грн (novaposhta.ua, «Отримати в поштоматі»)
+	// поштомат (novaposhta.ua, «Отримати в поштоматі»): оголошена вартість до 29 000 грн, коробка до 60 × 40 × 30 см, одне місце
+	const LOCKER_COST = 29000;
+	const LOCKER_SIZE = array(60, 40, 30);
 
 	// звичайні й вантажні відділення; пункти в магазинах і на АЗК — того самого типу, що й відділення
 	private static $branch_types = array('841339c7-591a-42e2-8233-7a0a00f0ed6f', '9a68df70-0267-42a8-bb5c-37f427e36ee4');
@@ -272,7 +274,22 @@ class TiarecolorNp {
 	/** Відділення з форми: за кодом зі списку, номером або адресою. Відповідь — як у city() */
 	public function point($city, $kind, $text, $ref = '') {
 		$text = $this->clean($text, 160);
-		$number = preg_match('/(?:№|#|N)\s*(\d{1,6})/iu', $text, $m) || preg_match('/^\D{0,14}(\d{1,6})(?:\D|$)/u', $text, $m) ? $m[1] : '';
+
+		if ($text !== '' && preg_match($kind == 'locker' ? '/(?<!\p{L})(відділення|отделение)/iu' : '/(?<!\p{L})(поштомат|почтомат)/iu', $text) && !preg_match($kind == 'locker' ? '/(?<!\p{L})(поштомат|почтомат)/iu' : '/(?<!\p{L})(відділення|отделение|пункт)/iu', $text)) {
+			$this->error = $kind == 'locker' ? 'Це відділення, а обрано доставку до поштомату. Змініть спосіб доставки або оберіть поштомат зі списку.' : 'Це поштомат, а обрано доставку до відділення. Змініть спосіб доставки або оберіть відділення зі списку.';
+
+			return false;
+		}
+
+		// «12», «відд. 12», «НП 12», «Відділення №12, вул. Сяйво» — номер відділення; «Миру, 12» і «Лебедєва, 1, прим. №144» — адреса
+		$number = '';
+
+		if (preg_match('/^(.*?)(?:№|#|(?<!\p{L})N)\s*(\d{1,6})/iu', $text, $m) && !preg_match('/\d|(?<!\p{L})(вул|ул|просп|пр-т|бул|бульв|пров|пл|площа|шосе|наб|буд|корп|прим|кв|оф)(?!\p{L}{3,})/iu', $m[1])) {
+			$number = $m[2];
+		} elseif (preg_match('/^(?:(?:нова\s+пошта|нова\s+почта|новая\s+почта|нп|відділення|відд|від|отделение|отдел|отд|поштомат|почтомат|пункт|номер|ном)[\s.,:\-]*)*(\d{1,6})(?![\p{L}\d])/iu', $text, $m)) {
+			$number = $m[1];
+		}
+
 		$rows = $kind == 'locker' ? $this->lockers($city, $number !== '' ? $number : $text) : $this->branches($city);
 
 		if ($rows === null) {
@@ -294,7 +311,8 @@ class TiarecolorNp {
 		}
 
 		if (!$found && $number === '' && mb_strlen($text) >= 4) {
-			$found = $this->rank($rows, $text);
+			$found = $this->same($rows, $text) ?: array_slice($this->rank($rows, $text), 0, 2);
+			$found = count($found) == 1 && !$this->same($found, $text) ? array() : $found;
 		}
 
 		$what = $kind == 'locker' ? 'поштомата' : 'відділення';
@@ -305,10 +323,18 @@ class TiarecolorNp {
 			$same = !$long;
 
 			foreach ($long as $word) {
-				$same = $same || mb_strpos($this->norm($found[0]['title']), mb_substr($word, 0, 4)) !== false;
+				// від початку слова: «8 Березня» — це не «Набережна»
+				$same = $same || preg_match('/(?<!\p{L})' . preg_quote(mb_substr($word, 0, 4), '/') . '/u', $this->norm($found[0]['title']));
 			}
 
 			if (!$same) {
+				// «8 Березня, 5» — це адреса, а не відділення № 8
+				$other = $this->same($kind == 'locker' ? (array)$this->lockers($city, $text) : $rows, $text);
+
+				if (count($other) == 1) {
+					return $other[0];
+				}
+
 				$this->error = 'Під № ' . $number . ' у цьому місті інша адреса: ' . trim(preg_replace('/^.*?№\s*\d+,\s*/u', '', $found[0]['title'])) . '. Оберіть потрібне зі списку.';
 
 				return false;
@@ -322,6 +348,25 @@ class TiarecolorNp {
 		$this->error = $found ? 'За цією адресою кілька варіантів. Оберіть потрібний зі списку.' : 'Не знайшли такого ' . $what . ' в цьому місті. Оберіть його зі списку.';
 
 		return false;
+	}
+
+	/* Введене вручну приймаємо без запитань, лише якщо збігаються цілі слова й номер будинку: «8 Березня, 5» — це не «Березняківська, 5-В» */
+	private function same($rows, $text) {
+		$words = $this->words($text);
+
+		return array_values(array_filter($rows, function ($row) use ($words) {
+			$address = preg_replace('/^.*?№\s*\d+,\s*/u', '', $this->norm($row['title']));
+
+			foreach ($words as $word) {
+				$sign = ctype_digit($word) ? '/(?<!\d)' . $word . '(?!\d|\s*[\-\/]?\s*\p{L}(?!\p{L}))/u' : '/(?<![\p{L}\d])' . preg_quote($word, '/') . '(?![\p{L}\d])/u';
+
+				if (!preg_match($sign, $address)) {
+					return false;
+				}
+			}
+
+			return (bool)$words;
+		}));
 	}
 
 	private function branches($city) {
@@ -742,6 +787,40 @@ class TiarecolorNp {
 
 	public function deleteDocument($ref) {
 		return is_array($this->request('InternetDocument', 'delete', array('DocumentRefs' => array($ref))));
+	}
+
+	/** Чи знає Нова Пошта цю накладну: false — видалена або такого номера немає; null — невідомо */
+	public function exists($number) {
+		$rows = $this->request('TrackingDocument', 'getStatusDocuments', array('Documents' => array(array('DocumentNumber' => (string)$number, 'Phone' => ''))));
+
+		return is_array($rows) && isset($rows[0]['StatusCode']) ? !in_array((string)$rows[0]['StatusCode'], array('2', '3'), true) : null;
+	}
+
+	/** Чому відділення чи поштомат не прийме цю посилку; '' — прийме. $size — сторони коробки, см */
+	public function refuses($point, $weight, $seats, $size, $cost) {
+		$what = $point['locker'] ? 'Поштомат приймає' : 'Це відділення приймає';
+
+		if ($point['max'] > 0 && $weight / $seats > $point['max']) {
+			return $what . ' посилки до ' . $point['max'] . ' кг. Оберіть інше відділення або зменште вагу.';
+		}
+
+		if (!$point['locker']) {
+			return '';
+		}
+
+		rsort($size);
+
+		foreach (self::LOCKER_SIZE as $i => $limit) {
+			if ($size[$i] > $limit) {
+				return 'Коробка завелика для поштомата: він приймає до ' . implode(' × ', self::LOCKER_SIZE) . ' см. Оберіть відділення або зменште розміри.';
+			}
+		}
+
+		if ($seats > 1) {
+			return 'У поштомат можна відправити лише одне місце. Оберіть відділення або зробіть окрему накладну на кожну коробку.';
+		}
+
+		return $cost > self::LOCKER_COST ? 'Поштомат приймає посилки з оголошеною вартістю до ' . number_format(self::LOCKER_COST, 0, '', ' ') . ' грн. Оберіть відділення.' : '';
 	}
 
 	/** PDF накладної або наклейки 100×100 — через сайт, щоб ключ API не потрапляв в адресу сторінки в браузері менеджера */

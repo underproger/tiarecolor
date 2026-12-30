@@ -360,32 +360,43 @@ class ModelExtensionTiarecolorAccount extends Model {
 		}
 
 		$rows = $this->db->query("SELECT o.order_id, o.date_added, op.product_id, op.name, op.model, op.quantity FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_product op ON (op.order_id = o.order_id) WHERE o.customer_id = '" . $cid . "' AND o.order_status_id IN (" . implode(',', $ids) . ")" . ((int)$order_id ? " AND o.order_id = '" . (int)$order_id . "'" : '') . " ORDER BY o.order_id DESC, op.order_product_id LIMIT 500")->rows;
-		$asked = array();
-		$code = function ($order_id, $model, $name) {
-			return (int)$order_id . '|' . utf8_strtolower(trim($model) !== '' ? trim($model) : trim($name));
+		$out = array();
+		$plain = function ($text) {
+			return utf8_strtolower(trim((string)$text));
 		};
 
-		foreach ($this->db->query("SELECT r.order_id, r.product, r.model, r.quantity, rs.name AS status FROM `" . DB_PREFIX . "return` r LEFT JOIN " . DB_PREFIX . "return_status rs ON (rs.return_status_id = r.return_status_id AND rs.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE r.customer_id = '" . $cid . "'" . ((int)$order_id ? " AND r.order_id = '" . (int)$order_id . "'" : ''))->rows as $row) {
-			if (!preg_match('/відхил|відмов|скасов/iu', (string)$row['status'])) {
-				$key = $code($row['order_id'], $row['model'], $row['product']);
-				$asked[$key] = (isset($asked[$key]) ? $asked[$key] : 0) + max(1, (int)$row['quantity']);
-			}
-		}
-
-		$out = array();
-
 		foreach ($rows as $row) {
-			$key = $code($row['order_id'], $row['model'], $row['name']);
+			$key = (int)$row['order_id'] . '|' . (int)$row['product_id'] . '|' . $plain($row['model']);
 
 			if (isset($out[$key])) {
 				$out[$key]['quantity'] += (int)$row['quantity'];
 			} else {
 				$out[$key] = $row;
 			}
+
+			$out[$key]['left'] = (int)$out[$key]['quantity'];
 		}
 
-		foreach ($out as $key => $row) {
-			$out[$key]['left'] = max(0, (int)$row['quantity'] - (isset($asked[$key]) ? $asked[$key] : 0));
+		$asked = $this->db->query("SELECT r.order_id, r.product_id, r.product, r.model, r.quantity, rs.name AS status FROM `" . DB_PREFIX . "return` r LEFT JOIN " . DB_PREFIX . "return_status rs ON (rs.return_status_id = r.return_status_id AND rs.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE r.customer_id = '" . $cid . "'" . ((int)$order_id ? " AND r.order_id = '" . (int)$order_id . "'" : ''))->rows;
+
+		foreach ($asked as $row) {
+			if (preg_match('/відхил|відмов|скасов/iu', (string)$row['status'])) {
+				continue;
+			}
+
+			$quantity = max(1, (int)$row['quantity']);
+			$exact = (int)$row['order_id'] . '|' . (int)$row['product_id'] . '|' . $plain($row['model']);
+
+			// заявки, заповнені вручну, — за артикулом або назвою
+			foreach (isset($out[$exact]) ? array($exact) : array_keys($out) as $key) {
+				$same = $key === $exact || ((int)$out[$key]['order_id'] == (int)$row['order_id'] && ($plain($out[$key]['model']) === $plain($row['model']) || $plain($out[$key]['name']) === $plain($row['product'])));
+
+				if ($same && $quantity > 0) {
+					$used = min($quantity, $out[$key]['left']);
+					$out[$key]['left'] -= $used;
+					$quantity -= $used;
+				}
+			}
 		}
 
 		if ((int)$order_id) {

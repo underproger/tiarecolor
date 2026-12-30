@@ -105,7 +105,8 @@ class ModelExtensionShippingTiarecolorNp extends Model {
 				return $out;
 			}
 
-			$text = html_entity_decode($form['address'], ENT_QUOTES, 'UTF-8');
+			// після вибору вулиці кома ставиться сама, і покупець нерідко додає ще одну
+			$text = preg_replace('/\s*,(?:\s*,)+\s*/u', ', ', html_entity_decode($form['address'], ENT_QUOTES, 'UTF-8'));
 
 			// число в назві вулиці («вул. 8 Березня») — ще не номер будинку
 			if (!preg_match('/\d|б\/н|без номера/iu', preg_replace('/^\s*(\p{L}+\.?\s+)?\d+[\p{L}\'’\-]*\s+\p{L}+/u', '', $text))) {
@@ -147,7 +148,7 @@ class ModelExtensionShippingTiarecolorNp extends Model {
 
 	/** Чому цю посилку тут не приймуть: заважка для відділення або задорога для поштомата; '' — усе гаразд */
 	public function limit($point) {
-		$kg = $this->weight(false);
+		$kg = $this->weight();   // разом з упаковкою, як буде в накладній
 
 		if ($point['max'] > 0 && $kg > $point['max']) {
 			return ($point['locker'] ? 'Поштомат приймає' : 'Тут приймають') . ' посилки до ' . $point['max'] . ' кг, а ваше замовлення важить близько ' . ceil($kg) . ' кг. ' . ($point['locker'] ? 'Оберіть відділення.' : 'Оберіть інше відділення.');

@@ -12,6 +12,8 @@
  * тому стан змінюється одним запитом UPDATE з умовою: замовлення позначається оплаченим рівно один раз.
  */
 class ModelExtensionPaymentTiarecolorCard extends Model {
+	const NOT_OPENED = 'Не вдалося відкрити сторінку оплати. Замовлення збережено, спробуйте ще раз за хвилину.';
+
 	private $pay = null;
 
 	public function getMethod($address, $total) {
@@ -163,6 +165,20 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 	 * Почати оплату. Відповідь: array(url) або array(action, fields) — куди перейти; array(done => true) — платити вже не потрібно; array(error).
 	 */
 	public function start($order_id) {
+		// кілька натискань поспіль або дві вкладки: друга чекає й отримує той самий рахунок
+		$lock = "'" . md5('tcpay-' . DB_DATABASE . '-' . (int)$order_id) . "'";
+
+		if (!(int)$this->db->query("SELECT GET_LOCK(" . $lock . ", 25) AS ok")->row['ok']) {
+			return array('error' => self::NOT_OPENED);
+		}
+
+		$start = $this->begin($order_id);
+		$this->db->query("SELECT RELEASE_LOCK(" . $lock . ")");
+
+		return $start;
+	}
+
+	private function begin($order_id) {
 		$order = $this->order($order_id);
 		$service = $this->pay()->service();
 
@@ -182,7 +198,8 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 			return array('done' => true);
 		}
 
-		if ($order['amount'] <= 0) {
+		// платити нічого або менеджер змінив спосіб оплати: посилання зі старого листа вже не діє
+		if ($order['amount'] <= 0 || $order['payment_code'] != 'tiarecolor_card') {
 			return array('done' => true);
 		}
 
@@ -206,12 +223,9 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 		}
 
 		// суму замовлення змінили: за старим рахунком платити вже не можна
-		if ($last && $last['status'] == 'new' && $last['invoice_id'] !== '') {
-			if ((int)$last['age'] < 24) {
-				$this->pay()->cancel($last['service'], $last['invoice_id']);
-			}
-
-			$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_payment` SET status = 'failed', state = 'replaced', error = 'Замінено новим рахунком', date_modified = NOW() WHERE payment_id = '" . (int)$last['payment_id'] . "' AND status = 'new'");
+		// (рахунок mono, який не закрився, далі перевіряємо, як і форму LiqPay: за ними ще можуть заплатити)
+		if ($last && $last['status'] == 'new' && $last['invoice_id'] !== '' && ($last['service'] != 'mono' || (int)$last['age'] >= 24 || $this->pay()->cancel($last['service'], $last['invoice_id']))) {
+			$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_payment` SET status = 'failed', state = 'replaced', error = 'замінено новим рахунком', date_modified = NOW() WHERE payment_id = '" . (int)$last['payment_id'] . "' AND status = 'new'");
 		}
 
 		$this->db->query("INSERT INTO `" . DB_PREFIX . "tiarecolor_payment` SET order_id = '" . (int)$order_id . "', service = '" . $this->db->escape($service) . "', amount = '" . (int)$order['amount'] . "', status = 'new', test = '" . (int)$this->pay()->test($service) . "', date_added = NOW(), date_modified = NOW()");
@@ -222,12 +236,28 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 		if (!$start) {
 			$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_payment` SET status = 'failed', state = 'not_created', error = '" . $this->db->escape($this->pay()->error) . "' WHERE payment_id = '" . $payment_id . "'");
 
-			return array('error' => 'Не вдалося відкрити сторінку оплати. Замовлення збережено, спробуйте ще раз за хвилину.');
+			return array('error' => self::NOT_OPENED);
 		}
 
 		$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_payment` SET invoice_id = '" . $this->db->escape($start['id']) . "', page_url = '" . $this->db->escape(isset($start['url']) ? $start['url'] : '') . "' WHERE payment_id = '" . $payment_id . "'");
 
 		return $start;
+	}
+
+	/** Замовлення скасували, оплатили інакше або змінили його суму: сторінку оплати, що лишилася відкритою в покупця, закриваємо (mono) */
+	public function close($order_id) {
+		$order = $this->order($order_id);
+
+		foreach ($order ? $this->payments($order_id) : array() as $row) {
+			if ($row['status'] != 'new' || $row['invoice_id'] === '' || (int)$row['age'] >= 24 || ($this->payable($order['order_status_id']) && (int)$row['amount'] == $order['amount'] && $order['payment_code'] == 'tiarecolor_card')) {
+				continue;
+			}
+
+			// не закрився — можливо, саме зараз платять: стан лишаємо, його перевірить pending()
+			if ($this->pay()->hasKeys($row['service']) && $this->pay()->cancel($row['service'], $row['invoice_id'])) {
+				$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_payment` SET status = 'failed', state = 'closed', error = 'замовлення змінилося', date_modified = NOW() WHERE payment_id = '" . (int)$row['payment_id'] . "' AND status = 'new'");
+			}
+		}
 	}
 
 	// товари й сертифікати замовлення для чека; ціни — з уже врахованими знижками й бонусами
@@ -259,23 +289,24 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 
 	/* ---------- Результат ---------- */
 
-	/** Перевірити в сервісу всі незавершені спроби замовлення */
-	public function sync($order_id) {
+	/** Перевірити в сервісу всі незавершені спроби замовлення; $paid — і оплачені: гроші могли повернути в кабінеті сервісу, а сповіщення не дійшло */
+	public function sync($order_id, $paid = false) {
 		foreach ($this->payments($order_id) as $row) {
-			if (TiarecolorPay::open($row) && $row['invoice_id'] !== '' && (int)$row['age'] < 32 * 24) {
+			if ($row['invoice_id'] !== '' && (TiarecolorPay::open($row) && (int)$row['age'] < 32 * 24 || $paid && $row['status'] == 'paid' && (int)$row['age'] < 180 * 24)) {
 				$this->check($row);
 			}
 		}
 	}
 
 	/**
-	 * Незавершені спроби всіх замовлень: покупець заплатив і закрив вкладку, а сповіщення сервісу не дійшло. Кожну — не частіше ніж раз на 10 хвилин, три доби.
+	 * Незавершені спроби всіх замовлень: покупець заплатив і закрив вкладку, а сповіщення сервісу не дійшло (або дійшло, але сайт обірвався посередині).
+	 * Кожну — не частіше ніж раз на 10 хвилин, три доби.
 	 * Викликається сама: після відповіді відвідувачу (event.php) і коли менеджер відкриває замовлення; можна й планувальником хостингу.
 	 */
 	public function pending($limit = 5) {
 		$this->pay();
 
-		$rows = $this->db->query("SELECT * FROM `" . DB_PREFIX . "tiarecolor_payment` WHERE (status IN ('new', 'wait') OR (status = 'failed' AND state IN ('" . implode("', '", TiarecolorPay::UNFINISHED) . "'))) AND invoice_id <> '' AND date_added > DATE_SUB(NOW(), INTERVAL 3 DAY) AND date_added < DATE_SUB(NOW(), INTERVAL 3 MINUTE) AND (date_checked IS NULL OR date_checked < DATE_SUB(NOW(), INTERVAL 10 MINUTE)) ORDER BY payment_id DESC LIMIT " . (int)$limit)->rows;
+		$rows = $this->db->query("SELECT p.* FROM `" . DB_PREFIX . "tiarecolor_payment` p WHERE (p.status IN ('new', 'wait') OR (p.status = 'failed' AND (p.state IN ('" . implode("', '", TiarecolorPay::UNFINISHED) . "') OR (p.state = 'replaced' AND p.service = 'liqpay'))) OR (" . $this->unfinishedSql() . ")) AND p.invoice_id <> '' AND p.date_added > DATE_SUB(NOW(), INTERVAL 3 DAY) AND p.date_added < DATE_SUB(NOW(), INTERVAL 3 MINUTE) AND (p.date_checked IS NULL OR p.date_checked < DATE_SUB(NOW(), INTERVAL 10 MINUTE)) ORDER BY p.payment_id DESC LIMIT " . (int)$limit)->rows;
 
 		foreach ($rows as $row) {
 			$this->check($row);
@@ -288,13 +319,15 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 		return count($rows);
 	}
 
-	/** Сповіщення приходять у будь-якому порядку: «обробляється» після відмови може бути запізнілим — перепитуємо сервіс */
+	/** Сповіщення приходять у будь-якому порядку: «обробляється» після відмови може бути запізнілим — перепитуємо сервіс. false — не оброблено, нехай надішле ще раз */
 	public function hook($row, $state) {
 		if ($state['status'] == 'wait' && $row['status'] == 'failed') {
 			$this->check($row);
-		} else {
-			$this->apply($row, $state);
+
+			return true;
 		}
+
+		return $this->apply($row, $state);
 	}
 
 	private function check($row) {
@@ -312,8 +345,21 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 		}
 	}
 
-	/** Записати стан оплати й оновити замовлення */
+	/** Записати стан оплати й оновити замовлення. Сповіщення одного замовлення — по черзі: повернення не має обігнати оплату, яку ще обробляють */
 	private function apply($row, $state) {
+		$lock = "'" . md5('tcpaid-' . DB_DATABASE . '-' . (int)$row['order_id']) . "'";
+
+		if (!(int)$this->db->query("SELECT GET_LOCK(" . $lock . ", 30) AS ok")->row['ok']) {
+			return false;
+		}
+
+		$this->write($row, $state);
+		$this->db->query("SELECT RELEASE_LOCK(" . $lock . ")");
+
+		return true;
+	}
+
+	private function write($row, $state) {
 		$id = (int)$row['payment_id'];
 		$table = "`" . DB_PREFIX . "tiarecolor_payment`";
 		$common = "state = '" . $this->db->escape(mb_substr($state['state'], 0, 32)) . "', method = '" . $this->db->escape(mb_substr($state['method'], 0, 64)) . "', date_modified = NOW()";
@@ -322,7 +368,7 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 			case 'paid':
 				$this->db->query("UPDATE " . $table . " SET status = 'paid', paid = '" . (int)$state['amount'] . "', error = '', date_paid = NOW(), " . $common . " WHERE payment_id = '" . $id . "' AND status NOT IN ('paid', 'refunded')");
 
-				if ($this->db->countAffected() > 0) {
+				if ($this->db->countAffected() > 0 || $this->unfinished($row)) {
 					$this->paid($row, $state);
 				}
 
@@ -339,7 +385,7 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 			case 'refunded':
 				$this->db->query("UPDATE " . $table . " SET status = 'refunded', refunded = '" . (int)$state['refunded'] . "', " . $common . " WHERE payment_id = '" . $id . "' AND status <> 'refunded'");
 
-				if ($this->db->countAffected() > 0) {
+				if ($this->db->countAffected() > 0 || $this->unfinished($row, 'refunded')) {
 					$this->refunded($row, $state);
 				}
 				break;
@@ -361,6 +407,19 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 				}
 				break;
 		}
+	}
+
+	// оплату або повернення записано, а в історії замовлення їх немає: сайт обірвався посередині. true — доводимо до кінця
+	private function unfinished($row, $status = 'paid') {
+		$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_payment` p SET p.date_modified = NOW() WHERE p.payment_id = '" . (int)$row['payment_id'] . "' AND p.status = '" . $status . "' AND " . $this->unfinishedSql());
+
+		return $this->db->countAffected() > 0;
+	}
+
+	private function unfinishedSql() {
+		$note = "p.date_modified < DATE_SUB(NOW(), INTERVAL 2 MINUTE) AND NOT EXISTS (SELECT 1 FROM `" . DB_PREFIX . "order_history` h WHERE h.order_id = p.order_id AND ";
+
+		return "((p.status = 'paid' AND " . $note . "h.date_added >= p.date_paid AND h.comment LIKE '%плату%')) OR (p.status = 'refunded' AND " . $note . "h.date_added >= p.date_modified AND h.comment LIKE '%оверн%')))";
 	}
 
 	private function paid($row, $state) {
@@ -388,11 +447,17 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 			if ($this->onlyVouchers($row['order_id'])) {
 				// завершений статус одразу надсилає лист із кодом сертифіката й робить код дійсним
 				$done = array_map('intval', (array)$this->config->get('config_complete_status'));
-				$this->history($row['order_id'], $done ? $done[0] : $this->paidStatus(), 'Оплату ' . $sum . ' отримано, дякуємо! Код сертифіката надіслали на e-mail отримувача.' . $test, true);
-				$this->alert($row['order_id'], $subject, trim('Код сертифіката вже надіслано отримувачу. ' . $extra . $test), $row, $state);
+				$ok = $this->history($row['order_id'], $done ? $done[0] : $this->paidStatus(), 'Оплату ' . $sum . ' отримано, дякуємо! Код сертифіката надіслали на e-mail отримувача.' . $test, true);
+				$text = 'Код сертифіката вже надіслано отримувачу. ';
 			} else {
-				$this->history($row['order_id'], $this->paidStatus(), 'Оплату ' . $sum . ' отримано, дякуємо! Збираємо замовлення й надішлемо номер накладної.' . $test, true);
-				$this->alert($row['order_id'], $subject, trim('Можна збирати й відправляти. ' . $extra . $test), $row, $state);
+				$ok = $this->history($row['order_id'], $this->paidStatus(), 'Оплату ' . $sum . ' отримано, дякуємо! Збираємо замовлення й надішлемо номер накладної.' . $test, true);
+				$text = 'Можна збирати й відправляти. ';
+			}
+
+			if ($ok) {
+				$this->alert($row['order_id'], $subject, trim($text . $extra . $test), $row, $state);
+			} else {
+				$this->alert($row['order_id'], 'Замовлення №' . $row['order_id'] . ': перевірте оплату ' . $sum, 'Гроші надійшли, але замовлення ще не стало оплаченим. Причина — в історії замовлення.' . $test, $row, $state);
 			}
 
 			return;
@@ -429,6 +494,9 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 		// повернули зайву (другу) оплату: замовлення й далі оплачене
 		if ($other > 0 && $other >= (int)$order['amount']) {
 			$this->note($row['order_id'], 'Повернено зайву оплату ' . $sum . ' на картку. Замовлення лишається оплаченим.');
+		} elseif ($other > 0) {
+			// за другою оплатою ще лишаються гроші: частину повернули раніше — статус вирішує менеджер
+			$this->note($row['order_id'], 'Повернено ' . $sum . ' на картку. За замовленням лишається оплачено ' . $this->money($other) . ' із ' . $this->money($order['amount']) . '. Статус не змінено, перевірте замовлення.');
 		} elseif ((int)$order['order_status_id'] == $status_id) {
 			$this->note($row['order_id'], 'Гроші повернено на картку: ' . $sum . '.');
 		} else {
@@ -436,22 +504,30 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 		}
 	}
 
-	// гроші вже отримано, тож статус має змінитися за будь-яких умов — навіть якщо лист чи сторонній модуль дав збій
+	// гроші вже отримано, тож збій листа чи стороннього модуля не має лишити замовлення неоплаченим.
+	// Якщо ж статус змінив сам сайт (бонуси вже витрачено, треба доплатити — event/bonuscheck), його рішення лишається
 	private function history($order_id, $status_id, $text, $notify) {
 		$this->load->model('checkout/order');
+
+		$failed = false;
 
 		try {
 			$this->model_checkout_order->addOrderHistory((int)$order_id, (int)$status_id, $text, $notify);
 		} catch (\Throwable $error) {
+			$failed = true;
 			$this->log->write('Tiarecolor, статус оплаченого замовлення №' . (int)$order_id . ': ' . $error->getMessage());
 		}
 
 		$order = $this->order($order_id);
 
-		if ((int)$order['order_status_id'] != (int)$status_id) {
+		if ($failed && (int)$order['order_status_id'] != (int)$status_id) {
 			$this->db->query("UPDATE `" . DB_PREFIX . "order` SET order_status_id = '" . (int)$status_id . "', date_modified = NOW() WHERE order_id = '" . (int)$order_id . "'");
 			$this->note($order_id, $text);
+
+			return true;
 		}
+
+		return (int)$order['order_status_id'] == (int)$status_id;
 	}
 
 	// запис в історії для менеджера: без листа покупцю й без зміни статусу

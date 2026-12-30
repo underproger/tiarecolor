@@ -16,16 +16,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 
 	public function index() {
-		if ($redirect = $this->cartRedirect()) {
-			// «Назад» зі сторінки оплати: кошик уже порожній, а замовлення чекає — показуємо його з кнопкою «Оплатити»
-			if (!$this->cart->hasProducts() && empty($this->session->data['vouchers']) && !empty($this->session->data['tc_last_order'])) {
-				$this->load->model('extension/payment/tiarecolor_card');
-
-				if ($this->model_extension_payment_tiarecolor_card->payLink((int)$this->session->data['tc_last_order'])) {
-					$redirect = $this->url->link('checkout/success', '', true);
-				}
-			}
-
+		if ($redirect = $this->accepted() ?: $this->cartRedirect()) {
 			$this->response->redirect($redirect);
 
 			return;
@@ -130,7 +121,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 	public function confirm() {
 		$json = array();
 
-		if ($redirect = $this->cartRedirect()) {
+		if ($redirect = $this->accepted() ?: $this->cartRedirect()) {
 			$json['redirect'] = $redirect;
 			$this->json($json);
 
@@ -440,6 +431,49 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 	private function json($json) {
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));
+	}
+
+	/* Замовлення вже прийнято, а сторінка «Дякуємо» не відкрилася: обірвався зв'язок після «Підтвердити» або покупець повернувся зі сторінки оплати.
+	   Ведемо на неї: друге таке саме замовлення не потрібне */
+	private function accepted() {
+		$success = $this->url->link('checkout/success', '', true);
+
+		// кошик ще повний, але саме ці товари вже замовлено (оплата за реквізитами: кошик очищає сторінка «Дякуємо»)
+		if (!empty($this->session->data['order_id'])) {
+			$order_id = (int)$this->session->data['order_id'];
+
+			if ($this->db->query("SELECT 1 FROM `" . DB_PREFIX . "order` WHERE order_id = '" . $order_id . "' AND order_status_id > '0'")->num_rows) {
+				$count = function ($rows) {
+					$out = array();
+
+					foreach ($rows as $row) {
+						$out[(int)$row['product_id']] = (isset($out[(int)$row['product_id']]) ? $out[(int)$row['product_id']] : 0) + (int)$row['quantity'];
+					}
+
+					ksort($out);
+
+					return $out;
+				};
+
+				if ($count($this->cart->getProducts()) == $count($this->db->query("SELECT product_id, quantity FROM `" . DB_PREFIX . "order_product` WHERE order_id = '" . $order_id . "'")->rows)) {
+					return $success;
+				}
+
+				unset($this->session->data['order_id']);   // у кошику вже інші товари: це нове замовлення
+			}
+		}
+
+		// кошик порожній: онлайн-оплата очищає його одразу
+		if (!$this->cart->hasProducts() && empty($this->session->data['vouchers']) && !empty($this->session->data['tc_last_order'])) {
+			$order_id = (int)$this->session->data['tc_last_order'];
+			$this->load->model('extension/payment/tiarecolor_card');
+
+			if ($this->model_extension_payment_tiarecolor_card->payLink($order_id) || $this->db->query("SELECT 1 FROM `" . DB_PREFIX . "order` WHERE order_id = '" . $order_id . "' AND date_added > DATE_SUB(NOW(), INTERVAL 30 MINUTE)")->num_rows) {
+				return $success;
+			}
+		}
+
+		return '';
 	}
 
 	private function cartRedirect() {

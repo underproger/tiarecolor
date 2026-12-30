@@ -8,6 +8,7 @@
         {% if pay.status == 'paid' %}
         <p><span class="label label-success" style="font-size:14px;">Оплачено {{ pay.sum }}</span></p>
         <p>{{ pay.date }}{% if pay.method %}<br />{{ pay.method|e }}{% endif %}<br /><span class="text-muted">{{ pay.service }}, рахунок {{ pay.invoice|e }}</span></p>
+        {% if pay.short %}<p class="text-danger">Замовлення оплачено не повністю: бракує {{ pay.short }}.</p>{% endif %}
         {% if pay.refunded %}<p class="text-danger">Повернено частину: {{ pay.refunded }}</p>{% endif %}
         {% elseif pay.status == 'refunded' %}
         <p><span class="label label-default" style="font-size:14px;">Гроші повернуто: {{ pay.refunded }}</span></p>
@@ -63,7 +64,7 @@
         <p>Адреса із замовлення: <b>{{ np.address|e }}</b></p>
         {% if np.unpaid %}<p style="color:#8a5a00;"><i class="fa fa-exclamation-triangle"></i> Замовлення ще не оплачено (статус «{{ np.unpaid }}»). Накладну можна підготувати, але відправляйте після оплати.</p>{% endif %}
         {% if np.free %}<p class="text-success">Безкоштовна доставка: накладну оплачує магазин.</p>{% endif %}
-        <form id="tc-np-form" class="form-horizontal">
+        <form id="tc-np-form" class="form-horizontal" onsubmit="return false">
           <input type="hidden" name="settlement_ref" value="{{ np.settlement_ref }}" data-np-ref="settlement" />
           <input type="hidden" name="city_ref" value="{{ np.city_ref }}" data-np-ref="city" />
           <input type="hidden" name="point_ref" value="{{ np.point_ref }}" data-np-ref="point" />
@@ -127,7 +128,7 @@
   $('#tc-pay-sync').on('click', function (e, quiet) {
     var b = $(this).prop('disabled', true), note = $('#tc-pay-note').text('Питаємо сервіс оплати…');
     $.ajax({ url: '{{ pay.sync }}', dataType: 'json' }).done(function (json) {
-      if (json.status && json.status !== '{{ pay.status }}') location.reload(); else note.text(quiet ? '' : 'Змін немає.');
+      if (json.status && (json.status !== '{{ pay.status }}' || String(json.refunded) !== '{{ pay.back }}')) location.reload(); else note.text(quiet ? '' : 'Змін немає.');
     }).fail(function () { note.text(quiet ? '' : 'Не вдалося перевірити.'); }).always(function () { b.prop('disabled', false); });
   }){% if first %}.trigger('click', [true]){% endif %};   // сповіщення сервісу могло не дійти: відкрили замовлення — перевіряємо самі
   {% if np and can %}
@@ -152,16 +153,15 @@
   $('#tc-np-remove').on('click', function () {
     var b = $(this);
     if (!confirm('Видалити накладну {{ np.number }} у Новій Пошті?')) return;
-    var send = function (force) {
-      b.prop('disabled', true);
-      $.ajax({ url: '{{ remove }}', type: 'post', dataType: 'json', data: { force: force ? 1 : 0 } }).done(function (json) {
-        b.prop('disabled', false);
-        if (json.html) { root.replaceWith(json.html); return; }
-        if (json.force && confirm(json.error + '\n\nПрибрати номер лише на сайті?')) { send(true); return; }
-        fail(json.error);
-      }).fail(function () { fail('Сервер не відповів. Оновіть сторінку.'); b.prop('disabled', false); });
-    };
-    send(false);
+    b.prop('disabled', true);
+    $.ajax({ url: '{{ remove }}', type: 'post', dataType: 'json' }).done(function (json) {
+      b.prop('disabled', false);
+      if (!json.html) { fail(json.error); return; }
+      root.replaceWith(json.html);
+      // номер, підставлений в історію після створення: видалену накладну покупцеві не надсилаємо
+      if ($('#input-comment').val() === 'ТТН {{ np.number }}') { $('#input-comment').val(''); $('#input-notify').prop('checked', false); $('#input-order-status').val('{{ np.status }}'); }
+      $('#tc-np-hint').remove();
+    }).fail(function () { fail('Сервер не відповів. Оновіть сторінку.'); b.prop('disabled', false); });
   });
   {% endif %}
 })();

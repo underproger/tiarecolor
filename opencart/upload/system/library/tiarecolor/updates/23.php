@@ -16,6 +16,7 @@ return array(
 		// bonuscheck — перед листами про замовлення: у них має бути вже правильна сума
 		foreach (array(
 			array('catalog/model/checkout/order/addOrderHistory/before', 'bonuscheck', -1),
+			array('catalog/model/checkout/order/addOrderHistory/after', 'payclose', 1),
 			array('catalog/controller/account/address/delete/before', 'accredirect', 0),
 			array('catalog/model/extension/total/coupon/getTotal/after', 'couponround', 0)
 		) as $event) {

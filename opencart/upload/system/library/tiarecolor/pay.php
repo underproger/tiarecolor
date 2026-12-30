@@ -170,7 +170,7 @@ class TiarecolorPay {
 
 	/** Чи може стан спроби (рядок таблиці) ще змінитися: такі перепитуємо в сервісу */
 	public static function open($row) {
-		return in_array($row['status'], array('new', 'wait')) || ($row['status'] == 'failed' && in_array($row['state'], self::UNFINISHED));
+		return in_array($row['status'], array('new', 'wait')) || ($row['status'] == 'failed' && (in_array($row['state'], self::UNFINISHED) || ($row['state'] == 'replaced' && $row['service'] == 'liqpay')));
 	}
 
 	private static function blank($state) {
@@ -261,6 +261,8 @@ class TiarecolorPay {
 		$state = (string)(isset($json['status']) ? $json['status'] : '');
 		$status = 'wait';
 		$unfinished = false;
+		$amount = (int)round((float)(isset($json['amount']) ? $json['amount'] : 0) * 100);
+		$back = (int)round((float)(isset($json['refund_amount']) ? $json['refund_amount'] : 0) * 100);
 
 		// wait_compensation — платіж успішний, гроші зайдуть щоденною проводкою; wait_accept — гроші списані, але магазин ще не активований у LiqPay
 		if ($state == 'success' || $state == 'wait_compensation' || ($this->test('liqpay') && in_array($state, array('sandbox', 'wait_accept')))) {
@@ -268,14 +270,14 @@ class TiarecolorPay {
 		} elseif ($state == 'failure' || $state == 'error') {
 			$status = 'failed';
 		} elseif ($state == 'reversed') {
-			$status = 'refunded';
+			// окремого статусу для часткового повернення в LiqPay немає — видно лише за сумою
+			$status = $back > 0 && $back < $amount ? 'paid' : 'refunded';
 		} elseif (in_array($state, self::UNFINISHED)) {
 			// якщо покупець усе-таки підтвердить, спроба стане оплаченою
 			$status = 'failed';
 			$unfinished = true;
 		}
 
-		$amount = (int)round((float)(isset($json['amount']) ? $json['amount'] : 0) * 100);
 		$ways = array('apay' => 'Apple Pay', 'gpay' => 'Google Pay', 'privat24' => 'Приват24');
 		$method = isset($json['paytype'], $ways[$json['paytype']]) ? $ways[$json['paytype']] : '';
 
@@ -285,7 +287,7 @@ class TiarecolorPay {
 
 		return array(
 			'status' => $status, 'state' => $state, 'amount' => $amount,
-			'refunded' => $status == 'refunded' ? $amount : (int)round((float)(isset($json['refund_amount']) ? $json['refund_amount'] : 0) * 100),
+			'refunded' => $status == 'refunded' ? $amount : $back,
 			'method' => $method, 'error' => $unfinished ? 'Оплату не завершено' : ($status == 'failed' && !empty($json['err_description']) ? (string)$json['err_description'] : ''),
 			'modified' => '', 'ccy' => isset($json['currency']) ? (string)$json['currency'] : 'UAH'
 		);
@@ -296,11 +298,9 @@ class TiarecolorPay {
 		return $this->http === 0;
 	}
 
-	/** Закрити неоплачений рахунок, щоб за ним не заплатили стару суму. У LiqPay закривати нічого: форма не має рахунку */
+	/** Закрити неоплачений рахунок, щоб за ним не заплатили стару суму; true — закрито. У LiqPay закривати нічого: форма не має рахунку */
 	public function cancel($service, $id) {
-		if ($service == 'mono' && $id !== '') {
-			$this->mono('POST', '/api/merchant/invoice/remove', array('invoiceId' => $id));
-		}
+		return $service == 'mono' && $id !== '' && $this->mono('POST', '/api/merchant/invoice/remove', array('invoiceId' => $id)) !== null;
 	}
 
 	/* ---------- Перевірка ключів з адмінки ---------- */

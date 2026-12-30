@@ -130,10 +130,11 @@ class ControllerExtensionPaymentTiarecolorCard extends Controller {
 		$json = array('status' => '');
 
 		if ($order_id = $this->signed(true)) {
-			$this->model()->sync($order_id);
+			$this->model()->sync($order_id, !empty($this->request->get['paid']));
 
 			$last = $this->model()->last($order_id);
 			$json['status'] = $last ? $last['status'] : 'none';
+			$json['refunded'] = $last ? (int)$last['refunded'] : 0;
 		}
 
 		$this->json($json);
@@ -188,8 +189,11 @@ class ControllerExtensionPaymentTiarecolorCard extends Controller {
 		}
 
 		// невідомий рахунок (наприклад, виставлений вручну в кабінеті сервісу) — підтверджуємо й нічого не робимо
-		if ($row = $this->model()->find($service, $hook['id'])) {
-			$this->model()->hook($row, $hook['state']);
+		if (($row = $this->model()->find($service, $hook['id'])) && !$this->model()->hook($row, $hook['state'])) {
+			$this->response->addHeader('HTTP/1.1 503 Service Unavailable');
+			$this->response->setOutput('busy');
+
+			return;
 		}
 
 		$this->response->setOutput('OK');

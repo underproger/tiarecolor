@@ -591,14 +591,15 @@ class ModelExtensionTiarecolorTheme extends Model {
 	/**
 	 * Скільки бонусів покупця вільно: баланс мінус те, що враховано в інших замовленнях, але ще не знято з балансу. OpenCart знімає бонуси,
 	 * коли замовлення отримує статус з «Обробки замовлення», тож поки воно оформлюється (статус 0, останні 15 хвилин), той самий баланс міг би
-	 * піти й на друге — з іншого пристрою. $order_id — замовлення, яке перевіряють: з тих, що оформлюються одночасно, бонуси дістаються першому.
+	 * піти й на друге — з іншого пристрою. $order_id — замовлення, яке перевіряють; $new — воно саме оформлюється: з кількох таких бонуси
+	 * дістаються першому. Відновлене чи давно розпочате замовлення не забирає бонуси в того, яке оформлюють зараз.
 	 */
-	public function bonusAvailable($customer_id, $order_id = 0) {
+	public function bonusAvailable($customer_id, $order_id = 0, $new = false) {
 		$this->load->model('extension/tiarecolor/account');
 
 		$cid = (int)$customer_id;
 		$own = isset($this->session->data['order_id']) ? (int)$this->session->data['order_id'] : 0;
-		$before = (int)$order_id ? "o.order_id < '" . (int)$order_id . "'" : "o.order_id <> '" . $own . "'";
+		$before = $new ? "o.order_id < '" . (int)$order_id . "'" : "o.order_id <> '" . ((int)$order_id ?: $own) . "'";
 		$row = $this->db->query("SELECT IFNULL((SELECT SUM(amount) FROM " . DB_PREFIX . "customer_transaction WHERE customer_id = '" . $cid . "'), 0) - IFNULL((SELECT SUM(-ot.value) FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_total ot ON (ot.order_id = o.order_id AND ot.code = 'credit') WHERE o.customer_id = '" . $cid . "' AND o.order_id <> '" . (int)$order_id . "' AND ((o.order_status_id > '0' AND o.order_status_id NOT IN (" . implode(',', $this->model_extension_tiarecolor_account->cancelledStatuses()) . ")) OR (o.order_status_id = '0' AND o.date_modified > DATE_SUB(NOW(), INTERVAL 15 MINUTE) AND " . $before . ")) AND NOT EXISTS (SELECT 1 FROM " . DB_PREFIX . "customer_transaction t WHERE t.order_id = o.order_id AND t.customer_id = '" . $cid . "')), 0) AS free")->row;
 
 		return round((float)$row['free'], 2);
@@ -1487,7 +1488,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		if ($value[0] == '+' && strpos($digits, '380') !== 0 && $digits !== '' && $digits[0] != '0' && strlen($digits) >= 9 && strlen($digits) <= 15) {
-			return '+' . $digits;
+			// +386 71234567: після трицифрового коду — пробіл, щоб номер не сплутати з «+38 (067)…» без нуля
+			return '+' . (strpos($digits, '38') === 0 ? substr($digits, 0, 3) . ' ' . substr($digits, 3) : $digits);
 		}
 
 		return '';

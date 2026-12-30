@@ -109,26 +109,32 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 		$rows = $this->db->query("SELECT * FROM `" . DB_PREFIX . "tiarecolor_payment` WHERE order_id = '" . (int)$order['order_id'] . "' ORDER BY payment_id DESC")->rows;
 		$last = $rows ? $rows[0] : array();
 
-		foreach ($rows as $row) {
-			if ($row['status'] == 'paid' || $row['status'] == 'refunded') {
-				$last = $row;
-				break;
+		// як і на сайті (model last()): чинна оплата важливіша за повернену зайву
+		foreach (array('refunded', 'paid') as $status) {
+			foreach (array_reverse($rows) as $row) {
+				if ($row['status'] == $status) {
+					$last = $row;
+				}
 			}
 		}
 
 		$names = array('new' => 'сторінку оплати відкрито', 'wait' => 'обробляється', 'paid' => 'оплачено', 'failed' => 'не пройшла', 'refunded' => 'гроші повернуто');
 		$tries = array();
 		$open = false;
-		$paid = 0;
+		$paid = $got = 0;
 
 		foreach ($rows as $row) {
-			$open = $open || TiarecolorPay::open($row);
+			// оплачені теж перепитуємо пів року: гроші могли повернути в кабінеті сервісу, а сповіщення не дійшло
+			$open = $open || TiarecolorPay::open($row) || ($row['status'] == 'paid' && strtotime($row['date_added']) > time() - 180 * 86400);
 			$paid += $row['status'] == 'paid';
-			$tries[] = date('d.m H:i', strtotime($row['date_added'])) . ', ' . TiarecolorPay::NAMES[$row['service']] . ', ' . $this->money($row['amount']) . ': ' . $names[$row['status']] . ($row['error'] !== '' ? ' (' . $row['error'] . ')' : '');
+			$got += $row['status'] == 'paid' ? $row['paid'] - $row['refunded'] : 0;
+			$tries[] = date('d.m H:i', strtotime($row['date_added'])) . ', ' . TiarecolorPay::NAMES[$row['service']] . ', ' . $this->money($row['amount']) . ': ' . (in_array($row['state'], array('replaced', 'closed')) ? 'рахунок закрито' : $names[$row['status']]) . ($row['error'] !== '' ? ' (' . $row['error'] . ')' : '');
 		}
 
 		$wait = (int)$this->config->get('payment_tiarecolor_card_order_status_id') ?: (int)$this->config->get('config_order_status_id');
-		$payable = in_array((int)$order['order_status_id'], array(0, 10, $wait, (int)$this->config->get('config_order_status_id')), true) && (!$last || !in_array($last['status'], array('paid', 'refunded')));
+		$waits = in_array((int)$order['order_status_id'], array(0, 10, $wait, (int)$this->config->get('config_order_status_id')), true);
+		$payable = $waits && (!$last || !in_array($last['status'], array('paid', 'refunded')));
+		$amount = (int)round((float)$order['total'] * ((float)$order['currency_value'] > 0 ? (float)$order['currency_value'] : 1) * 100);
 		$args = 'order_id=' . (int)$order['order_id'] . '&key=' . TiarecolorPay::sign($this->config, $order['order_id']);
 		$catalog = $this->request->server['HTTPS'] ? HTTPS_CATALOG : HTTP_CATALOG;
 
@@ -143,9 +149,11 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 			'invoice'  => $last ? $last['invoice_id'] : '',
 			'test'     => $last && (int)$last['test'],
 			'twice'    => $paid > 1,
-			'tries'    => $paid < 2 && $last && in_array($last['status'], array('paid', 'refunded')) ? array() : $tries,
+			'short'    => $waits && $paid && $got < $amount ? $this->money($amount - $got) : '',
+			'back'     => $last ? (int)$last['refunded'] : 0,
+			'tries'    => $paid < 2 && $last && in_array($last['status'], array('paid', 'refunded')) && !array_filter($rows, function ($row) use ($last) { return $row['status'] == 'refunded' && $row['payment_id'] != $last['payment_id']; }) ? array() : $tries,
 			'link'     => $payable && $pay->service() !== '' ? $catalog . 'index.php?route=extension/payment/tiarecolor_card/go&' . $args : '',
-			'sync'     => $open ? $catalog . 'index.php?route=extension/payment/tiarecolor_card/sync&' . $args : '',
+			'sync'     => $open ? $catalog . 'index.php?route=extension/payment/tiarecolor_card/sync&paid=1&' . $args : '',
 			'settings' => $this->user->hasPermission('access', 'extension/payment/tiarecolor_card') ? $this->link('extension/payment/tiarecolor_card') : ''
 		);
 	}
@@ -164,11 +172,20 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 		$parts = $kind == 'courier' ? ($known ? $row : TiarecolorNp::parseAddress($address)) : array('street' => '', 'house' => '', 'flat' => '');
 		$goods = 0;
 		$count = 0;
+		$cost = (float)$order['total'];
 
 		foreach ($this->model_sale_order->getOrderTotals($order['order_id']) as $total) {
 			if ($total['code'] == 'sub_total') {
 				$goods = (float)$total['value'];
+			} elseif ($total['code'] == 'credit' || $total['code'] == 'voucher') {
+				// оплачене бонусами чи сертифікатом: посилка від цього не дешевшає
+				$cost -= (float)$total['value'];
 			}
+		}
+
+		// сертифікати покупцеві надсилають листом, у посилці їх немає
+		foreach ($this->model_sale_order->getOrderVouchers($order['order_id']) as $voucher) {
+			$cost -= (float)$voucher['amount'];
 		}
 
 		foreach ($this->model_sale_order->getOrderProducts($order['order_id']) as $product) {
@@ -211,7 +228,7 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 			'weight'    => $row && (float)$row['weight'] > 0 ? (float)$row['weight'] : 1,
 			'count'     => $count,
 			'width'     => $np('width', '20'), 'length' => $np('length', '30'), 'height' => $np('height', '10'),
-			'cost'      => (int)ceil((float)$order['total']),
+			'cost'      => max(1, (int)ceil($cost)),
 			'payer'     => $free ? 'Sender' : 'Recipient',
 			'free'      => $free,
 			'date'      => date('Y-m-d'),
@@ -224,7 +241,8 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 			'moved'     => $row && $row['doc_number'] !== '' && $row['label'] !== $this->label($order) ? $this->plain(str_replace('|', ', ', $row['label'])) : '',
 			'doc_cost'  => $row && (float)$row['doc_cost'] > 0 ? $this->money((int)round($row['doc_cost'] * 100)) : '',
 			'doc_date'  => $row ? $row['doc_date'] : '',
-			'sent'      => (int)$np('sent_status_id', '3')
+			'sent'      => (int)$np('sent_status_id', '3'),
+			'status'    => (int)$order['order_status_id']
 		);
 	}
 
@@ -306,16 +324,25 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 
 		$np = $this->np();
 		$get = function ($key) { return $this->plain($this->config->get('shipping_tiarecolor_np_' . $key)); };
-		$sender = array('sender' => $get('sender'), 'contact' => $get('contact'), 'phone' => preg_replace('/\D/', '', $get('phone')), 'city' => $get('sender_city'), 'point' => $get('sender_point'));
+		$digits = function ($text) {
+			$phone = preg_replace('/\D/', '', $text);
+
+			return strlen($phone) == 10 && $phone[0] === '0' ? '38' . $phone : $phone;
+		};
+		$sender = array('sender' => $get('sender'), 'contact' => $get('contact'), 'phone' => $digits($get('phone')), 'city' => $get('sender_city'), 'point' => $get('sender_point'));
 
 		if (!$np->hasKey() || in_array('', $sender, true)) {
 			return 'Спершу заповніть ключ API і відправника в налаштуваннях: Система → Нова Пошта.';
 		}
 
+		if (!preg_match('/^380\d{9}$/', $sender['phone'])) {
+			return 'Перевірте телефон відправника: Система → Нова Пошта. Потрібен український номер, 12 цифр.';
+		}
+
 		$kind = in_array($this->text('kind'), array('branch', 'locker', 'courier')) ? $this->text('kind') : 'branch';
 		$number = function ($key) { return (float)str_replace(',', '.', $this->text($key)); };
-		$phone = preg_replace('/\D/', '', $this->text('phone'));
-		$phone = strlen($phone) == 10 && $phone[0] === '0' ? '38' . $phone : $phone;
+		$phone = $digits($this->text('phone'));
+		$seats = max(1, (int)$number('seats'));
 
 		if ($this->text('lastname') === '' || $this->text('firstname') === '') {
 			return 'Впишіть прізвище та ім’я отримувача.';
@@ -357,6 +384,12 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 			if (!$point) {
 				return $np->error ?: 'Нова Пошта зараз не відповідає. Спробуйте за кілька хвилин.';
 			}
+
+			$limit = $np->refuses($point, $number('weight'), $seats, array($number('width'), $number('length'), $number('height')), $number('cost'));
+
+			if ($limit !== '') {
+				return $limit;
+			}
 		}
 
 		// подвійне натискання або двоє менеджерів одночасно: друга накладна не створюється
@@ -378,7 +411,7 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 			'lastname' => $this->text('lastname'), 'firstname' => $this->text('firstname'), 'phone' => $phone, 'kind' => $kind,
 			'city' => $city, 'point' => $point['ref'], 'street' => $this->text('street'), 'house' => $this->text('house'), 'flat' => $this->text('flat')
 		), array(
-			'weight' => $number('weight'), 'seats' => max(1, (int)$number('seats')), 'cost' => (int)ceil($number('cost')), 'description' => mb_substr($this->text('description') ?: 'Косметика для волосся', 0, 100),
+			'weight' => $number('weight'), 'seats' => $seats, 'cost' => (int)ceil($number('cost')), 'description' => mb_substr($this->text('description') ?: 'Косметика для волосся', 0, 100),
 			'payer' => $this->text('payer') == 'Sender' ? 'Sender' : 'Recipient', 'payment' => $get('payment') == 'NonCash' ? 'NonCash' : 'Cash', 'date' => date('d.m.Y', $date),
 			'width' => $number('width'), 'length' => $number('length'), 'height' => $number('height')
 		));
@@ -389,11 +422,11 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 			return $np->error;
 		}
 
-		$order = $this->address($order, $kind, $city['label'], $kind == 'courier' ? $this->text('street') . ', ' . $this->text('house') . ($this->text('flat') !== '' ? ', кв. ' . $this->text('flat') : '') : $point['title']);
+		// накладна вже є в Новій Пошті: насамперед запам'ятовуємо її номер
 		$set = array(
 			'kind' => $kind, 'city_ref' => $city['ref'], 'settlement_ref' => $city['settlement'], 'point_ref' => $point['ref'],
 			'street' => $kind == 'courier' ? $this->text('street') : '', 'house' => $kind == 'courier' ? $this->text('house') : '', 'flat' => $kind == 'courier' ? $this->text('flat') : '',
-			'label' => $this->label($order), 'weight' => $number('weight'), 'doc_number' => $doc['number'], 'doc_ref' => $doc['ref'], 'doc_cost' => $doc['cost'], 'doc_date' => $doc['date']
+			'weight' => $number('weight'), 'doc_number' => $doc['number'], 'doc_ref' => $doc['ref'], 'doc_cost' => $doc['cost'], 'doc_date' => $doc['date']
 		);
 		$sql = array();
 
@@ -403,6 +436,10 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 
 		$sql = implode(', ', $sql) . ', date_modified = NOW()';
 		$this->db->query("INSERT INTO `" . DB_PREFIX . "tiarecolor_delivery` SET order_id = '" . (int)$order_id . "', " . $sql . " ON DUPLICATE KEY UPDATE " . $sql);
+
+		$order = $this->address($order, $kind, $city['label'], $kind == 'courier' ? $this->text('street') . ', ' . $this->text('house') . ($this->text('flat') !== '' ? ', кв. ' . $this->text('flat') : '') : $point['title']);
+		$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_delivery` SET label = '" . $this->db->escape($this->label($order)) . "' WHERE order_id = '" . (int)$order_id . "'");
+		$this->recipient($order, $this->text('lastname'), $this->text('firstname'), $phone, $digits($order['telephone']));
 		$this->db->query("SELECT RELEASE_LOCK(" . $lock . ")");
 
 		return '';
@@ -429,12 +466,31 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 		$order['shipping_address_1'] = htmlspecialchars(mb_substr($address, 0, 120), ENT_COMPAT, 'UTF-8');
 
 		$this->db->query("UPDATE `" . DB_PREFIX . "order` SET shipping_city = '" . $this->db->escape($order['shipping_city']) . "', shipping_address_1 = '" . $this->db->escape($order['shipping_address_1']) . "', shipping_code = 'tiarecolor_np." . $this->db->escape($kind) . "', shipping_method = '" . $this->db->escape($titles[$kind]) . "', date_modified = NOW() WHERE order_id = '" . (int)$order['order_id'] . "'");
-		$this->db->query("INSERT INTO `" . DB_PREFIX . "order_history` SET order_id = '" . (int)$order['order_id'] . "', order_status_id = '" . (int)$order['order_status_id'] . "', notify = '0', comment = '" . $this->db->escape('Адреса доставки за накладною: ' . $order['shipping_city'] . ', ' . $order['shipping_address_1']) . "', date_added = NOW()");
+		$this->note($order, 'Адреса доставки за накладною: ' . mb_substr($city, 0, 120) . ', ' . mb_substr($address, 0, 120));
 
 		return $order;
 	}
 
-	/* force=1 — Нова Пошта вже не знає цієї накладної: лише прибрати номер на сайті */
+	/* Накладну виписано на іншу людину або телефон: у замовленні й кабінеті має бути справжній отримувач, а телефон — у примітці для менеджера */
+	private function recipient($order, $lastname, $firstname, $phone, $was) {
+		$same = $this->plain($order['shipping_lastname'] ?: $order['lastname']) === $lastname && $this->plain($order['shipping_firstname'] ?: $order['firstname']) === $firstname;
+
+		if ($same && $phone === $was) {
+			return;
+		}
+
+		if (!$same) {
+			$this->db->query("UPDATE `" . DB_PREFIX . "order` SET shipping_lastname = '" . $this->db->escape(htmlspecialchars(mb_substr($lastname, 0, 32), ENT_COMPAT, 'UTF-8')) . "', shipping_firstname = '" . $this->db->escape(htmlspecialchars(mb_substr($firstname, 0, 32), ENT_COMPAT, 'UTF-8')) . "', date_modified = NOW() WHERE order_id = '" . (int)$order['order_id'] . "'");
+		}
+
+		$this->note($order, 'Отримувач за накладною: ' . $lastname . ' ' . $firstname . ', +' . $phone);
+	}
+
+	// запис в історії для менеджера, без листа покупцю
+	private function note($order, $text) {
+		$this->db->query("INSERT INTO `" . DB_PREFIX . "order_history` SET order_id = '" . (int)$order['order_id'] . "', order_status_id = '" . (int)$order['order_status_id'] . "', notify = '0', comment = '" . $this->db->escape(htmlspecialchars($text, ENT_COMPAT, 'UTF-8')) . "', date_added = NOW()");
+	}
+
 	public function remove() {
 		$order_id = isset($this->request->get['order_id']) ? (int)$this->request->get['order_id'] : 0;
 
@@ -447,10 +503,23 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 		$row = $this->row($order_id);
 
 		if ($row && $row['doc_number'] !== '') {
-			if ($this->text('force') !== '1' && !$this->np()->deleteDocument($row['doc_ref'])) {
-				$this->json(array('error' => $this->np()->error, 'force' => true));
+			$np = $this->np();
 
-				return;
+			if (!$np->deleteDocument($row['doc_ref'])) {
+				$error = $np->error;
+
+				// номер прибираємо лише тоді, коли Нова Пошта сама каже, що такої накладної вже немає: інакше посилка поїхала б двічі
+				if ($np->network || $np->exists($row['doc_number']) !== false) {
+					$this->json(array('error' => $error . ' Накладна ' . $row['doc_number'] . ' лишається чинною. Спробуйте пізніше або видаліть її в кабінеті Нової Пошти, а потім тут.'));
+
+					return;
+				}
+			}
+
+			$this->load->model('sale/order');
+
+			if ($order = $this->model_sale_order->getOrder($order_id)) {
+				$this->note($order, 'Накладну ' . $row['doc_number'] . ' видалено.');   // за цим записом номер зникає і з кабінету покупця
 			}
 
 			$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_delivery` SET doc_number = '', doc_ref = '', doc_cost = '0', doc_date = '', date_modified = NOW() WHERE order_id = '" . $order_id . "'");
@@ -460,7 +529,7 @@ class ControllerExtensionTiarecolorOrder extends Controller {
 	}
 
 	public function pdf() {
-		$row = $this->row(isset($this->request->get['order_id']) ? (int)$this->request->get['order_id'] : 0);
+		$row = !$this->user->hasPermission('access', 'sale/order') ? array() : $this->row(isset($this->request->get['order_id']) ? (int)$this->request->get['order_id'] : 0);
 		$label = !isset($this->request->get['type']) || $this->request->get['type'] != 'doc';
 		$pdf = $row && $row['doc_ref'] !== '' ? $this->np()->pdf($row['doc_ref'], $label) : null;
 

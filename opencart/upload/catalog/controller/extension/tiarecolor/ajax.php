@@ -750,6 +750,11 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 			foreach ($this->cart->getProducts() as $item) {
 				$have[(int)$item['product_id']] = (isset($have[(int)$item['product_id']]) ? $have[(int)$item['product_id']] : 0) + (int)$item['quantity'];
+
+				foreach ($item['option'] as $option) {
+					$key = 'v' . (int)$option['product_option_value_id'];
+					$have[$key] = (isset($have[$key]) ? $have[$key] : 0) + (int)$item['quantity'];
+				}
 			}
 
 			if ($order) {
@@ -759,7 +764,7 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 					$in = isset($have[(int)$product['product_id']]) ? $have[(int)$product['product_id']] : 0;
 					$stock = $info ? (int)$info['quantity'] - $in : 0;
 
-					$options = $values = array();
+					$options = $values = $chosen = array();
 
 					foreach ($this->model_account_order->getOrderOptions($order_id, $product['order_product_id']) as $option) {
 						if ($option['type'] == 'select' || $option['type'] == 'radio' || $option['type'] == 'image') {
@@ -783,10 +788,12 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 						foreach ((array)$option['product_option_value'] as $value) {
 							if (in_array((int)$value['product_option_value_id'], $values)) {
+								$key = 'v' . (int)$value['product_option_value_id'];
 								$values = array_diff($values, array((int)$value['product_option_value_id']));
+								$chosen[] = $key;
 
 								if ($value['subtract']) {
-									$stock = min($stock, (int)$value['quantity'] - $in);
+									$stock = min($stock, (int)$value['quantity'] - (isset($have[$key]) ? $have[$key] : 0));
 								}
 							}
 						}
@@ -810,6 +817,11 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 					$this->cart->add($product['product_id'], $quantity, $options);
 					$have[(int)$product['product_id']] = $in + $quantity;
+
+					foreach ($chosen as $key) {
+						$have[$key] = (isset($have[$key]) ? $have[$key] : 0) + $quantity;
+					}
+
 					$added++;
 				}
 			}

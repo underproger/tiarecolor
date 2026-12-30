@@ -10,6 +10,7 @@
   /* ---------- OpenCart: запити ---------- */
   var OC = window.TC_OC || {};
   var ocUrl = function (route) { return (OC.base || '') + 'index.php?route=' + route; };
+  var NO_NET = 'Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз.';
   function ocPost(route, data) {
     var body = data instanceof FormData ? data : new URLSearchParams();
     if (!(data instanceof FormData)) {
@@ -19,7 +20,7 @@
       method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }
     }).then(function (r) { return r.text(); }).then(function (t) {
       try { return JSON.parse(t); } catch (err) { return { error: { warning: 'Помилка сервера. Спробуйте ще раз.' } }; }
-    }, function () { return { error: { warning: 'Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз.' } }; });
+    }, function () { return { error: { warning: NO_NET } }; });
   }
   // strict — сторінка помилки сервера (500, 503) теж вважається збоєм
   function ocGet(url, strict) {
@@ -137,8 +138,9 @@
     var s = v.trim(), d = s.replace(/\D/g, '');
     if (s.charAt(0) === '+' && '38'.indexOf(d.slice(0, 2)) !== 0) return { foreign: true, d: d.slice(0, 15), extra: d.length > 15 };
     if (s.charAt(0) === '+' && d.length < 2) return { foreign: true, d: d };
-    // +381, +385, +387, +389 — Сербія, Хорватія, Боснія, Північна Македонія, а не «+38» і номер. «+38 67 123 45 67» (без нуля) — усе-таки український
-    if (/^\+\s*38[1-9]/.test(s) && !(d.length === 11 && /^38(39|50|63|66|67|68|73|75|77|89|9[1-9])/.test(d))) return { foreign: true, d: d.slice(0, 15), extra: d.length > 15 };
+    // +381, +385, +386… — Сербія, Хорватія, Словенія, а не «+38» і номер. «+38 67 123 45 67» і «+38671234567» (забули нуль) — усе-таки український,
+    // а «+386 71 234 567» — ні: код країни відділено після трьох цифр (так само його записує й phoneFormat)
+    if (/^\+\s*38[1-9]/.test(s) && !(d.length === 11 && !/^\+\s*38[1-9][\s().-]/.test(s) && /^38(39|50|63|66|67|68|73|75|77|89|9[1-9])/.test(d))) return { foreign: true, d: d.slice(0, 15), extra: d.length > 15 };
     if (d.indexOf('38') === 0) d = d.slice(2); else if (d.indexOf('80') === 0 && d.length > 9) d = d.slice(1);
     d = d.replace(/^0*380?(?=\d{0,9}$)/, function (m) { return m.indexOf('380') > -1 ? '0' : m; }).replace(/^0+/, '0');
     if (d && d.charAt(0) !== '0') d = '0' + d;
@@ -146,7 +148,7 @@
   }
   function phoneFormat(v) {
     var p = phoneParts(v), d = p.d;
-    if (p.foreign) return '+' + d;
+    if (p.foreign) return '+' + (/^38\d/.test(d) ? d.slice(0, 3) + ' ' + d.slice(3) : d).trim();
     if (!d) return v.trim() === '+38' ? '+38' : '';   // далі може бути і «+380…», і «+381…»
     return '+38 (' + d.slice(0, 3) + (d.length > 3 ? ') ' + d.slice(3, 6) : '') + (d.length > 6 ? '-' + d.slice(6, 8) : '') + (d.length > 8 ? '-' + d.slice(8, 10) : '');
   }
@@ -1578,6 +1580,7 @@
   if (cartPage) {
     var cartTimer = null;
     var cartReload = function () { location.reload(); };
+    var cartFail = function (json) { cartPage.classList.remove('is-loading'); toast(ocError(json)); };
     cartPage.addEventListener('qty:change', function (e) {
       var it = e.target.closest('[data-cart-item]');
       if (!it) return;
@@ -1585,7 +1588,11 @@
       cartTimer = setTimeout(function () {
         var v = Math.max(1, Math.min(999, parseInt($('.qty__input', it).value, 10) || 1));
         cartPage.classList.add('is-loading');
-        ocPost('extension/tiarecolor/ajax/cart_update', { key: it.getAttribute('data-key'), quantity: v }).then(cartReload);
+        ocPost('extension/tiarecolor/ajax/cart_update', { key: it.getAttribute('data-key'), quantity: v }).then(function (json) {
+          if (!json.error) { cartReload(); return; }
+          var inp = $('.qty__input', it); inp.value = inp.defaultValue;
+          cartFail(json);
+        });
       }, 600);
     });
     cartPage.addEventListener('click', function (e) {
@@ -1593,7 +1600,11 @@
       if (!rm) return;
       var it = rm.closest('[data-cart-item]');
       it.classList.add('is-removing');
-      ocPost('extension/tiarecolor/ajax/cart_remove', { key: it.getAttribute('data-key') }).then(cartReload);
+      ocPost('extension/tiarecolor/ajax/cart_remove', { key: it.getAttribute('data-key') }).then(function (json) {
+        if (!json.error) { cartReload(); return; }
+        it.classList.remove('is-removing');
+        cartFail(json);
+      });
     });
     var promo = $('[data-promo]', cartPage);
     promo && promo.addEventListener('submit', function (e) {
@@ -2185,8 +2196,19 @@
           var box = $('[data-checkout-payment]');
           if (window.jQuery) jQuery(box).html(json.payment); else box.innerHTML = json.payment;
           var cb = box.querySelector('#button-confirm') || box.querySelector('[type="submit"]');
+          var labels = btns.map(function (b) { return b.innerHTML; });
           btns.forEach(function (b) { if (b.hasAttribute('data-checkout-submit')) b.textContent = 'Переходимо до оплати…'; });
           if (!cb) { box.hidden = false; setBusy(false); return; }
+          // модуль оплати не відповів: кнопка знову працює. Якщо замовлення все-таки прийнято, друге не створиться — сайт відкриє «Дякуємо»
+          var payFail = function () {
+            jQuery(document).off('.tcpay');
+            setBusy(false);
+            btns.forEach(function (b, i) { b.innerHTML = labels[i]; });
+            if (cErr) { cErr.textContent = 'Сервер не відповів. Натисніть кнопку ще раз: друге замовлення не створиться.'; cErr.hidden = false; cErr.scrollIntoView({ block: 'center' }); }
+          };
+          if (window.jQuery) {
+            jQuery(document).off('.tcpay').on('ajaxError.tcpay', payFail).on('ajaxSuccess.tcpay', function (ev, xhr, opts, answer) { if (!answer || !answer.redirect) payFail(); });
+          }
           if (window.jQuery && cb.id === 'button-confirm') jQuery(cb).trigger('click'); else cb.click();
         }
       });
@@ -2649,7 +2671,7 @@
       mini.setAttribute('data-count', cartCountNow);
       if (newId) { var li = $('.minicart__item[data-product-id="' + newId + '"]', mini); li && li.classList.add('is-new'); }
       renderBadge(!!newId);
-    });
+    }).catch(function () { toast(NO_NET); return false; });
   }
   var miniOpener = null;
   function openMini() {
@@ -2681,7 +2703,7 @@
         return false;
       }
       if (quiet) return true;
-      return renderMini(item.product_id).then(function () { openMini(); return true; });
+      return renderMini(item.product_id).then(function (shown) { if (shown !== false) openMini(); return true; });
     });
   }
   renderBadge(false);
@@ -2700,7 +2722,11 @@
     var miniAction = function (route, data, focusSel) {
       if (miniBusy) return;
       miniBusy = true;
-      ocPost(route, data).then(function () { return renderMini(); }).then(function () {
+      ocPost(route, data).then(function (json) {
+        if (!json.error) return renderMini();
+        $$('[data-mini="qty"]', mini).forEach(function (i) { i.value = i.defaultValue; });
+        toast(ocError(json));
+      }).then(function () {
         miniBusy = false;
         var f = (focusSel && $(focusSel, mini)) || $('[data-mini="remove"]', mini) || $('[data-minicart-close]', mini);
         f && f.focus({ preventScroll: true });
@@ -3314,7 +3340,7 @@
           hMsg(hData.greeting);
           if (hData.note) hMsg(hData.note);
           hTopics(true);
-        });
+        }, function () { hLog.innerHTML = ''; hMsg('Не вдалося завантажити питання. Напишіть менеджеру — він відповість.'); });
       }
       if (window.innerWidth >= 768) setTimeout(function () { $('input', hForm).focus({ preventScroll: true }); }, 60);
     };
@@ -3422,7 +3448,7 @@
         reviewsList.innerHTML = html;
         reviewsList.classList.remove('is-loading');
         reviewsList.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
-      });
+      }, function () { reviewsList.classList.remove('is-loading'); toast(NO_NET); });
     });
   }
 })();

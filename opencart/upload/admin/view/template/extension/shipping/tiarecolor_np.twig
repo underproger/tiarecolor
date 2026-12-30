@@ -154,17 +154,18 @@
       if (was && select.find('option[value="' + was + '"]').length) select.val(was);
     };
     var contacts = function () {
-      var row = $.grep(list, function (r) { return r.ref === sender.val(); })[0];
-      if (row) { fill(contact, row.contacts); phone(); }
+      var row = $.grep(list, function (r) { return r.ref === sender.val(); })[0], was = contact.val();
+      if (row) { fill(contact, row.contacts); phone(contact.val() !== was); }
       names();
     };
-    var phone = function () {
+    // other — обрали іншу людину: телефон попередньої не лишаємо, навіть якщо в кабінеті Нової Пошти в нової його немає
+    var phone = function (other) {
       var row = $.grep(list, function (r) { return r.ref === sender.val(); })[0], c = row && $.grep(row.contacts, function (r) { return r.ref === contact.val(); })[0];
-      if (c && c.phone) $('#input-phone').val(c.phone);
+      if (c && (c.phone || other)) $('#input-phone').val(c.phone);
       names();
     };
     sender.on('change', contacts);
-    contact.on('change', phone);
+    contact.on('change', function () { phone(true); });
     $('#button-senders').on('click', function () {
       var b = $(this).prop('disabled', true);
       out.removeClass('text-success text-danger').text('Перевіряємо…');
