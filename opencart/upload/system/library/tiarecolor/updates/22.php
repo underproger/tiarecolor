@@ -1,8 +1,8 @@
 <?php
 // кабінет: ціни в давніх замовленнях не змінюються разом з каталогом, назви сторінок, захист стандартних форм OpenCart
 return array(
-	'title'  => '№22 від 30.12.2026: кабінет — ціни в давніх замовленнях, назви сторінок, захист форм',
-	'tables' => 'event',
+	'title'  => '№22 від 30.12.2026: кабінет — ціни в давніх замовленнях, назви сторінок, захист форм, лист про новий відгук',
+	'tables' => 'event setting',
 	'run'    => function ($registry) {
 		$db = $registry->get('db');
 
@@ -31,6 +31,15 @@ return array(
 			$action = 'extension/tiarecolor/event/' . $method;
 			$db->query("DELETE FROM `" . DB_PREFIX . "event` WHERE code = 'tiarecolor' AND `trigger` = '" . $db->escape($trigger) . "' AND action = '" . $db->escape($action) . "'");
 			$db->query("INSERT INTO `" . DB_PREFIX . "event` SET code = 'tiarecolor', `trigger` = '" . $db->escape($trigger) . "', action = '" . $db->escape($action) . "', status = '1', sort_order = '0'");
+		}
+
+		// новий відгук чекає перевірки — магазин отримує лист (Система → Налаштування → Пошта → «Сповіщення»)
+		$row = $db->query("SELECT setting_id, value FROM `" . DB_PREFIX . "setting` WHERE store_id = '0' AND `key` = 'config_mail_alert' LIMIT 1")->row;
+		$alert = $row ? json_decode($row['value'], true) : null;
+
+		if (is_array($alert) && !in_array('review', $alert)) {
+			$alert[] = 'review';
+			$db->query("UPDATE `" . DB_PREFIX . "setting` SET value = '" . $db->escape(json_encode($alert)) . "' WHERE setting_id = '" . (int)$row['setting_id'] . "'");
 		}
 	}
 );

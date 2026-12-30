@@ -777,6 +777,19 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$p['free_shipping'] = $m->freeShipping() > 0 ? $m->money($m->freeShipping()) : '';
 		$p['review_access'] = $this->reviewAccess($product_id);
 
+		// ім'я у формі відгуку — до 25 символів: довге прізвище скорочуємо, щоб покупець не виправляв його сам
+		if (!empty($data['customer_name'])) {
+			$name = trim(str_replace("\xc2\xa0", ' ', html_entity_decode($data['customer_name'], ENT_QUOTES, 'UTF-8')));
+
+			if (utf8_strlen($name) > 25) {
+				$first = $this->customer->isLogged() ? html_entity_decode($this->customer->getFirstName(), ENT_QUOTES, 'UTF-8') : $name;
+				$last = $this->customer->isLogged() ? utf8_substr(html_entity_decode($this->customer->getLastName(), ENT_QUOTES, 'UTF-8'), 0, 1) : '';
+				$name = trim(utf8_substr($first, 0, 22) . ($last !== '' ? ' ' . $last . '.' : ''));
+			}
+
+			$data['customer_name'] = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+		}
+
 		// характеристики → дві колонки; група «Вкладки товару» → окремі блоки (короткий опис під назвою, спосіб застосування, склад, інструкція)
 		$specs = array(array('name' => 'Бренд', 'text' => $info['manufacturer']));
 

@@ -4173,8 +4173,9 @@ html.has-modal .helper, body.is-locked .helper, html.has-modal .to-top, body.is-
   .otable--orders th:nth-child(4) { width: 12.5%; }
   .otable--orders th:nth-child(5) { width: 18.5%; }
   .otable--orders .order-thumbs img { width: 34px; height: 34px; }
-  .discount-banner { gap: 22px; padding-left: 32px; }
+  .discount-banner { padding-left: 32px; }
 }
+@media (min-width: 768px) { .discount-banner { gap: 24px; } }
 @media (max-width: 1279px) and (min-width: 1024px) {
   .dprog__from { font-size: 12px; white-space: normal; }
 }
@@ -4198,3 +4199,6 @@ html.has-modal .helper, body.is-locked .helper, html.has-modal .to-top, body.is-
 .auth__role .pill span { text-align: center; line-height: 15px; }
 @media (max-height: 480px) { .helper__links { display: none; } .helper__foot { padding: 8px 14px 10px; } }
 @media (max-height: 480px) and (min-width: 768px) { .helper__panel { height: calc(100vh - 84px); } }
+/* підказка поверх відкритого кошика — вгорі, щоб не закривати його кнопки */
+.toast { width: max-content; max-width: min(420px, calc(100vw - 32px)); }
+body.is-locked .toast { top: calc(16px + env(safe-area-inset-top)); bottom: auto; }
