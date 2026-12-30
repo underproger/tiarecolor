@@ -501,9 +501,10 @@ class ModelExtensionTiarecolorSearch extends Model {
 
 	/**
 	 * Статистика для сторінки «Пошук на сайті» в адмінці: скільки разів за день шукали й чи знайшли. Без адрес, імен і акаунтів покупців.
-	 * Той самий запит від одного відвідувача рахується раз на пів години; роботи не рахуються. $click — відкрив щось із підказок.
+	 * Той самий запит від одного відвідувача рахується раз на пів години; роботи не рахуються.
+	 * $click: 1 — відкрив щось із підказок; 2 — відкрив із підказок сторінку результатів, пошук порахує вона (обидва запити йдуть одночасно).
 	 */
-	public function log($typed, $click = false) {
+	public function log($typed, $click = 0) {
 		$query = utf8_strtolower($this->clean($typed));
 		$agent = isset($this->request->server['HTTP_USER_AGENT']) ? $this->request->server['HTTP_USER_AGENT'] : '';
 
@@ -536,14 +537,17 @@ class ModelExtensionTiarecolorSearch extends Model {
 			return;
 		}
 
-		$seen[$key] = isset($seen[$key]) ? $seen[$key] : time();
-		$this->session->data['tc_searched'] = $seen;
+		if ($click != 2) {
+			$seen[$key] = isset($seen[$key]) ? $seen[$key] : time();
+			$this->session->data['tc_searched'] = $seen;
+		}
+
 		$found = $this->find($query);
 		$fixed = utf8_strtolower($found['fixed']);
 		// «доставка», «контакти»: товарів немає, але сторінку магазину показали — це не «не знайшли»
 		$lost = $found['ids'] ? (int)$found['lost'] : (array_filter($this->places($found['parts'])) ? 0 : 1);
 
-		$this->db->query("INSERT INTO `" . DB_PREFIX . "tiarecolor_search` SET day = CURDATE(), query = '" . $this->db->escape($query) . "', fixed = '" . $this->db->escape($fixed) . "', found = '" . ($found['lost'] && $fixed === '' ? 0 : count($found['ids'])) . "', lost = '" . $lost . "', times = '" . ($again ? 0 : 1) . "', clicks = '" . (int)$click . "', date_modified = NOW() ON DUPLICATE KEY UPDATE fixed = VALUES(fixed), found = VALUES(found), lost = VALUES(lost), times = times + VALUES(times), clicks = clicks + VALUES(clicks), date_modified = NOW()");
+		$this->db->query("INSERT INTO `" . DB_PREFIX . "tiarecolor_search` SET day = CURDATE(), query = '" . $this->db->escape($query) . "', fixed = '" . $this->db->escape($fixed) . "', found = '" . ($found['lost'] && $fixed === '' ? 0 : count($found['ids'])) . "', lost = '" . $lost . "', times = '" . ($again || $click == 2 ? 0 : 1) . "', clicks = '" . ($click ? 1 : 0) . "', date_modified = NOW() ON DUPLICATE KEY UPDATE fixed = VALUES(fixed), found = VALUES(found), lost = VALUES(lost), times = times + VALUES(times), clicks = clicks + VALUES(clicks), date_modified = NOW()");
 
 		if (mt_rand(1, 200) == 1) {
 			$this->db->query("DELETE FROM `" . DB_PREFIX . "tiarecolor_search` WHERE day < DATE_SUB(CURDATE(), INTERVAL 1 YEAR)");

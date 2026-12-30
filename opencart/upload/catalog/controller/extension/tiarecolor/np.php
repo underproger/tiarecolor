@@ -125,5 +125,9 @@ class ControllerExtensionTiarecolorNp extends Controller {
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->addHeader('X-Robots-Tag: noindex');
 		$this->response->setOutput(json_encode($json, JSON_UNESCAPED_UNICODE));
+
+		// довідник «Нової Пошти» відповідає до кількох секунд: за цей час покупець міг поставити галочку бонусів або вже підтвердити замовлення
+		require_once(DIR_SYSTEM . 'library/tiarecolor/session.php');
+		TiarecolorSession::fresh($this->session);
 	}
 }

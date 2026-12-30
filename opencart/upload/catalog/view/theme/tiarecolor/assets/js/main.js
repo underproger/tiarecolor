@@ -420,9 +420,10 @@
     if (q.length < 2) return;
     searchHistorySet([q].concat(searchHistory().filter(function (x) { return x.toLowerCase() !== q.toLowerCase(); })));
   }
+  // click: 0 — нічого не знайшли, 1 — відкрили товар, розділ чи сторінку або поклали в кошик, 2 — відкрили сторінку результатів (сам пошук порахує вона)
   function searchLog(q, click) {
     if (!q) return;
-    var body = new URLSearchParams({ search: q, click: click ? 1 : 0 });
+    var body = new URLSearchParams({ search: q, click: click || 0 });
     if (navigator.sendBeacon && navigator.sendBeacon(ocUrl('extension/tiarecolor/search/log'), body)) return;
     fetch(ocUrl('extension/tiarecolor/search/log'), { method: 'POST', body: body, credentials: 'same-origin', keepalive: true }).catch(function () {});
   }
@@ -540,7 +541,7 @@
       }, 700);
       // так і не знайшли: через дві секунди без змін — у статистику
       clearTimeout(zero);
-      if (q.length > 2 && sp && total === 0 && !$('.sp__cols', sp) && !logged[q]) zero = setTimeout(function () { logged[q] = true; searchLog(q, false); }, 2000);
+      if (q.length > 2 && sp && total === 0 && !$('.sp__cols', sp) && !logged[q]) zero = setTimeout(function () { logged[q] = true; searchLog(q, 0); }, 2000);
     }
 
     function load(now) {
@@ -575,7 +576,9 @@
       var sp = $('.sp', box);
       var save = o.getAttribute('data-search-text') || (sp && sp.getAttribute('data-save')) || '';
       searchRemember(save);
-      searchLog(save || text().trim(), true);
+      if (o.hasAttribute('data-search-text')) searchLog(save, 2);
+      else if (o.classList.contains('sp__all')) searchLog(text().trim(), 2);
+      else searchLog(save || text().trim(), 1);
       // з клавіатури: Ctrl + Enter — у новій вкладці
       if (e && e.type === 'keydown') { if (e.ctrlKey || e.metaKey) window.open(o.href, '_blank', 'noopener'); else location.href = o.href; }
     }
@@ -642,7 +645,7 @@
         if (!ok) return;
         b.classList.add('is-added');
         setTimeout(function () { b.classList.remove('is-added'); }, 1600);
-        searchLog($('.sp', box).getAttribute('data-save') || text().trim(), true);
+        searchLog($('.sp', box).getAttribute('data-save') || text().trim(), 1);
         // товар має з'явитися і в самому замовленні: у кошику сторінка відкривається знову, на оформленні оновлюються склад і суми, введене в полях лишається
         if (document.body.classList.contains('page-cart')) { location.reload(); return; }
         if ($('[data-checkout]')) refreshCheckout('keep');

@@ -2,7 +2,7 @@
 <!-- Для «Установника розширень»: він не змінює system/tiarecolor.ocmod.xml, тому правка 2.1 іде окремим модифікатором.
      Коли на сайті вже стоїть tiarecolor.ocmod.xml версії 2.1, цей модифікатор повторює те саме, і його можна видалити. -->
 <modification>
-  <name>Tiarecolor: фільтр на сторінці пошуку — лічильники й захист адреси</name>
+  <name>Tiarecolor: фільтр на сторінці пошуку</name>
   <code>tiarecolor_search_filter</code>
   <version>1.0</version>
   <author>Tiarecolor</author>

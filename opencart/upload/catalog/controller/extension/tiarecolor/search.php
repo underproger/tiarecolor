@@ -9,6 +9,7 @@ class ControllerExtensionTiarecolorSearch extends Controller {
 		parent::__construct($registry);
 		// попередження PHP — лише в журнал, а не у вікно підказок
 		$this->config->set('config_error_display', 0);
+		require_once(DIR_SYSTEM . 'library/tiarecolor/session.php');
 	}
 
 	public function suggest() {
@@ -20,13 +21,16 @@ class ControllerExtensionTiarecolorSearch extends Controller {
 		$this->response->addHeader('X-Robots-Tag: noindex');
 		$this->response->addHeader('Cache-Control: private, no-store');
 		$this->response->setOutput($this->load->view('extension/tiarecolor/search_panel', $this->model_extension_tiarecolor_search->panel($typed)));
+		TiarecolorSession::fresh($this->session);
 	}
 
 	public function log() {
 		if ($this->request->server['REQUEST_METHOD'] == 'POST' && isset($this->request->post['search']) && is_string($this->request->post['search'])) {
 			$this->load->model('extension/tiarecolor/search');
-			$this->model_extension_tiarecolor_search->log($this->request->post['search'], !empty($this->request->post['click']));
+			$this->model_extension_tiarecolor_search->log($this->request->post['search'], isset($this->request->post['click']) ? (int)$this->request->post['click'] : 0);
 		}
+
+		TiarecolorSession::fresh($this->session, 'tc_searched');
 
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput('{}');
