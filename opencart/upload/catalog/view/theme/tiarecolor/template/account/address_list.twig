@@ -38,7 +38,7 @@
             </article>{% endfor %}
           </div>
           {% if not tc_acc.addresses %}<p class="acc-empty-text">Збережіть адресу — і вона підставлятиметься під час оформлення замовлення.</p>{% endif %}
-          <form class="acc-card acc-form addr-form" id="addr-form" data-addr-form data-acc-form data-ajax="extension/tiarecolor/ajax/address_save" {% if tc_acc.np_lists %} data-np{% endif %} data-defaults='{{ tc_acc.defaults_json }}' novalidate{% if tc_acc.addresses %} hidden{% endif %}>
+          <form method="post" class="acc-card acc-form addr-form" id="addr-form" data-addr-form data-acc-form data-ajax="extension/tiarecolor/ajax/address_save" {% if tc_acc.np_lists %} data-np{% endif %} data-defaults='{{ tc_acc.defaults_json }}' novalidate{% if tc_acc.addresses %} hidden{% endif %}>
             <input type="hidden" name="address_id" value="">
             <div class="addr-form__head">
               <h3 class="acc-card__subtitle" data-addr-title>{% if tc_acc.addresses %}Редагування адреси{% else %}Нова адреса{% endif %}</h3>

@@ -23,6 +23,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 	private static $units_ready = null;
 	private static $units = array();
 	private static $products_mark = null;
+	private static $reserved = null;
 
 	/* ---------- Налаштування (module_tiarecolor_settings в oc_setting; значення за замовчуванням — system/library/tiarecolor/settings.php) ---------- */
 	public function settings() {
@@ -60,16 +61,17 @@ class ModelExtensionTiarecolorTheme extends Model {
 	public function paidStatuses() {
 		$ids = array_filter(array_map('intval', (array)$this->get('discount_statuses', array())));
 
-		return $ids ? $ids : array(0);
+		// нічого не вибрано — жодне замовлення не рахується (0 — це незавершені замовлення-чернетки)
+		return $ids ? $ids : array(-1);
 	}
 
-	// сума оплачених замовлень покупця
+	// сума оплачених замовлень покупця (без доставки: підказка в кошику рахує шлях до наступного рівня теж без неї)
 	public function paidSum($customer_id) {
 		if (!(int)$customer_id) {
 			return 0.0;
 		}
 
-		$query = $this->db->query("SELECT SUM(total) AS total FROM `" . DB_PREFIX . "order` WHERE customer_id = '" . (int)$customer_id . "' AND order_status_id IN (" . implode(',', $this->paidStatuses()) . ")");
+		$query = $this->db->query("SELECT SUM(o.total - IFNULL((SELECT SUM(ot.value) FROM " . DB_PREFIX . "order_total ot WHERE ot.order_id = o.order_id AND ot.code = 'shipping'), 0)) AS total FROM `" . DB_PREFIX . "order` o WHERE o.customer_id = '" . (int)$customer_id . "' AND o.order_status_id IN (" . implode(',', $this->paidStatuses()) . ")");
 
 		return (float)$query->row['total'];
 	}
@@ -579,7 +581,22 @@ class ModelExtensionTiarecolorTheme extends Model {
 			return 0.0;
 		}
 
-		return max(0, round((float)$this->customer->getBalance(), 2));
+		return max(0, round((float)$this->customer->getBalance() - $this->bonusReserved(), 2));
+	}
+
+	/**
+	 * Бонуси, які вже враховано в оформлених замовленнях, але ще не знято з балансу: OpenCart списує їх, коли замовлення
+	 * потрапляє в статуси «Обробка замовлення» з налаштувань магазину. Щоб той самий баланс не пішов на друге замовлення.
+	 */
+	public function bonusReserved() {
+		if (self::$reserved === null) {
+			$cid = (int)$this->customer->getId();
+			$this->load->model('extension/tiarecolor/account');
+			$row = $this->db->query("SELECT SUM(-ot.value) AS total FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_total ot ON (ot.order_id = o.order_id AND ot.code = 'credit') WHERE o.customer_id = '" . $cid . "' AND o.order_status_id > '0' AND o.order_status_id NOT IN (" . implode(',', $this->model_extension_tiarecolor_account->cancelledStatuses()) . ") AND NOT EXISTS (SELECT 1 FROM " . DB_PREFIX . "customer_transaction t WHERE t.order_id = o.order_id AND t.customer_id = '" . $cid . "')")->row;
+			self::$reserved = max(0, (float)$row['total']);
+		}
+
+		return self::$reserved;
 	}
 
 	/** Чи бере покупець участь у реферальній програмі: майстри або (налаштування теми) усі покупці */
@@ -1471,7 +1488,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return '';
 	}
 
-	/** Підстановки в текстах сторінок: пороги безкоштовної доставки, відсоток кешбеку, найбільша накопичувальна знижка для покупців, e-mail магазину */
+	/** Підстановки в текстах сторінок: пороги безкоштовної доставки, відсоток кешбеку, найбільша накопичувальна знижка для покупців, мінімальна сума для цін майстра, e-mail магазину */
 	public function textTokens() {
 		$max = 0;
 
@@ -1484,6 +1501,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 			'{сума_майстрам}' => TiarecolorSettings::sum($this->get('free_shipping_master'), 'грн'),
 			'{кешбек}'        => $this->pct($this->get('referral_commission')),
 			'{знижка}'        => $this->pct($max),
+			'{мінімум_майстра}' => $this->masterMinText(),
 			// e-mail з налаштувань теми: в оферті й політиці він завжди той самий, що в контактах
 			'{email}'         => (string)$this->get('email')
 		);
@@ -1736,11 +1754,18 @@ class ModelExtensionTiarecolorTheme extends Model {
 		);
 	}
 
+	/** Скільки бонусів спишеться із суми: усю суму або цілі гривні з балансу (копійки лишаються на ньому) */
+	public function bonusUse($sum) {
+		$balance = $this->bonusBalance();
+
+		return $balance >= (float)$sum ? max(0, (float)$sum) : floor($balance);
+	}
+
 	/** Блок «Використати tiare bonus»: null — балансу немає; used — галочка стоїть, amount — скільки спишеться */
 	private function bonusBlock($result) {
 		$balance = $this->bonusBalance();
 
-		if ($balance < 0.01) {
+		if ($balance < 1) {
 			return null;
 		}
 
@@ -1757,7 +1782,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return array(
 			'balance' => $this->bonusText($balance),
 			'used'    => $used,
-			'amount'  => $this->bonusText($used ? $amount : min($balance, $total))
+			'amount'  => $this->bonusText($used ? $amount : $this->bonusUse($total))
 		);
 	}
 

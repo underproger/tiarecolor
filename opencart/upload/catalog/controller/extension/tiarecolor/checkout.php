@@ -271,6 +271,17 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			}
 		}
 
+		// поки сторінка була відкрита, сума могла змінитися: кошик доповнили в іншій вкладці, бонуси пішли на інше замовлення,
+		// закінчилась акція чи промокод. Покупець спершу бачить нову суму, а вже потім підтверджує
+		if (!$json && isset($this->request->post['total']) && is_numeric($this->request->post['total'])) {
+			$summary = $this->model_extension_tiarecolor_theme->cartSummary();
+
+			if (abs((float)$this->request->post['total'] - $summary['goods_value']) > 0.009) {
+				$json['error']['warning'] = 'Сума замовлення змінилася: тепер ' . $summary['goods_total'] . '. Перевірте підсумок і підтвердьте ще раз.';
+				$json['refresh'] = true;
+			}
+		}
+
 		if (!$json) {
 			$this->session->data['comment'] = strip_tags($form['comment']);
 
@@ -725,7 +736,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 			if ($affiliate_info) {
 				$order_data['affiliate_id'] = $affiliate_info['customer_id'];
-				$order_data['commission'] = ($this->cart->getSubTotal() / 100) * $affiliate_info['commission'];
+				$order_data['commission'] = round($this->cart->getSubTotal() / 100 * $affiliate_info['commission']);   // бонуси — цілі гривні
 			}
 
 			$this->load->model('checkout/marketing');

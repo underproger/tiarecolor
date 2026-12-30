@@ -172,6 +172,10 @@ class ModelExtensionTiarecolorAccount extends Model {
 	/* ---------- Замовлення ---------- */
 	// статуси OpenCart, у яких замовлення не відбулося (скасовано, відмовлено, повернено гроші…)
 	private $cancelled = array(7, 8, 9, 10, 11, 12, 13, 14, 16);
+	public function cancelledStatuses() {
+		return $this->cancelled;
+	}
+
 	// рядки підсумків замовлення, які є знижкою
 	private $discount = "value < 0 AND code NOT IN ('credit', 'voucher')";
 
@@ -179,7 +183,6 @@ class ModelExtensionTiarecolorAccount extends Model {
 	public function statusKind($order_status_id) {
 		$id = (int)$order_status_id;
 		$complete = array_map('intval', (array)$this->config->get('config_complete_status'));
-		$processing = array_map('intval', (array)$this->config->get('config_processing_status'));
 
 		if (in_array($id, $complete)) {
 			return 'delivered';
@@ -189,7 +192,8 @@ class ModelExtensionTiarecolorAccount extends Model {
 			return 'cancelled';
 		}
 
-		if (in_array($id, $processing) && $id != (int)$this->config->get('config_order_status_id')) {
+		// ті самі статуси, за якими рахуються накопичувальна знижка й кешбек (налаштування теми)
+		if (in_array($id, $this->theme()->paidStatuses())) {
 			return 'paid';
 		}
 
@@ -297,9 +301,28 @@ class ModelExtensionTiarecolorAccount extends Model {
 		);
 	}
 
-	/* Майстер: скільки замовлень і скільки зекономлено відносно роздрібу (без скасованих) */
+	/* Чи оформлено замовлення за цінами майстра. Записує подія orderretail; у давніших замовленнях — за групою покупця в самому замовленні */
+	private function masterSql() {
+		$group = "o.customer_group_id = '" . (int)$this->theme()->get('master_group_id') . "'";
+
+		try {
+			if ($this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "tiarecolor_order_retail` LIKE 'master'")->num_rows) {
+				return "IFNULL((SELECT MAX(om.master) FROM " . DB_PREFIX . "tiarecolor_order_retail om WHERE om.order_id = o.order_id), " . $group . ")";
+			}
+		} catch (Exception $e) {
+			// таблиці ще немає (не натиснуто «Оновити дані»)
+		}
+
+		return $group;
+	}
+
+	public function masterOrder($order_id) {
+		return (bool)$this->db->query("SELECT o.order_id FROM `" . DB_PREFIX . "order` o WHERE o.order_id = '" . (int)$order_id . "' AND " . $this->masterSql())->num_rows;
+	}
+
+	/* Майстер: скільки замовлень за спец-цінами і скільки на них зекономлено відносно роздрібу (без скасованих) */
 	public function masterStats() {
-		$where = $this->ordersWhere('') . " AND o.order_status_id NOT IN (" . implode(',', $this->cancelled) . ")";
+		$where = $this->ordersWhere('') . " AND o.order_status_id NOT IN (" . implode(',', $this->cancelled) . ") AND " . $this->masterSql();
 		$saving = (float)$this->db->query("SELECT SUM(-value) AS total FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_total ot ON (ot.order_id = o.order_id) WHERE " . $where . " AND " . $this->discount)->row['total'];
 
 		try {
@@ -308,7 +331,68 @@ class ModelExtensionTiarecolorAccount extends Model {
 			// таблиці ще немає (не натиснуто «Оновити дані»)
 		}
 
-		return array('count' => $this->ordersTotal(), 'saving' => $saving);
+		$count = (int)$this->db->query("SELECT COUNT(*) AS total FROM `" . DB_PREFIX . "order` o WHERE " . $where)->row['total'];
+
+		return array('count' => $count, 'saving' => $saving);
+	}
+
+	/* ---------- Повернення ---------- */
+	/* Статус свого замовлення; null — такого замовлення в покупця немає */
+	public function orderStatus($order_id) {
+		$row = $this->db->query("SELECT order_status_id FROM `" . DB_PREFIX . "order` WHERE order_id = '" . (int)$order_id . "' AND customer_id = '" . (int)$this->customer->getId() . "' AND order_status_id > '0'")->row;
+
+		return $row ? (int)$row['order_status_id'] : null;
+	}
+
+	/**
+	 * Товари з оплачених і отриманих замовлень покупця: left — скільки ще можна повернути (куплене мінус те, на що заявку вже подано).
+	 * Відхилені заявки не рахуються. $order_id — лише одне замовлення; без нього — останні 60 товарів, які ще можна повернути.
+	 */
+	public function returnable($order_id = 0) {
+		$cid = (int)$this->customer->getId();
+		$ids = array(-1);
+
+		foreach ($this->db->query("SELECT DISTINCT order_status_id FROM " . DB_PREFIX . "order_status")->rows as $row) {
+			if (in_array($this->statusKind($row['order_status_id']), array('paid', 'delivered'))) {
+				$ids[] = (int)$row['order_status_id'];
+			}
+		}
+
+		$rows = $this->db->query("SELECT o.order_id, o.date_added, op.product_id, op.name, op.model, op.quantity FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_product op ON (op.order_id = o.order_id) WHERE o.customer_id = '" . $cid . "' AND o.order_status_id IN (" . implode(',', $ids) . ")" . ((int)$order_id ? " AND o.order_id = '" . (int)$order_id . "'" : '') . " ORDER BY o.order_id DESC, op.order_product_id LIMIT 500")->rows;
+		$asked = array();
+		$code = function ($order_id, $model, $name) {
+			return (int)$order_id . '|' . utf8_strtolower(trim($model) !== '' ? trim($model) : trim($name));
+		};
+
+		foreach ($this->db->query("SELECT r.order_id, r.product, r.model, r.quantity, rs.name AS status FROM `" . DB_PREFIX . "return` r LEFT JOIN " . DB_PREFIX . "return_status rs ON (rs.return_status_id = r.return_status_id AND rs.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE r.customer_id = '" . $cid . "'" . ((int)$order_id ? " AND r.order_id = '" . (int)$order_id . "'" : ''))->rows as $row) {
+			if (!preg_match('/відхил|відмов|скасов/iu', (string)$row['status'])) {
+				$key = $code($row['order_id'], $row['model'], $row['product']);
+				$asked[$key] = (isset($asked[$key]) ? $asked[$key] : 0) + max(1, (int)$row['quantity']);
+			}
+		}
+
+		$out = array();
+
+		foreach ($rows as $row) {
+			$key = $code($row['order_id'], $row['model'], $row['name']);
+			$used = isset($asked[$key]) ? min($asked[$key], (int)$row['quantity']) : 0;
+
+			if ($used) {
+				$asked[$key] -= $used;
+			}
+
+			$row['left'] = (int)$row['quantity'] - $used;
+
+			if ((int)$order_id || $row['left'] > 0) {
+				$out[] = $row;
+			}
+
+			if (!(int)$order_id && count($out) >= 60) {
+				break;
+			}
+		}
+
+		return $out;
 	}
 
 	/* ---------- Реферальна програма (партнерська програма OpenCart) ---------- */
@@ -344,7 +428,7 @@ class ModelExtensionTiarecolorAccount extends Model {
 	public function referralOrders($start = 0, $limit = 20) {
 		$cid = (int)$this->customer->getId();
 
-		return $this->db->query("SELECT o.order_id, o.order_status_id, o.firstname, o.lastname, o.date_added, o.total, o.commission, o.currency_code, o.currency_value, (SELECT SUM(t.amount) FROM " . DB_PREFIX . "customer_transaction t WHERE t.customer_id = '" . $cid . "' AND t.order_id = o.order_id) AS credited FROM `" . DB_PREFIX . "order` o WHERE o.affiliate_id = '" . $cid . "' AND o.order_status_id > '0' ORDER BY o.order_id DESC LIMIT " . (int)$start . "," . (int)$limit)->rows;
+		return $this->db->query("SELECT o.order_id, o.order_status_id, o.firstname, o.lastname, o.date_added, o.total, (SELECT ot.value FROM " . DB_PREFIX . "order_total ot WHERE ot.order_id = o.order_id AND ot.code = 'sub_total' LIMIT 1) AS goods, o.commission, o.currency_code, o.currency_value, (SELECT SUM(t.amount) FROM " . DB_PREFIX . "customer_transaction t WHERE t.customer_id = '" . $cid . "' AND t.order_id = o.order_id) AS credited FROM `" . DB_PREFIX . "order` o WHERE o.affiliate_id = '" . $cid . "' AND o.order_status_id > '0' ORDER BY o.order_id DESC LIMIT " . (int)$start . "," . (int)$limit)->rows;
 	}
 
 	public function referralStats() {
@@ -356,9 +440,11 @@ class ModelExtensionTiarecolorAccount extends Model {
 	}
 
 	/* ---------- Баланс бонусів майстра (транзакції) ---------- */
+	// знятий кешбек (замовлення запрошеного скасували) зменшує «Накопичено», а не йде у «Використано»: бонусами ніхто не платив
 	public function transactionStats() {
 		$cid = (int)$this->customer->getId();
-		$row = $this->db->query("SELECT SUM(IF(amount > 0, amount, 0)) AS plus, SUM(IF(amount < 0, -amount, 0)) AS minus, SUM(amount) AS balance FROM " . DB_PREFIX . "customer_transaction WHERE customer_id = '" . $cid . "'")->row;
+		$back = "t.amount < 0 AND o.affiliate_id = '" . $cid . "' AND o.customer_id <> '" . $cid . "'";
+		$row = $this->db->query("SELECT SUM(IF(t.amount > 0 OR (" . $back . "), t.amount, 0)) AS plus, SUM(IF(t.amount < 0 AND NOT IFNULL(" . $back . ", 0), -t.amount, 0)) AS minus, SUM(t.amount) AS balance FROM " . DB_PREFIX . "customer_transaction t LEFT JOIN `" . DB_PREFIX . "order` o ON (o.order_id = t.order_id) WHERE t.customer_id = '" . $cid . "'")->row;
 
 		return array('plus' => (float)$row['plus'], 'minus' => (float)$row['minus'], 'balance' => (float)$row['balance']);
 	}

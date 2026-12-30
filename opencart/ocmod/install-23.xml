@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Для «Установника розширень»: він не змінює system/tiarecolor.ocmod.xml, тому правки 1.9 ідуть окремим модифікатором.
-     Коли на сайті вже стоїть tiarecolor.ocmod.xml версії 1.9, цей модифікатор нічого не робить, і його можна видалити. -->
+<!-- Для «Установника розширень»: він не змінює system/tiarecolor.ocmod.xml, тому правки 1.9–2.0 ідуть окремим модифікатором.
+     Коли на сайті вже стоїть tiarecolor.ocmod.xml версії 2.0, цей модифікатор нічого не робить, і його можна видалити. -->
 <modification>
   <name>Tiarecolor: емодзі в текстах, «Запам'ятати мене», захищена cookie сеансу, новий пароль від 8 символів</name>
   <code>tiarecolor_engine</code>
-  <version>1.0</version>
+  <version>1.1</version>
   <author>Tiarecolor</author>
   <link></link>
   <!-- емодзі: таблиці магазину в utf8 (до 3 байтів на символ), і MySQL обриває текст на першому ж емодзі — коментар до замовлення, відгук, опис товару.
@@ -20,11 +20,11 @@
 		return $this->adaptor->query((string)$sql);]]></add>
     </operation>
   </file>
-  <!-- cookie сеансу: недоступна скриптам сторінки, на https — лише захищеним з'єднанням -->
+  <!-- cookie сеансу: недоступна скриптам сторінки, на https — лише захищеним з'єднанням; у запити, надіслані з чужих сайтів, не додається (SameSite) -->
   <file path="catalog/controller/startup/session.php">
     <operation error="skip">
       <search><![CDATA[setcookie($this->config->get('session_name'), $this->session->getId(), (ini_get('session.cookie_lifetime') ? time() + ini_get('session.cookie_lifetime') : 0), ini_get('session.cookie_path'), ini_get('session.cookie_domain'));]]></search>
-      <add position="replace"><![CDATA[setcookie($this->config->get('session_name'), $this->session->getId(), array('expires' => !empty($this->session->data['tc_remember']) && !empty($this->session->data['customer_id']) && empty($this->session->data['user_id']) ? time() + 2592000 : (ini_get('session.cookie_lifetime') ? time() + (int)ini_get('session.cookie_lifetime') : 0), 'path' => ini_get('session.cookie_path') ?: '/', 'domain' => (string)ini_get('session.cookie_domain'), 'secure' => !empty($this->request->server['HTTPS']), 'httponly' => true));]]></add>
+      <add position="replace"><![CDATA[setcookie($this->config->get('session_name'), $this->session->getId(), array('expires' => !empty($this->session->data['tc_remember']) && !empty($this->session->data['customer_id']) && empty($this->session->data['user_id']) ? time() + 2592000 : (ini_get('session.cookie_lifetime') ? time() + (int)ini_get('session.cookie_lifetime') : 0), 'path' => ini_get('session.cookie_path') ?: '/', 'domain' => (string)ini_get('session.cookie_domain'), 'secure' => !empty($this->request->server['HTTPS']), 'httponly' => true, 'samesite' => 'Lax'));]]></add>
     </operation>
   </file>
   <!-- «Запам'ятати мене» у вікні входу: сеанс покупця живе 30 днів; решта сеансів і вхід в адмінку — як було -->

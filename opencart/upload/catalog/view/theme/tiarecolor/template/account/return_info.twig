@@ -20,8 +20,9 @@
             <div class="order-head__row"><h2 class="order-head__title">Заявка #{{ return_id }}</h2><span class="order-head__date">від {{ date_added }}</span></div>
           </div>
           <section class="acc-card return-info">
-            <dl class="order-total__rows">
-              <div><dt>Замовлення</dt><dd>#{{ order_id }} від {{ date_ordered }}</dd></div>
+            <dl class="order-total__rows">{% if tc_acc.return_status %}
+              <div><dt>Стан заявки</dt><dd>{{ tc_acc.return_status }}</dd></div>{% endif %}
+              <div><dt>Замовлення</dt><dd>#{{ order_id }}{% if date_ordered %} від {{ date_ordered }}{% endif %}</dd></div>
               <div><dt>Товар</dt><dd>{{ product }}{% if model %} ({{ model }}){% endif %}</dd></div>
               <div><dt>Кількість</dt><dd>{{ quantity }}</dd></div>
               <div><dt>Причина</dt><dd>{{ reason }}</dd></div>

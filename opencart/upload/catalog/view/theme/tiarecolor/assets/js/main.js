@@ -46,14 +46,28 @@
     if (!w) return;
     w.classList.remove('is-invalid');
     f.removeAttribute('aria-invalid');
-    $$('[data-field-error]', w.classList.contains('check') ? w.parentNode : w).forEach(function (n) { if (n.getAttribute('data-field-error') === f.name) n.remove(); });
+    $$('[data-field-error]', w.classList.contains('check') ? w.parentNode : w).forEach(function (n) {
+      if (n.getAttribute('data-field-error') !== f.name) return;
+      describe(f, n.id, false);
+      n.remove();
+    });
   }
+  // aria-describedby поля: додати або прибрати id підказки, не чіпаючи решти
+  function describe(f, id, on) {
+    if (!id) return;
+    var ids = (f.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== id; });
+    if (on) ids.push(id);
+    if (ids.length) f.setAttribute('aria-describedby', ids.join(' ')); else f.removeAttribute('aria-describedby');
+  }
+  var errorId = 0;
   function setFieldError(f, text) {
     clearFieldError(f);
     var w = fieldBox(f), s = document.createElement('span');
     w.classList.add('is-invalid');
     f.setAttribute('aria-invalid', 'true');
     s.className = 'field__error'; s.setAttribute('data-field-error', f.name); s.textContent = text;
+    s.id = 'field-error-' + (++errorId);
+    describe(f, s.id, true);
     if (w.classList.contains('check')) w.insertAdjacentElement('afterend', s); else w.appendChild(s);
   }
   var MISSING = { email: 'Вкажіть e-mail', password: 'Вкажіть пароль', password2: 'Повторіть пароль', confirm: 'Повторіть пароль', firstname: 'Вкажіть ім’я', lastname: 'Вкажіть прізвище', name: 'Вкажіть ім’я', telephone: 'Вкажіть телефон', phone: 'Вкажіть телефон', city: 'Вкажіть місто', branch: 'Вкажіть відділення', locker: 'Вкажіть поштомат', address: 'Вкажіть адресу', recipient: 'Вкажіть отримувача', message: 'Напишіть повідомлення', agree: 'Потрібна ваша згода', order_id: 'Вкажіть номер замовлення', product: 'Вкажіть товар', model: 'Вкажіть артикул', return_reason_id: 'Оберіть причину повернення' };
@@ -72,10 +86,14 @@
     f.focus({ preventScroll: true });
     f.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
   }
+  function clearErrors(form) {
+    [].slice.call(form.elements).forEach(function (f) { if (f.getAttribute('aria-invalid')) clearFieldError(f); });
+    $$('[data-field-error]', form).forEach(function (n) { n.remove(); });
+  }
   // true — усе заповнено; інакше позначає поля й підводить до першого
   function checkForm(form) {
     var first = null;
-    $$('[data-field-error]', form).forEach(function (n) { n.remove(); });
+    clearErrors(form);
     [].slice.call(form.elements).forEach(function (f) {
       if (!f.willValidate || f.disabled || f.type === 'submit' || f.type === 'button') return;
       if (f.validity.valid) { clearFieldError(f); return; }
@@ -115,29 +133,33 @@
     var s = v.trim(), d = s.replace(/\D/g, '');
     if (s.charAt(0) === '+' && '38'.indexOf(d.slice(0, 2)) !== 0) return { foreign: true, d: d.slice(0, 15) };
     if (s.charAt(0) === '+' && d.length < 2) return { foreign: true, d: d };
+    // +381, +385, +387, +389 — Сербія, Хорватія, Боснія, Північна Македонія, а не «+38» і номер. «+38 67 123 45 67» (без нуля) — усе-таки український
+    if (/^\+\s*38[1-9]/.test(s) && !(d.length === 11 && /^38(39|50|63|66|67|68|73|75|77|89|9[1-9])/.test(d))) return { foreign: true, d: d.slice(0, 15) };
     if (d.indexOf('38') === 0) d = d.slice(2); else if (d.indexOf('80') === 0 && d.length > 9) d = d.slice(1);
     d = d.replace(/^0*380?(?=\d{0,9}$)/, function (m) { return m.indexOf('380') > -1 ? '0' : m; }).replace(/^0+/, '0');
     if (d && d.charAt(0) !== '0') d = '0' + d;
-    return { foreign: false, d: d.slice(0, 10) };
+    return { foreign: false, d: d.slice(0, 10), extra: d.length > 10 };
   }
   function phoneFormat(v) {
     var p = phoneParts(v), d = p.d;
     if (p.foreign) return '+' + d;
-    if (!d) return '';
+    if (!d) return v.trim() === '+38' ? '+38' : '';   // далі може бути і «+380…», і «+381…»
     return '+38 (' + d.slice(0, 3) + (d.length > 3 ? ') ' + d.slice(3, 6) : '') + (d.length > 6 ? '-' + d.slice(6, 8) : '') + (d.length > 8 ? '-' + d.slice(8, 10) : '');
   }
   function phoneField(i) {
     var check = function () {
-      var p = phoneParts(i.value), ok = !i.value || (p.foreign ? p.d.length >= 9 : p.d.length === 10);
-      i.setCustomValidity(ok ? '' : 'Вкажіть номер повністю: +38 (0XX) XXX-XX-XX');
+      var p = phoneParts(i.value), ok = !i.value || (p.foreign ? p.d.length >= 9 : p.d.length === 10 && !p.extra);
+      i.setCustomValidity(ok ? '' : p.extra ? 'У номері забагато цифр. Перевірте: +38 (0XX) XXX-XX-XX' : 'Вкажіть номер повністю: +38 (0XX) XXX-XX-XX');
     };
-    if (i.value) i.value = phoneFormat(i.value);
+    if (i.value && !phoneParts(i.value).extra) i.value = phoneFormat(i.value);
     check();
     i.addEventListener('focus', function () { if (!i.value) { i.value = '+38 (0'; setTimeout(function () { if (i.value === '+38 (0') try { i.setSelectionRange(6, 6); } catch (err) { /* */ } }, 0); } });
     i.addEventListener('blur', function () { if (phoneParts(i.value).d.length < 2) i.value = ''; check(); });
     i.addEventListener('input', function (e) {
       var v = i.value, pos = i.selectionStart, after = v.slice(pos).replace(/\D/g, '').length;
       var out = phoneFormat(v), del = e.inputType && e.inputType.indexOf('delete') === 0;
+      // вставлено номер із зайвою цифрою (або далі правлять такий) — лишаємо як є, перевірка попросить виправити; під час набору зайве не вводиться
+      if (phoneParts(v).extra && !/^insert(Composition)?Text$/.test(e.inputType || '')) { check(); return; }
       if (del && /^\+?3?8?\s*\(?0?$/.test(v)) out = v.length > 1 && /0$/.test(v) ? v : '';
       if (out !== v) {
         i.value = out;
@@ -2066,12 +2088,12 @@
      ОФОРМЛЕННЯ ЗАМОВЛЕННЯ
      ========================================================================== */
   // після галочки бонусів: нові суми, підказки й способи оплати з тієї самої сторінки, заповнені поля не чіпаємо
-  function refreshCheckout() {
+  function refreshCheckout(attempt) {
     var pay = $('[data-co-pay]'), was = pay && $('input:checked', pay) ? $('input:checked', pay).value : '';
     ocGet(location.href).then(function (html) {
       var doc = new DOMParser().parseFromString(html, 'text/html');
       if (!$('[data-checkout]', doc)) { location.reload(); return; }
-      ['[data-co-pay]', '[data-co-sums]', '[data-co-total]', '.bottom-bar__sum'].forEach(function (sel) {
+      ['[data-co-pay]', '[data-co-items]', '[data-co-sums]', '[data-co-total]', '.bottom-bar__sum'].forEach(function (sel) {
         var a = $(sel), b = $(sel, doc);
         if (a && b) a.innerHTML = b.innerHTML;
       });
@@ -2080,8 +2102,16 @@
         if (keep) keep.checked = true;
         pay.dispatchEvent(new Event('options:sync'));
       }
-      var c = $('[data-bonus]'); c && c.focus({ preventScroll: true });
-    }, function () { location.reload(); });
+      var c = $('[data-bonus]'); c && attempt !== 'keep' && c.focus({ preventScroll: true });
+    }, function () {
+      // немає зв'язку: сторінку не перезавантажуємо, бо введене в полях зникло б; стару суму все одно не пропустить перевірка при підтвердженні
+      var n = +attempt || 0;
+      if (n < 2) { setTimeout(function () { refreshCheckout(n + 1); }, 1500); return; }
+      var c = $('[data-bonus]');
+      if (c) c.disabled = false;
+      window.addEventListener('online', function () { refreshCheckout('keep'); }, { once: true });
+      toast('Не вдалося оновити суму: немає зв’язку із сервером. Вона оновиться, щойно з’явиться інтернет.');
+    });
   }
   var checkout = $('[data-checkout]');
   if (checkout) {
@@ -2143,6 +2173,7 @@
           setBusy(false);
           var common = serverErrors(checkout, typeof json.error === 'string' ? json : { errors: json.error });
           if (common && cErr) { cErr.textContent = common; cErr.hidden = false; if (!$('[aria-invalid]', checkout)) cErr.scrollIntoView({ block: 'center' }); }
+          if (json.refresh) refreshCheckout('keep');
           return;
         }
         if (json.payment !== undefined) {
@@ -2210,13 +2241,14 @@
       btn.classList.add('is-done');
       setTimeout(function () { btn.textContent = old; btn.classList.remove('is-done'); }, 1600);
     }
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(input.value).then(done, function () { input.select(); document.execCommand('copy'); done(); });
-    } else {
+    function byHand() {
+      var ok = false;
+      input.focus({ preventScroll: true });
       input.select();
-      try { document.execCommand('copy'); } catch (err) { /* ignore */ }
-      done();
+      try { ok = document.execCommand('copy'); } catch (err) { /* */ }
+      if (ok) { btn.focus({ preventScroll: true }); done(); } else toast('Не вдалося скопіювати автоматично. Посилання виділено — скопіюйте його вручну.');
     }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(input.value).then(done, byHand); else byHand();
   });
 
   // форми кабінету: перевірка і відгук кнопки
@@ -2273,12 +2305,20 @@
         var on = $('.radio', card).checked;
         card.classList.toggle('is-main', on);
         $('.addr-card__label', card).textContent = on ? 'Основна адреса' : 'Адреса №' + (i + 1);
+        try {
+          var d = JSON.parse(card.getAttribute('data-address') || '{}');
+          d.is_main = on;
+          card.setAttribute('data-address', JSON.stringify(d));
+        } catch (err) { /* */ }
       });
     };
     var fillForm = function (d) {
       if (!addrForm) return;
       d = d || {};
       var defs = {};
+      clearErrors(addrForm);
+      var fErr = $('[data-form-error]', addrForm);
+      if (fErr) fErr.hidden = true;
       try { defs = JSON.parse(addrForm.getAttribute('data-defaults') || '{}'); } catch (err) { /* */ }
       addrForm.elements.address_id.value = d.address_id || '';
       addrForm.elements.recipient.value = d.recipient || defs.recipient || '';
@@ -2294,8 +2334,15 @@
     };
     addrBox.addEventListener('change', function (e) {
       if (!e.target.classList.contains('radio')) return;
+      var was = $('[data-addr].is-main .radio', addrBox);
       syncMain();
-      ocPost('extension/tiarecolor/ajax/address_default', { address_id: e.target.value }).then(function (json) { if (json.error) toast(ocError(json)); });
+      ocPost('extension/tiarecolor/ajax/address_default', { address_id: e.target.value }).then(function (json) {
+        if (json.redirect) { location.href = json.redirect; return; }
+        if (!json.error) return;
+        // не збережено — основною лишається попередня
+        if (was) { was.checked = true; syncMain(); }
+        toast(ocError(json));
+      });
     });
     addrBox.addEventListener('click', function (e) {
       var card = e.target.closest('[data-addr]');
@@ -2973,19 +3020,22 @@
       if (!heart) return;
       e.stopPropagation();   // не перемикати сердечко глобальним обробником — картку прибираємо
       var card = heart.closest('.product-card');
-      ocPost('extension/tiarecolor/ajax/wishlist', { product_id: card.getAttribute('data-product-id') }).then(function (json) {
-        if (json.error) return;
-        $$('[data-wishlist-count]').forEach(function (b) { b.hidden = !json.total; b.textContent = json.total; });
-      });
+      if (card.classList.contains('is-removing')) return;
       var cards = $$('.product-card', favGrid), i = cards.indexOf(card);
       card.classList.add('is-removing');
-      setTimeout(function () {
+      var since = Date.now();
+      ocPost('extension/tiarecolor/ajax/wishlist', { product_id: card.getAttribute('data-product-id') }).then(function (json) {
+        if (json.error) { card.classList.remove('is-removing'); toast(ocError(json)); return; }
+        $$('[data-wishlist-count]').forEach(function (b) { b.hidden = !json.total; b.textContent = json.total; });
+        setTimeout(removed, reduceMotion ? 0 : Math.max(0, 320 - (Date.now() - since)));   // анімація картки — 320 мс
+      });
+      function removed() {
         card.remove();
         favSync();
         var rest = $$('.product-card__fav', favGrid);
         var next = rest[Math.min(i, rest.length - 1)] || $('.btn', favEmpty);
         next && next.focus({ preventScroll: true });
-      }, reduceMotion ? 0 : 320);
+      }
     });
     favAll.addEventListener('click', function () {
       // товари з опціями (відтінок) додаються лише зі сторінки товару
@@ -3317,21 +3367,34 @@
   var retForm = $('[data-return-form]');
   if (retForm) {
     var retSel = $('[data-return-product]', retForm);
+    var retSet = function (n, v) { var f = retForm.elements[n]; if (f) { f.value = v; clearFieldError(f); } };
+    var retLoose = function () { retSet('product_id', ''); retSet('date_ordered', ''); retForm.elements.quantity.removeAttribute('max'); };
     var retFill = function () {
       var o = retSel.options[retSel.selectedIndex];
-      if (!o || !o.value) return;
-      var set = function (n, v) { var f = retForm.elements[n]; if (f) { f.value = v; clearFieldError(f); } };
-      set('product_id', o.value); set('order_id', o.getAttribute('data-order')); set('date_ordered', o.getAttribute('data-date'));
-      set('product', o.getAttribute('data-name')); set('model', o.getAttribute('data-model'));
+      // «Оберіть товар» — поля попереднього товару звільняються
+      if (!o || !o.value) { retLoose(); ['order_id', 'product', 'model'].forEach(function (n) { retSet(n, ''); }); retSet('quantity', 1); return; }
+      retSet('product_id', o.value); retSet('order_id', o.getAttribute('data-order')); retSet('date_ordered', o.getAttribute('data-date'));
+      retSet('product', o.getAttribute('data-name')); retSet('model', o.getAttribute('data-model'));
       retForm.elements.quantity.max = o.getAttribute('data-qty');
-      set('quantity', Math.min(+retForm.elements.quantity.value || 1, +o.getAttribute('data-qty') || 1));
+      retSet('quantity', Math.min(+retForm.elements.quantity.value || 1, +o.getAttribute('data-qty') || 1));
     };
     if (retSel) {
       retSel.addEventListener('change', retFill);
       if (retSel.value && !retForm.elements.product.value) retFill();
       else if (retSel.value) retForm.elements.quantity.max = retSel.options[retSel.selectedIndex].getAttribute('data-qty');
+      // номер замовлення, назву чи артикул виправили вручну — це вже інший товар, ніж обрано у списку
+      retForm.addEventListener('input', function (e) {
+        if (['order_id', 'product', 'model'].indexOf(e.target.name) < 0 || !retSel.value) return;
+        retSel.value = '';
+        retLoose();
+      });
     }
-    retForm.addEventListener('submit', function (e) { if (!checkForm(retForm)) e.preventDefault(); });
+    // «…(вкажіть у коментарі)» — тоді коментар обов'язковий
+    var retNote = function () {
+      var r = $('[name="return_reason_id"]:checked', retForm), c = retForm.elements.comment;
+      if (c) c.setCustomValidity(r && /коментар/i.test(r.closest('label').textContent) && !c.value.trim() ? 'Опишіть, будь ласка, що сталося.' : '');
+    };
+    retForm.addEventListener('submit', function (e) { retNote(); if (!checkForm(retForm)) e.preventDefault(); });
   }
   $$('.reset-form').forEach(function (form) {
     form.noValidate = true;

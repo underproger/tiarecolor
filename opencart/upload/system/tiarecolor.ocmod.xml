@@ -2,7 +2,7 @@
 <modification>
   <name>Tiarecolor — оптова ціна разом з акцією, мінімальна сума для цін майстра, пошук за брендом і артикулом, листи в оформленні сайту</name>
   <code>tiarecolor_cart</code>
-  <version>1.9</version>
+  <version>2.0</version>
   <author>Tiarecolor</author>
   <link></link>
   <!--
@@ -183,11 +183,11 @@
 		return $this->adaptor->query((string)$sql);]]></add>
     </operation>
   </file>
-  <!-- cookie сеансу: недоступна скриптам сторінки, на https — лише захищеним з'єднанням -->
+  <!-- cookie сеансу: недоступна скриптам сторінки, на https — лише захищеним з'єднанням; у запити, надіслані з чужих сайтів, не додається (SameSite) -->
   <file path="catalog/controller/startup/session.php">
     <operation error="skip">
       <search><![CDATA[setcookie($this->config->get('session_name'), $this->session->getId(), (ini_get('session.cookie_lifetime') ? time() + ini_get('session.cookie_lifetime') : 0), ini_get('session.cookie_path'), ini_get('session.cookie_domain'));]]></search>
-      <add position="replace"><![CDATA[setcookie($this->config->get('session_name'), $this->session->getId(), array('expires' => !empty($this->session->data['tc_remember']) && !empty($this->session->data['customer_id']) && empty($this->session->data['user_id']) ? time() + 2592000 : (ini_get('session.cookie_lifetime') ? time() + (int)ini_get('session.cookie_lifetime') : 0), 'path' => ini_get('session.cookie_path') ?: '/', 'domain' => (string)ini_get('session.cookie_domain'), 'secure' => !empty($this->request->server['HTTPS']), 'httponly' => true));]]></add>
+      <add position="replace"><![CDATA[setcookie($this->config->get('session_name'), $this->session->getId(), array('expires' => !empty($this->session->data['tc_remember']) && !empty($this->session->data['customer_id']) && empty($this->session->data['user_id']) ? time() + 2592000 : (ini_get('session.cookie_lifetime') ? time() + (int)ini_get('session.cookie_lifetime') : 0), 'path' => ini_get('session.cookie_path') ?: '/', 'domain' => (string)ini_get('session.cookie_domain'), 'secure' => !empty($this->request->server['HTTPS']), 'httponly' => true, 'samesite' => 'Lax'));]]></add>
     </operation>
   </file>
   <!-- «Запам'ятати мене» у вікні входу: сеанс покупця живе 30 днів; решта сеансів і вхід в адмінку — як було -->

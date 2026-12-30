@@ -23,7 +23,7 @@
           <ul class="contacts-band__phones">{% for phone in tc.phones %}<li><a class="contacts-band__value" href="tel:{{ phone.tel }}"><svg class="icon icon--ct-phone" aria-hidden="true"><use href="#i-ct-phone"></use></svg>{{ phone.label }}</a></li>{% endfor %}</ul>
         </div>{% endif %}
         {% if tc.email %}<div class="contacts-band__item">
-          <div class="contacts-band__label">Email</div>
+          <div class="contacts-band__label">E-mail</div>
           <a class="contacts-band__value" href="mailto:{{ tc.email }}"><svg class="icon icon--ct-mail" aria-hidden="true"><use href="#i-ct-mail"></use></svg>{{ tc.email }}</a>
         </div>{% endif %}
         {% if tc.schedule %}<div class="contacts-band__item">

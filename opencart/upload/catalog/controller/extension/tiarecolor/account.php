@@ -107,6 +107,11 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 			return isset($this->request->post[$key]) ? trim((string)$this->request->post[$key]) : '';
 		};
 
+		// довше, ніж дозволяє поле, — обрізаємо по знаках, а не посередині коду на зразок &quot;
+		$cut = function ($value, $length) {
+			return htmlspecialchars(utf8_substr(html_entity_decode($value, ENT_QUOTES, 'UTF-8'), 0, $length), ENT_COMPAT, 'UTF-8');
+		};
+
 		// заявку вже надіслано або підтверджено (форма лишилась у сусідній вкладці, двічі натиснуто «Надіслати») — показуємо її стан
 		if (!$json) {
 			$this->load->model('extension/tiarecolor/account');
@@ -119,12 +124,19 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 		}
 
 		if (!$json) {
-			if (utf8_strlen($p('name')) < 3) {
+			$this->load->model('extension/tiarecolor/theme');
+
+			$name = trim(preg_replace('/\s+/u', ' ', $p('name')));
+			$phone = $this->model_extension_tiarecolor_theme->phone($p('phone'));
+
+			if (!preg_match('/\p{L}.* .*\p{L}/u', html_entity_decode($name, ENT_QUOTES, 'UTF-8'))) {
 				$json['error']['name'] = 'Вкажіть ім’я та прізвище.';
+			} elseif (utf8_strlen(html_entity_decode($name, ENT_QUOTES, 'UTF-8')) > 65) {
+				$json['error']['name'] = 'Ім’я та прізвище — до 65 символів.';
 			}
 
-			if (utf8_strlen(preg_replace('/\D/', '', $p('phone'))) < 10) {
-				$json['error']['phone'] = 'Перевірте номер телефону.';
+			if ($phone === '') {
+				$json['error']['phone'] = $p('phone') === '' ? 'Вкажіть телефон.' : 'Перевірте номер: потрібно 10 цифр, наприклад 067 123 45 67.';
 			}
 
 			if (empty($this->request->post['agree'])) {
@@ -209,10 +221,10 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 			$request = array(
 				'status' => 'wait',
 				'date'   => date('Y-m-d H:i'),
-				'name'   => $p('name'),
-				'phone'  => $p('phone'),
-				'salon'  => $p('salon'),
-				'address'=> $p('address'),
+				'name'   => $name,
+				'phone'  => $phone,
+				'salon'  => $cut($p('salon'), 64),
+				'address'=> $cut($p('address'), 128),
 				'files'  => array_map(function ($f) { return array('name' => $f['name'], 'code' => $f['code']); }, $saved)
 			);
 
@@ -293,7 +305,7 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 		$affiliate = $m->affiliate(true);
 		$stats = $m->referralStats();
 		$money = function ($v) {
-			return $this->currency->format($v, $this->session->data['currency']);
+			return $this->model_extension_tiarecolor_theme->bonusText($v) . "\xc2\xa0грн";
 		};
 
 		$data['link'] = $m->referralLink($affiliate['tracking']);
@@ -309,7 +321,8 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 				// ім'я вводить покупець: після скорочення прізвища — знову екрануємо (шаблони OpenCart виводять як є)
 				'name'       => htmlspecialchars(html_entity_decode($order['firstname'], ENT_QUOTES, 'UTF-8') . ' ' . utf8_substr(html_entity_decode($order['lastname'], ENT_QUOTES, 'UTF-8'), 0, 1) . '.', ENT_QUOTES, 'UTF-8'),
 				'date'       => date('d.m.y', strtotime($order['date_added'])),
-				'total'      => $this->currency->format($order['total'], $order['currency_code'], $order['currency_value']),
+				// від цієї суми й рахується кешбек: товари без знижок і промокодів покупця
+				'total'      => $this->currency->format($order['goods'] === null ? $order['total'] : $order['goods'], $order['currency_code'], $order['currency_value']),
 				// нараховано — лише після оплати; до неї показуємо, скільки буде, а за скасоване не буде нічого
 				'credited'   => $credited > 0 ? $money($credited) : '',
 				'wait'       => $credited <= 0 && (float)$order['commission'] > 0 && $m->statusKind($order['order_status_id']) != 'cancelled' ? $money($order['commission']) : ''

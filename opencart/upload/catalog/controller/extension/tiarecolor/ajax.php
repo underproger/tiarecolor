@@ -466,21 +466,6 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 			$telephone = $phone;
 		}
 
-		// обов'язкові додаткові поля групи (якщо їх додадуть в адмінці) — реєстрація з вікна неможлива, ведемо на повну форму
-		if (!$json) {
-			$this->load->model('account/custom_field');
-
-			foreach ($this->model_account_custom_field->getCustomFields($group_id) as $custom_field) {
-				if ($custom_field['location'] == 'account' && $custom_field['required']) {
-					$json['redirect'] = $this->url->link('account/register', '', true);
-				}
-			}
-
-			if ($this->config->get('captcha_' . $this->config->get('config_captcha') . '_status') && in_array('register', (array)$this->config->get('config_captcha_page'))) {
-				$json['redirect'] = $this->url->link('account/register', '', true);
-			}
-		}
-
 		if (!$json) {
 			$this->model_account_customer->addCustomer(array(
 				'customer_group_id' => $group_id,
@@ -617,6 +602,15 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		$this->json($json);
 	}
 
+	/* Адреси в кабінеті змінились: оформлення підставить основну, а не введене під час попередньої спроби */
+	private function forgetDelivery() {
+		foreach (array('firstname', 'lastname', 'telephone', 'shipping', 'city', 'city_ref', 'branch', 'branch_ref', 'locker', 'locker_ref', 'address') as $key) {
+			unset($this->session->data['tc_checkout'][$key]);
+		}
+
+		unset($this->session->data['shipping_address'], $this->session->data['payment_address']);
+	}
+
 	/* ---------- Адреси: збереження (нова / редагування) ---------- */
 	public function address_save() {
 		$json = array();
@@ -679,6 +673,8 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 					$this->model_account_customer->editAddressId($this->customer->getId(), $address_id);
 				}
 
+				$this->forgetDelivery();
+
 				$json['redirect'] = $this->url->link('account/address', '', true);
 			}
 		}
@@ -706,7 +702,7 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 					$this->model_account_customer->editAddressId($this->customer->getId(), $rest ? (int)key($rest) : 0);
 				}
 
-				unset($this->session->data['shipping_address'], $this->session->data['payment_address']);
+				$this->forgetDelivery();
 
 				$json['success'] = true;
 			}
@@ -728,6 +724,7 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 			} else {
 				$this->load->model('account/customer');
 				$this->model_account_customer->editAddressId($this->customer->getId(), $address_id);
+				$this->forgetDelivery();
 
 				$json['success'] = true;
 			}
@@ -746,17 +743,24 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 			$order_id = (int)$this->post('order_id', 0);
 			$order = $this->model_account_order->getOrder($order_id);
-			$added = $gone = 0;
+			$added = $gone = $less = 0;
+			$sell = (bool)$this->config->get('config_stock_checkout');   // чи можна замовити те, чого немає на складі
 
 			if ($order) {
 				foreach ($this->model_account_order->getOrderProducts($order_id) as $product) {
 					$info = $this->model_catalog_product->getProduct($product['product_id']);
+					$quantity = (int)$product['quantity'];
 
-					// товару вже немає
-					if (!$info) {
+					// товару вже немає в продажу або в наявності
+					if (!$info || (!$sell && $info['quantity'] < max(1, (int)$info['minimum']))) {
 						$gone++;
 
 						continue;
+					}
+
+					if (!$sell && $info['quantity'] < $quantity) {
+						$quantity = (int)$info['quantity'];
+						$less++;
 					}
 
 					$options = array();
@@ -771,7 +775,7 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 						}
 					}
 
-					$this->cart->add($product['product_id'], $product['quantity'], $options);
+					$this->cart->add($product['product_id'], $quantity, $options);
 					$added++;
 				}
 			}
@@ -780,11 +784,11 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 				$this->resetCheckout();
 				$json['redirect'] = $this->url->link('checkout/cart');
 
-				if ($gone) {
-					$this->session->data['tc_reorder_note'] = 'Частини товарів із замовлення №' . $order_id . ' уже немає в продажу — решту додано в кошик.';
+				if ($gone || $less) {
+					$this->session->data['tc_reorder_note'] = ($gone ? 'Частини товарів із замовлення №' . $order_id . ' зараз немає в наявності — решту додано в кошик.' : 'Товари із замовлення №' . $order_id . ' додано в кошик.') . ($less ? ' Деяких залишилось менше, ніж ви замовляли, — перевірте кількість.' : '');
 				}
 			} else {
-				$json['error'] = 'Товарів із цього замовлення вже немає в продажу.';
+				$json['error'] = 'Товарів із цього замовлення зараз немає в наявності.';
 			}
 		}
 

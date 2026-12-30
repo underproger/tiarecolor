@@ -18,7 +18,7 @@
               <label class="field"><span class="visually-hidden">Ім'я</span><input type="text" name="firstname" value="{{ customer.firstname }}" placeholder="Ім'я" autocomplete="given-name" maxlength="32" required></label>
               <label class="field"><span class="visually-hidden">Прізвище</span><input type="text" name="lastname" value="{{ customer.lastname }}" placeholder="Прізвище" autocomplete="family-name" maxlength="32" required></label>
               <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="telephone" value="{{ customer.telephone }}" placeholder="Телефон" autocomplete="tel" inputmode="tel" required data-phone></label>
-              <label class="field"><span class="visually-hidden">Email</span><input type="email" name="email" value="{{ customer.email }}" placeholder="Email" autocomplete="email" required></label>
+              <label class="field"><span class="visually-hidden">E-mail</span><input type="email" name="email" value="{{ customer.email }}" placeholder="E-mail" autocomplete="email" required></label>
             </div>
             <label class="field co-comment"><span class="visually-hidden">Коментар</span><textarea name="comment" rows="2" maxlength="1000" placeholder="Коментар до замовлення (необов’язково)">{{ customer.comment }}</textarea></label>
           </section>
@@ -66,7 +66,7 @@
 
         <aside class="co-summary" aria-label="Ваше замовлення" id="co-summary" data-co-summary>
           <h2 class="summary__title">Ваше замовлення</h2>
-          <details class="co-summary__items" open>
+          <details class="co-summary__items" open data-co-items>
             <summary class="co-summary__toggle">Товари ({{ summary.count }})<svg class="icon icon--chevron-up co-summary__chevron" aria-hidden="true"><use href="#i-chevron-up"></use></svg></summary>
             <ul class="order-list">{% for item in summary.items %}
               <li class="order-item">
@@ -80,6 +80,7 @@
             </ul>
           </details>
           <div class="co-summary__sums" data-co-sums>
+          <input type="hidden" name="total" autocomplete="off" value="{{ summary.goods_value|number_format(2, '.', '') }}" form="checkout-form">
           <dl class="summary__rows co-summary__rows">
             <div><dt>Товари ({{ summary.count }})</dt><dd>{{ summary.regular }}</dd></div>
             {% if summary.discount %}<div><dt>{{ summary.discount_title }}</dt><dd>{{ summary.discount }}</dd></div>{% endif %}

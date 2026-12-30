@@ -36,7 +36,7 @@
           <label class="return-form__radio"><input class="radio radio--lg" type="radio" name="opened" value="0"{% if not opened %} checked{% endif %}><span>Ні</span></label>
           <label class="return-form__radio"><input class="radio radio--lg" type="radio" name="opened" value="1"{% if opened %} checked{% endif %}><span>Так</span></label>
         </fieldset>
-        <label class="field"><span class="field__label">Коментар</span><textarea name="comment" rows="4" maxlength="1000">{{ comment }}</textarea></label>
+        <label class="field"><span class="field__label">Коментар</span><textarea name="comment" rows="4" maxlength="1000"{% if error_comment %} class="is-invalid" aria-invalid="true"{% endif %}>{{ comment }}</textarea>{% if error_comment %}<span class="field__error">{{ error_comment }}</span>{% endif %}</label>
         <h2 class="acc-card__subtitle">Ваші контакти</h2>
         <div class="form-grid">
           <label class="field"><span class="field__label">Ім’я <i>*</i></span><input type="text" name="firstname" value="{{ firstname }}" autocomplete="given-name" maxlength="32" required{% if error_firstname %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_firstname %}<span class="field__error">{{ error_firstname }}</span>{% endif %}</label>

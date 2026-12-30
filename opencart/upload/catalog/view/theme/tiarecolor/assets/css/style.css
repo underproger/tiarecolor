@@ -4202,3 +4202,11 @@ html.has-modal .helper, body.is-locked .helper, html.has-modal .to-top, body.is-
 /* підказка поверх відкритого кошика — вгорі, щоб не закривати його кнопки */
 .toast { width: max-content; max-width: min(420px, calc(100vw - 32px)); }
 body.is-locked .toast { top: calc(16px + env(safe-area-inset-top)); bottom: auto; }
+/* хлібні крихти на телефоні: назва розділу не обрізається краєм екрана — переходить у другий рядок, риска лишається в кінці першого.
+   У товарі й статті — один рядок, як було: повна назва стоїть одразу нижче заголовком */
+@media (max-width: 767px) {
+  main:not(.product-page):not(.article-page) .breadcrumbs ol { flex-wrap: wrap; overflow: visible; white-space: normal; }
+  main:not(.product-page):not(.article-page) .breadcrumbs li { min-width: 0; }
+  main:not(.product-page):not(.article-page) .breadcrumbs li + li::before { content: none; }
+  main:not(.product-page):not(.article-page) .breadcrumbs li:not(:last-child)::after { content: "|"; margin: 0 9px; color: var(--c-gray); }
+}

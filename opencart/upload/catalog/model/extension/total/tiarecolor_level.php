@@ -24,7 +24,8 @@ class ModelExtensionTotalTiarecolorLevel extends Model {
 			}
 		}
 
-		$discount = round(min($base, (float)$total['total']) * $level['percent'] / 100, 2);
+		// до цілої гривні: ціни на сайті без копійок, і сума «До сплати» має збігатися з тією, яку спише банк
+		$discount = round(min($base, (float)$total['total']) * $level['percent'] / 100);
 
 		if ($discount <= 0) {
 			return;

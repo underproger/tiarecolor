@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026123002';
+		$tc['ver'] = '2026123003';
 		$tc['stock_checkout'] = (bool)$this->config->get('config_stock_checkout');
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
@@ -1294,8 +1294,14 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		$this->load->model('extension/tiarecolor/theme');
+		$tokens = $this->model_extension_tiarecolor_theme->textTokens();
 
-		return strtr($value, $this->model_extension_tiarecolor_theme->textTokens());
+		// мінімальної суми для цін майстра немає — речення про неї не показується
+		if ($tokens['{мінімум_майстра}'] === '') {
+			$value = preg_replace('/\s*[^.!?>;]*\{мінімум_майстра\}[^.!?<&]*[.!?]?/u', '', $value);
+		}
+
+		return strtr($value, $tokens);
 	}
 
 	/* Інформаційна сторінка з полів → HTML (шаблони extension/tiarecolor/page_*) */
@@ -1663,6 +1669,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$this->load->model('extension/tiarecolor/theme');
 
+		// сповіщення від сервісу оплати й повернення покупця на сайт можуть прийти одночасно: друге чекає, поки перше порахує
+		$lock = "'" . md5('tcref-' . DB_DATABASE . '-' . $order_id) . "'";
+		$this->db->query("SELECT GET_LOCK(" . $lock . ", 10)");
+
 		$affiliate_id = (int)$order['affiliate_id'];
 		$paid = in_array($status_id, $this->model_extension_tiarecolor_theme->paidStatuses());
 		$target = $paid ? round((float)$order['commission'], 2) : 0;
@@ -1673,6 +1683,48 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$this->load->model('account/customer');
 			// через модель — щоб майстру пішов лист про нарахування / списання (оформлений темою)
 			$this->model_account_customer->addTransaction($affiliate_id, ($diff > 0 ? 'Реферальний кешбек за замовлення №' : 'Скасування кешбеку за замовлення №') . $order_id, $diff, $order_id);
+		}
+
+		$this->db->query("SELECT RELEASE_LOCK(" . $lock . ")");
+	}
+
+	/**
+	 * model/checkout/order/addOrderHistory/before — замовлення отримує перший статус, і OpenCart знімає бонуси з балансу.
+	 * Якщо в іншому вікні чи на іншому пристрої цей самий баланс уже пішов на інше замовлення, списуємо лише те, що лишилось,
+	 * а різниця повертається в суму до сплати. (Подія йде першою: листи й оплата бачать уже правильну суму.)
+	 */
+	public function bonuscheck(&$route, &$args) {
+		$order_id = isset($args[0]) ? (int)$args[0] : 0;
+
+		if (!$order_id || empty($args[1])) {
+			return;
+		}
+
+		$order = $this->db->query("SELECT o.customer_id, o.payment_code, ot.value FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_total ot ON (ot.order_id = o.order_id AND ot.code = 'credit') WHERE o.order_id = '" . $order_id . "' AND o.order_status_id = '0' AND o.customer_id > '0'")->row;
+
+		if (!$order) {
+			return;
+		}
+
+		// до кінця запиту: наступне замовлення цього покупця чекає, поки з балансу знімуть бонуси за це
+		$this->db->query("SELECT GET_LOCK('" . md5('tcbonus-' . DB_DATABASE . '-' . (int)$order['customer_id']) . "', 10)");
+
+		$balance = (float)$this->db->query("SELECT SUM(amount) AS total FROM " . DB_PREFIX . "customer_transaction WHERE customer_id = '" . (int)$order['customer_id'] . "'")->row['total'];
+
+		if (-(float)$order['value'] < $balance + 0.01) {
+			return;
+		}
+
+		$extra = round(-(float)$order['value'] - floor(max(0, $balance)), 2);
+
+		$this->db->query("UPDATE " . DB_PREFIX . "order_total SET value = value + '" . $extra . "' WHERE order_id = '" . $order_id . "' AND code IN ('credit', 'total')");
+		$this->db->query("DELETE FROM " . DB_PREFIX . "order_total WHERE order_id = '" . $order_id . "' AND code = 'credit' AND value > '-0.01'");
+		$this->db->query("UPDATE `" . DB_PREFIX . "order` SET total = total + '" . $extra . "' WHERE order_id = '" . $order_id . "'");
+		$this->log->write('Tiarecolor: у замовленні №' . $order_id . ' бонусів списано на ' . $extra . ' менше: їх уже використано в іншому замовленні.');
+
+		// «усе оплачено бонусами» — вже ні: замовлення чекає на оплату
+		if ($order['payment_code'] == 'free_checkout') {
+			$args[1] = (int)$this->config->get('config_order_status_id');
 		}
 	}
 
@@ -1843,7 +1895,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			$amount = $used ? min((float)$used['total'], $sum) : 0;
 		} elseif (!empty($this->session->data['tc_bonus'])) {
 			$this->load->model('extension/tiarecolor/theme');
-			$amount = min($this->model_extension_tiarecolor_theme->bonusBalance(), $sum);
+			$amount = $this->model_extension_tiarecolor_theme->bonusUse($sum);
 		}
 
 		$amount = round($amount, 2);
@@ -1854,6 +1906,21 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		return true;
+	}
+
+	/* model/extension/total/coupon/getTotal/after — знижка за промокодом у відсотках теж до цілої гривні (як накопичувальна) */
+	public function couponround(&$route, &$args, &$output = null) {
+		if (!isset($args[0]['totals'], $args[0]['total']) || !is_array($args[0]['totals'])) {
+			return;
+		}
+
+		foreach ($args[0]['totals'] as $i => $row) {
+			if ($row['code'] == 'coupon') {
+				$value = round((float)$row['value']);
+				$args[0]['total'] += $value - (float)$row['value'];
+				$args[0]['totals'][$i]['value'] = $value;
+			}
+		}
 	}
 
 	/* Іконки, яких немає в загальному спрайті шапки (іконки інфосторінок, контактів, кабінету): лише ті, що є в розмітці */
@@ -2138,9 +2205,6 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'bonus'    => $m->bonusText($m->bonusBalance())
 		);
 
-		$money = function ($v) {
-			return $this->currency->format($v, $this->session->data['currency']);
-		};
 		$amount = function ($v) {
 			// «2 450» без валюти — для великих цифр у плитках статистики
 			return number_format(round($v), 0, '', ' ');
@@ -2156,7 +2220,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				if ($m->hasReferral()) {
 					$tx = $acc->transactionStats();
 					$affiliate = $acc->affiliate(true);
-					$tc_acc['tx'] = array('plus' => $amount($tx['plus']), 'minus' => $amount($tx['minus']), 'balance' => $amount($tx['balance']));
+					$tc_acc['tx'] = array('plus' => $m->bonusText($tx['plus']), 'minus' => $m->bonusText($tx['minus']), 'balance' => $m->bonusText($tx['balance']));
 					$tc_acc['commission'] = rtrim(rtrim(number_format((float)$affiliate['commission'], 2, '.', ''), '0'), '.');
 					$tc_acc['link'] = $acc->referralLink($affiliate['tracking']);
 					$tc_acc['master_min'] = $m->masterMinText();
@@ -2191,7 +2255,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				break;
 
 			case 'account/order_info':
-				$tc_acc['order'] = $this->orderDetails(isset($this->request->get['order_id']) ? (int)$this->request->get['order_id'] : 0, $master);
+				$tc_acc['order'] = $this->orderDetails(isset($this->request->get['order_id']) ? (int)$this->request->get['order_id'] : 0);
 				break;
 
 			case 'account/edit':
@@ -2235,13 +2299,24 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$tc_acc['cards'] = $m->cards($m->wishlistIds());
 				break;
 
+			case 'account/return_info':
+				$this->load->model('account/return');
+				$info = $this->model_account_return->getReturn(isset($this->request->get['return_id']) ? (int)$this->request->get['return_id'] : 0);
+				$tc_acc['return_status'] = $info ? $info['status'] : '';
+
+				// номер замовлення вписано вручну — дати немає
+				if ($info && (int)$info['date_ordered'] == 0) {
+					$data['date_ordered'] = '';
+				}
+				break;
+
 			case 'account/return_list':
 				$tc_acc['pager'] = $m->pager(isset($data['pagination']) ? $data['pagination'] : '');
 				break;
 
 			case 'account/transaction':
 				$stats = $acc->transactionStats();
-				$tc_acc['stats'] = array('plus' => $amount($stats['plus']), 'minus' => $amount($stats['minus']), 'balance' => $amount($stats['balance']));
+				$tc_acc['stats'] = array('plus' => $m->bonusText($stats['plus']), 'minus' => $m->bonusText($stats['minus']), 'balance' => $m->bonusText($stats['balance']));
 				$tc_acc['rows'] = array();
 
 				$this->load->model('account/transaction');
@@ -2249,7 +2324,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$page = isset($this->request->get['page']) ? max(1, (int)$this->request->get['page']) : 1;
 
 				foreach ($this->model_account_transaction->getTransactions(array('sort' => 'date_added', 'order' => 'DESC', 'start' => ($page - 1) * 10, 'limit' => 10)) as $row) {
-					$tc_acc['rows'][] = array('date' => date('d.m.y', strtotime($row['date_added'])), 'description' => $row['description'], 'plus' => $row['amount'] >= 0, 'value' => ($row['amount'] >= 0 ? '+ ' : '- ') . $money(abs($row['amount'])));
+					$tc_acc['rows'][] = array('date' => date('d.m.y', strtotime($row['date_added'])), 'description' => $row['description'], 'plus' => $row['amount'] >= 0, 'value' => ($row['amount'] >= 0 ? '+ ' : '- ') . $m->bonusText(abs($row['amount'])) . "\xc2\xa0грн");
 				}
 
 				$tc_acc['pager'] = $m->pager(isset($data['pagination']) ? $data['pagination'] : '');
@@ -2261,7 +2336,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	}
 
 	/* Деталі замовлення для макета: позиції, підсумки, доставка, ТТН (номер з коментаря в історії) */
-	private function orderDetails($order_id, $master) {
+	private function orderDetails($order_id) {
 		$this->load->model('account/order');
 		$this->load->model('catalog/product');
 		$this->load->model('tool/image');
@@ -2272,6 +2347,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		if (!$order) {
 			return array();
 		}
+
+		// умови — ті, за якими замовлення оформлювали: покупець міг стати майстром пізніше
+		$group_id = (int)$this->db->query("SELECT customer_group_id FROM `" . DB_PREFIX . "order` WHERE order_id = '" . (int)$order_id . "'")->row['customer_group_id'];
+		$master = $this->model_extension_tiarecolor_account->masterOrder($order_id);
 
 		$cur = function ($v) use ($order) {
 			return $this->currency->format($v, $order['currency_code'], $order['currency_value']);
@@ -2331,7 +2410,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 
 		$this->load->model('extension/tiarecolor/theme');
-		$shipping_text = $this->model_extension_tiarecolor_theme->shippingText($goods, $this->customer->getGroupId()) == 'безкоштовно' ? 'безкоштовно' : 'за тарифами Нової пошти';
+		$shipping_text = $this->model_extension_tiarecolor_theme->shippingText($goods, $group_id) == 'безкоштовно' ? 'безкоштовно' : 'за тарифами Нової пошти';
 
 		foreach ($order_totals as $row) {
 			if ($row['code'] == 'total') {
@@ -2373,7 +2452,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'shipping'  => array_filter(array($order['shipping_method'], trim($order['shipping_address_1'] . ', ' . $order['shipping_city'], ', '))),
 			'recipient' => trim($order['shipping_firstname'] . ' ' . $order['shipping_lastname']) ?: trim($order['firstname'] . ' ' . $order['lastname']),
 			'telephone' => $order['telephone'],
-			'return'    => $this->model_extension_tiarecolor_account->statusKind($order['order_status_id']) == 'delivered' ? $this->url->link('account/return/add', 'order_id=' . $order['order_id'], true) : '',
+			'return'    => $this->model_extension_tiarecolor_account->statusKind($order['order_status_id']) == 'delivered' && array_filter(array_column($this->model_extension_tiarecolor_account->returnable($order_id), 'left')) ? $this->url->link('account/return/add', 'order_id=' . $order['order_id'], true) : '',
 			'payment'   => $order['payment_method'],
 			'ttn'       => $ttn,
 			'track'     => $ttn ? 'https://novaposhta.ua/tracking/?cargo_number=' . $ttn : '',
@@ -2514,8 +2593,13 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	public function returnform(&$route, &$data) {
 		$data['tc'] = $this->common();
 
-		if ($this->registry->has('tc_return_error')) {
-			$data['error_warning'] = $this->registry->get('tc_return_error');
+		// помилки перевірки returnbefore: warning — над формою, решта — під своїм полем
+		$data['error_comment'] = '';
+
+		if ($this->registry->has('tc_return_errors')) {
+			foreach ($this->registry->get('tc_return_errors') as $key => $text) {
+				$data['error_' . $key] = $text;
+			}
 		}
 
 		// «Я погоджуюсь з умовами Обмін і повернення» → узгоджений текст, посилання те саме
@@ -2532,23 +2616,21 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		if ($this->customer->isLogged()) {
 			$order_id = !empty($data['order_id']) ? (int)$data['order_id'] : 0;
 
-			$rows = $this->db->query("SELECT o.order_id, o.order_status_id, o.date_added, op.product_id, op.name, op.model, op.quantity FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_product op ON (op.order_id = o.order_id) WHERE o.customer_id = '" . (int)$this->customer->getId() . "' AND o.order_status_id > '0'" . ($order_id ? " AND o.order_id = '" . $order_id . "'" : '') . " ORDER BY o.order_id DESC, op.order_product_id LIMIT 60")->rows;
-
 			$this->load->model('extension/tiarecolor/account');
 
-			foreach ($rows as $row) {
-				// повернути можна те, що оплачено або отримано, — не скасоване й не те, що ще очікує оплати
-				if (!in_array($this->model_extension_tiarecolor_account->statusKind($row['order_status_id']), array('paid', 'delivered'))) {
-					continue;
-				}
+			$left = function ($order_id) {
+				return array_filter($this->model_extension_tiarecolor_account->returnable($order_id), function ($row) { return $row['left'] > 0; });
+			};
 
+			// номер замовлення вписано з помилкою — у списку лишаються товари з усіх замовлень
+			foreach (($order_id ? $left($order_id) : array()) ?: $left(0) as $row) {
 				$data['tc_products'][] = array(
 					'product_id' => (int)$row['product_id'],
 					'order_id'   => (int)$row['order_id'],
 					'date'       => date('Y-m-d', strtotime($row['date_added'])),
 					'name'       => $row['name'],
 					'model'      => $row['model'],
-					'quantity'   => (int)$row['quantity'],
+					'quantity'   => (int)$row['left'],
 					'active'     => !empty($data['product']) && html_entity_decode($data['product'], ENT_QUOTES, 'UTF-8') == html_entity_decode($row['name'], ENT_QUOTES, 'UTF-8')
 				);
 			}
@@ -2565,6 +2647,16 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		if ($order_id) {
 			try {
 				$this->db->query("INSERT IGNORE INTO " . DB_PREFIX . "tiarecolor_order_retail (order_id, product_id, price) SELECT op.order_id, op.product_id, p.price FROM " . DB_PREFIX . "order_product op JOIN " . DB_PREFIX . "product p ON (p.product_id = op.product_id) WHERE op.order_id = '" . $order_id . "'");
+
+				// чи оформлено за цінами майстра: він купує за роздрібними, поки в кошику менше мінімальної суми
+				$this->load->model('extension/tiarecolor/theme');
+				$group_id = (int)$this->db->query("SELECT customer_group_id FROM `" . DB_PREFIX . "order` WHERE order_id = '" . $order_id . "'")->row['customer_group_id'];
+				$state = isset($this->cart->tcMaster) ? $this->cart->tcMaster : null;
+				$master = $group_id == (int)$this->model_extension_tiarecolor_theme->get('master_group_id') && (!$state || !empty($state['applied']));
+
+				if ($this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "tiarecolor_order_retail` LIKE 'master'")->num_rows) {
+					$this->db->query("UPDATE " . DB_PREFIX . "tiarecolor_order_retail SET master = '" . (int)$master . "' WHERE order_id = '" . $order_id . "'");
+				}
 			} catch (\Exception $e) {
 				$this->log->write('Tiarecolor, роздрібні ціни замовлення №' . $order_id . ': ' . $e->getMessage());
 			}
@@ -2603,7 +2695,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		}
 	}
 
-	/* controller/account/return/add/before — захист від потоку заявок і кількість не більша за куплену */
+	/**
+	 * controller/account/return/add/before — захист від потоку заявок; у покупця з акаунтом товар і кількість звіряються з його замовленням.
+	 * Гість (або замовлення, оформлене без акаунта) заповнює форму сам — такі заявки перевіряє менеджер.
+	 */
 	public function returnbefore(&$route, &$args) {
 		if ($this->request->server['REQUEST_METHOD'] != 'POST') {
 			return;
@@ -2611,23 +2706,75 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$this->load->model('extension/tiarecolor/guard');
 
+		$errors = array();
+		$post = &$this->request->post;
+
+		foreach (array('order_id', 'product_id', 'date_ordered', 'product', 'model', 'comment') as $key) {
+			$post[$key] = isset($post[$key]) && is_string($post[$key]) ? trim($post[$key]) : '';
+		}
+
+		$post['order_id'] = preg_replace('/\D+/', '', $post['order_id']);   // «№324» → 324
+		$post['quantity'] = max(1, isset($post['quantity']) ? (int)$post['quantity'] : 1);
+		$post['opened'] = !empty($post['opened']) ? 1 : 0;
+
 		if (!$this->model_extension_tiarecolor_guard->allow('return')) {
+			$errors['warning'] = 'Забагато заявок поспіль. Спробуйте трохи пізніше або зателефонуйте нам.';
+		}
+
+		// «Інша причина (вкажіть у коментарі)» — без коментаря менеджер не зрозуміє, що сталося
+		if (!$errors && !empty($post['return_reason_id']) && $post['comment'] === '') {
+			$reason = $this->db->query("SELECT name FROM `" . DB_PREFIX . "return_reason` WHERE return_reason_id = '" . (int)$post['return_reason_id'] . "' AND language_id = '" . (int)$this->config->get('config_language_id') . "'")->row;
+
+			if ($reason && preg_match('/коментар/iu', $reason['name'])) {
+				$errors['comment'] = 'Опишіть, будь ласка, що сталося.';
+			}
+		}
+
+		if (!$errors && $this->customer->isLogged() && $post['order_id'] !== '') {
+			$this->load->model('extension/tiarecolor/account');
+			$m = $this->model_extension_tiarecolor_account;
+			$status_id = $m->orderStatus((int)$post['order_id']);
+
+			// null — у покупця такого замовлення немає (наприклад, оформлював без акаунта)
+			if ($status_id === null) {
+				$post['product_id'] = $post['date_ordered'] = '';
+			} elseif (!in_array($m->statusKind($status_id), array('paid', 'delivered'))) {
+				$errors['order_id'] = $m->statusKind($status_id) == 'cancelled' ? 'Це замовлення скасовано.' : 'Це замовлення ще не оплачено.';
+			} else {
+				$plain = function ($text) {
+					return utf8_strtolower(trim(preg_replace('/\s+/u', ' ', html_entity_decode((string)$text, ENT_QUOTES, 'UTF-8'))));
+				};
+				$found = null;
+
+				foreach ($m->returnable((int)$post['order_id']) as $row) {
+					$same = $plain($row['model']) === $plain($post['model']) || $plain($row['name']) === $plain($post['product']);
+
+					// той самий товар може стояти в замовленні двома рядками — беремо той, де ще є що повертати
+					if ($same && (!$found || $found['left'] < 1)) {
+						$found = $row;
+					}
+				}
+
+				if (!$found) {
+					$errors['product'] = 'У замовленні №' . (int)$post['order_id'] . ' немає такого товару. Оберіть його зі списку або перевірте назву й артикул.';
+				} elseif ($found['left'] < 1) {
+					$errors['product'] = 'На цей товар із замовлення №' . (int)$post['order_id'] . ' заявку вже подано. Якщо потрібно щось змінити, зателефонуйте нам.';
+				} else {
+					// у заявку йдуть точні дані із замовлення
+					$post['product_id'] = (int)$found['product_id'];
+					$post['product'] = $found['name'];
+					$post['model'] = $found['model'];
+					$post['date_ordered'] = date('Y-m-d', strtotime($found['date_added']));
+					$post['quantity'] = min($post['quantity'], $found['left']);
+				}
+			}
+		}
+
+		if ($errors) {
 			// форма відкривається знову з тим самим заповненням і поясненням
 			$this->request->server['REQUEST_METHOD'] = 'GET';
-			$this->registry->set('tc_return_error', 'Забагато заявок поспіль. Спробуйте трохи пізніше або зателефонуйте нам.');
-
-			return;
+			$this->registry->set('tc_return_errors', $errors);
 		}
-
-		$quantity = isset($this->request->post['quantity']) ? (int)$this->request->post['quantity'] : 1;
-		$bought = 999;
-
-		if ($this->customer->isLogged() && !empty($this->request->post['order_id']) && !empty($this->request->post['product_id'])) {
-			$row = $this->db->query("SELECT SUM(op.quantity) AS total FROM " . DB_PREFIX . "order_product op JOIN `" . DB_PREFIX . "order` o ON (o.order_id = op.order_id) WHERE o.customer_id = '" . (int)$this->customer->getId() . "' AND op.order_id = '" . (int)$this->request->post['order_id'] . "' AND op.product_id = '" . (int)$this->request->post['product_id'] . "'")->row;
-			$bought = !empty($row['total']) ? (int)$row['total'] : $bought;
-		}
-
-		$this->request->post['quantity'] = max(1, min($quantity, $bought));
 	}
 
 	/* model/account/return/addReturn/after — лист магазину про нову заявку на повернення (у самому OpenCart його немає) */

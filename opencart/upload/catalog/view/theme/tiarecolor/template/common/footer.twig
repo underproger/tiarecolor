@@ -83,7 +83,7 @@
       <button class="btn btn--soft btn--block" type="submit">Увійти</button>
     </form>
 
-    <form class="auth__panel auth__forgot" id="auth-forgot" aria-label="Відновлення пароля" data-auth-forgot novalidate hidden>
+    <form method="post" class="auth__panel auth__forgot" id="auth-forgot" aria-label="Відновлення пароля" data-auth-forgot novalidate hidden>
       <p class="auth__note">Вкажіть e-mail, з яким реєструвались, — надішлемо посилання для створення нового пароля.</p>
       <p class="auth__error" role="alert" hidden data-auth-error></p>
       <input class="visually-hidden" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -136,7 +136,7 @@
         <button class="helper__x" type="button" aria-label="Закрити" data-helper-close><svg class="icon icon--close" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </header>
       <div class="helper__log" role="log" aria-live="polite" data-helper-log></div>
-      <form class="helper__form" data-helper-form novalidate>
+      <form method="post" class="helper__form" data-helper-form novalidate>
         <input class="helper__input" type="text" name="q" placeholder="Напишіть питання" aria-label="Ваше питання" autocomplete="off" maxlength="120">
         <button class="helper__send" type="submit" aria-label="Знайти відповідь"><svg class="icon icon--send" aria-hidden="true"><use href="#i-send"></use></svg></button>
       </form>
