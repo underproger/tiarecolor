@@ -22,7 +22,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		$tc = array();
 		$tc['assets'] = $m->assets();
-		$tc['ver'] = '2026123001';
+		$tc['ver'] = '2026123002';
 		$tc['stock_checkout'] = (bool)$this->config->get('config_stock_checkout');
 		$tc['jquery'] = is_file(DIR_APPLICATION . 'view/javascript/jquery/jquery-3.7.1.min.js') ? 'catalog/view/javascript/jquery/jquery-3.7.1.min.js' : 'catalog/view/javascript/jquery/jquery-2.1.1.min.js';
 		$tc['links'] = $links;
@@ -1461,6 +1461,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$summary['note'] = $this->levelNote();
 		$summary['blocked'] = !$this->cart->hasStock() && !$this->config->get('config_stock_checkout');
 
+		// «Повторити замовлення»: частини товарів уже немає в продажу
+		$summary['reorder_note'] = isset($this->session->data['tc_reorder_note']) ? $this->session->data['tc_reorder_note'] : '';
+		unset($this->session->data['tc_reorder_note']);
+
 		$data['tc'] = $tc;
 		$data['tc_cart'] = $summary;
 	}
@@ -1790,6 +1794,14 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 			'product/product' => array('error_text' => 'Текст відгуку має містити від 25 до 1000 символів.'),
 			'product/manufacturer' => array('heading_title' => 'Бренди', 'text_brand' => 'Бренди'),
 			'account/return' => array('heading_title' => 'Заявка на повернення', 'text_account' => 'Кабінет'),
+			'account/login' => array('heading_title' => 'Вхід до кабінету', 'text_account' => 'Особистий кабінет', 'text_login' => 'Вхід'),
+			'account/register' => array('text_account' => 'Особистий кабінет'),
+			'account/reset' => array('heading_title' => 'Новий пароль', 'error_password' => 'Пароль — від 8 до 40 символів.'),
+			'account/order' => array('heading_title' => 'Мої замовлення'),
+			'account/wishlist' => array('heading_title' => 'Обране'),
+			'account/edit' => array('heading_title' => 'Особисті дані'),
+			'account/address' => array('heading_title' => 'Адреси доставки'),
+			'account/transaction' => array('heading_title' => 'Tiare bonus'),
 			'extension/module/ocfilter' => array('text_manufacturer' => 'Бренд')
 		);
 
@@ -2139,9 +2151,25 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				break;
 
 			case 'account/order_list':
-				$page = isset($this->request->get['page']) ? max(1, (int)$this->request->get['page']) : 1;
-				$tc_acc['orders'] = $acc->orders(($page - 1) * 10, 10);
-				$tc_acc['pager'] = $m->pager(isset($data['pagination']) ? $data['pagination'] : '');
+				$kind = isset($this->request->get['status']) && in_array($this->request->get['status'], array('paid', 'delivered', 'cancelled')) ? $this->request->get['status'] : '';
+				$total = $acc->ordersTotal($kind);
+				$all = $kind ? $acc->ordersTotal() : $total;
+				$page = isset($this->request->get['page']) ? max(1, min((int)$this->request->get['page'], (int)ceil($total / 10))) : 1;
+				$tc_acc['orders'] = $acc->orders(($page - 1) * 10, 10, $kind);
+				$tc_acc['all'] = $all;
+				$tc_acc['filters'] = array();
+
+				// усе на одній сторінці — фільтр працює одразу в браузері; замовлень більше — вибірка з усіх сторінок
+				foreach (array('' => 'Усі', 'paid' => 'Оплачені', 'delivered' => 'Доставлені', 'cancelled' => 'Скасовані') as $key => $name) {
+					$tc_acc['filters'][] = array('key' => $key ?: 'all', 'name' => $name, 'active' => (string)$key === $kind, 'href' => $all > 10 ? $this->url->link('account/order', $key ? 'status=' . $key : '', true) . '#orders' : '');
+				}
+
+				$pagination = new Pagination();
+				$pagination->total = $total;
+				$pagination->page = $page;
+				$pagination->limit = 10;
+				$pagination->url = $this->url->link('account/order', ($kind ? 'status=' . $kind . '&' : '') . 'page={page}', true);
+				$tc_acc['pager'] = $m->pager($pagination->render());
 
 				if ($master) {
 					$ms = $acc->masterStats();
@@ -2185,12 +2213,17 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 				$info = $acc->info();
 				$tc_acc['defaults'] = array('recipient' => trim($info['firstname'] . ' ' . $info['lastname']), 'phone' => $info['telephone']);
+				$tc_acc['defaults_json'] = htmlspecialchars(json_encode(array_map(function ($v) { return html_entity_decode($v, ENT_QUOTES, 'UTF-8'); }, $tc_acc['defaults']), JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
 				$this->load->model('extension/shipping/tiarecolor_np');
 				$tc_acc['np_lists'] = $this->model_extension_shipping_tiarecolor_np->lists();
 				break;
 
 			case 'account/wishlist':
 				$tc_acc['cards'] = $m->cards($m->wishlistIds());
+				break;
+
+			case 'account/return_list':
+				$tc_acc['pager'] = $m->pager(isset($data['pagination']) ? $data['pagination'] : '');
 				break;
 
 			case 'account/transaction':
@@ -2235,6 +2268,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		$count = 0;
 		$retail = 0;
 		$sum = 0;
+		$prices = $this->model_extension_tiarecolor_account->retailPrices($order_id);
 		// відгук можна залишити про товар з оплаченого замовлення
 		$this->load->model('extension/tiarecolor/theme');
 		$paid = $this->config->get('config_review_status') && in_array((int)$order['order_status_id'], $this->model_extension_tiarecolor_theme->paidStatuses());
@@ -2247,7 +2281,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$options[] = array('name' => $option['name'], 'value' => $option['value']);
 			}
 
-			$base = $info ? (float)$info['price'] : (float)$product['price'];
+			$base = isset($prices[$product['product_id']]) ? (float)$prices[$product['product_id']] : (float)$product['price'];
 			$count += (int)$product['quantity'];
 			$retail += max($base, (float)$product['price']) * $product['quantity'];
 			$sum += (float)$product['total'];
@@ -2467,6 +2501,10 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	public function returnform(&$route, &$data) {
 		$data['tc'] = $this->common();
 
+		if ($this->registry->has('tc_return_error')) {
+			$data['error_warning'] = $this->registry->get('tc_return_error');
+		}
+
 		// «Я погоджуюсь з умовами Обмін і повернення» → узгоджений текст, посилання те саме
 		if (!empty($data['text_agree']) && isset($data['tc']['info']['returns']) && preg_match('/href="([^"]+)"/', $data['text_agree'], $m)) {
 			$this->load->model('catalog/information');
@@ -2502,6 +2540,81 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				);
 			}
 		}
+	}
+
+	/**
+	 * model/checkout/order/addOrder/after, editOrder/after — роздрібна ціна кожного товару на день замовлення (для «Знижки» й «Економії» в кабінеті).
+	 * Замовлення змінили в адмінці — ціни товарів, які в ньому вже були, не переписуються.
+	 */
+	public function orderretail(&$route, &$args, &$output = null) {
+		$order_id = strpos($route, 'editOrder') !== false ? (isset($args[0]) ? (int)$args[0] : 0) : (int)$output;
+
+		if ($order_id) {
+			try {
+				$this->db->query("INSERT IGNORE INTO " . DB_PREFIX . "tiarecolor_order_retail (order_id, product_id, price) SELECT op.order_id, op.product_id, p.price FROM " . DB_PREFIX . "order_product op JOIN " . DB_PREFIX . "product p ON (p.product_id = op.product_id) WHERE op.order_id = '" . $order_id . "'");
+			} catch (\Exception $e) {
+				$this->log->write('Tiarecolor, роздрібні ціни замовлення №' . $order_id . ': ' . $e->getMessage());
+			}
+		}
+	}
+
+	/**
+	 * controller/account/login|register|forgotten|edit, information/contact, checkout/register/save (before).
+	 * Форми сайту йдуть через extension/tiarecolor/ajax: там перевірка телефону й пароля, приховане поле для ботів і ліміт спроб.
+	 * У стандартних обробників OpenCart цього немає, тож надісланий прямо на них запит лише відкриває сторінку.
+	 */
+	public function formonly(&$route, &$args) {
+		if ($this->request->server['REQUEST_METHOD'] != 'POST') {
+			return null;
+		}
+
+		if (strpos($route, 'checkout/') === 0) {
+			$this->response->addHeader('Content-Type: application/json');
+			$this->response->setOutput('{}');
+
+			return true;
+		}
+
+		$this->request->server['REQUEST_METHOD'] = 'GET';
+		$this->request->post = array();
+
+		return null;
+	}
+
+	/* model/account/customer/editPassword/after — пароль змінено (у кабінеті чи за посиланням з листа): на інших пристроях акаунт виходить */
+	public function passwordchanged(&$route, &$args, &$output = null) {
+		$row = $this->db->query("SELECT customer_id FROM " . DB_PREFIX . "customer WHERE LOWER(email) = '" . $this->db->escape(utf8_strtolower(isset($args[0]) ? (string)$args[0] : '')) . "'")->row;
+
+		if ($row) {
+			$this->db->query("DELETE FROM " . DB_PREFIX . "session WHERE session_id != '" . $this->db->escape($this->session->getId()) . "' AND data LIKE '%\"customer_id\":\"" . (int)$row['customer_id'] . "\"%'");
+		}
+	}
+
+	/* controller/account/return/add/before — захист від потоку заявок і кількість не більша за куплену */
+	public function returnbefore(&$route, &$args) {
+		if ($this->request->server['REQUEST_METHOD'] != 'POST') {
+			return;
+		}
+
+		$this->load->model('extension/tiarecolor/guard');
+
+		if (!$this->model_extension_tiarecolor_guard->allow('return')) {
+			// форма відкривається знову з тим самим заповненням і поясненням
+			$this->request->server['REQUEST_METHOD'] = 'GET';
+			$this->registry->set('tc_return_error', 'Забагато заявок поспіль. Спробуйте трохи пізніше або зателефонуйте нам.');
+
+			return;
+		}
+
+		$quantity = isset($this->request->post['quantity']) ? (int)$this->request->post['quantity'] : 1;
+		$bought = 999;
+
+		if ($this->customer->isLogged() && !empty($this->request->post['order_id']) && !empty($this->request->post['product_id'])) {
+			$row = $this->db->query("SELECT SUM(op.quantity) AS total FROM " . DB_PREFIX . "order_product op JOIN `" . DB_PREFIX . "order` o ON (o.order_id = op.order_id) WHERE o.customer_id = '" . (int)$this->customer->getId() . "' AND op.order_id = '" . (int)$this->request->post['order_id'] . "' AND op.product_id = '" . (int)$this->request->post['product_id'] . "'")->row;
+			$bought = !empty($row['total']) ? (int)$row['total'] : $bought;
+		}
+
+		$this->request->post['quantity'] = max(1, min($quantity, $bought));
 	}
 
 	/* model/account/return/addReturn/after — лист магазину про нову заявку на повернення (у самому OpenCart його немає) */

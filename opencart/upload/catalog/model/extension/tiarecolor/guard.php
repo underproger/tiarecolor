@@ -12,6 +12,8 @@ class ModelExtensionTiarecolorGuard extends Model {
 		'review'    => array(8, 60),
 		'contact'   => array(8, 60),
 		'subscribe' => array(10, 60),
+		'verify'    => array(6, 60),
+		'return'    => array(10, 60),
 		'np'        => array(600, 30)     // підказки «Нової Пошти»: з запасом на спільні адреси мобільних операторів
 	);
 

@@ -29,7 +29,7 @@
           <label class="field return-form__wide"><span class="field__label">Артикул або код товару <i>*</i></span><input type="text" name="model" value="{{ model }}" required{% if error_model %} class="is-invalid" aria-invalid="true"{% endif %}>{% if error_model %}<span class="field__error">{{ error_model }}</span>{% endif %}</label>
         </div>
         <fieldset class="return-form__group"><legend class="field__label">Причина повернення <i>*</i></legend>
-          {% for r in return_reasons %}<label class="return-form__radio"><input class="radio radio--lg" type="radio" name="return_reason_id" value="{{ r.return_reason_id }}"{% if r.return_reason_id == return_reason_id %} checked{% endif %}><span>{{ r.name }}</span></label>{% endfor %}
+          {% for r in return_reasons %}<label class="return-form__radio"><input class="radio radio--lg" type="radio" name="return_reason_id" value="{{ r.return_reason_id }}" required{% if r.return_reason_id == return_reason_id %} checked{% endif %}><span>{{ r.name }}</span></label>{% endfor %}
           {% if error_reason %}<span class="field__error">{{ error_reason }}</span>{% endif %}
         </fieldset>
         <fieldset class="return-form__group"><legend class="field__label">Упаковку відкрито?</legend>

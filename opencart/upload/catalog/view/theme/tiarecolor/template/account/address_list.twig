@@ -33,12 +33,12 @@
               </div>
               <div class="addr-card__actions">
                 <button class="addr-card__btn" type="button" data-addr-edit><svg class="icon icon--edit" aria-hidden="true"><use href="#i-edit"></use></svg><span>Редагувати</span></button>
-                <button class="addr-card__btn addr-card__btn--del" type="button" data-addr-delete><svg class="icon icon--x-small" aria-hidden="true"><use href="#i-x-small"></use></svg>Видалити</button>
+                <button class="addr-card__btn addr-card__btn--del" type="button" data-addr-delete><svg class="icon icon--x-small" aria-hidden="true"><use href="#i-x-small"></use></svg><b data-addr-delete-text>Видалити</b></button>
               </div>
             </article>{% endfor %}
           </div>
           {% if not tc_acc.addresses %}<p class="acc-empty-text">Збережіть адресу — і вона підставлятиметься під час оформлення замовлення.</p>{% endif %}
-          <form class="acc-card acc-form addr-form" id="addr-form" data-addr-form data-acc-form data-ajax="extension/tiarecolor/ajax/address_save" {% if tc_acc.np_lists %} data-np{% endif %} data-defaults='{"recipient": "{{ tc_acc.defaults.recipient|e("html_attr") }}", "phone": "{{ tc_acc.defaults.phone|e("html_attr") }}"}' novalidate{% if tc_acc.addresses %} hidden{% endif %}>
+          <form class="acc-card acc-form addr-form" id="addr-form" data-addr-form data-acc-form data-ajax="extension/tiarecolor/ajax/address_save" {% if tc_acc.np_lists %} data-np{% endif %} data-defaults='{{ tc_acc.defaults_json }}' novalidate{% if tc_acc.addresses %} hidden{% endif %}>
             <input type="hidden" name="address_id" value="">
             <div class="addr-form__head">
               <h3 class="acc-card__subtitle" data-addr-title>{% if tc_acc.addresses %}Редагування адреси{% else %}Нова адреса{% endif %}</h3>
@@ -46,7 +46,7 @@
             </div>
             <p class="auth__error" role="alert" hidden data-form-error></p>
             <div class="form-grid">
-              <label class="field"><span class="field__label">Отримувач <i>*</i></span><input type="text" name="recipient" value="{% if not tc_acc.addresses %}{{ tc_acc.defaults.recipient }}{% endif %}" autocomplete="name" required></label>
+              <label class="field"><span class="field__label">Отримувач <i>*</i></span><input type="text" name="recipient" value="{% if not tc_acc.addresses %}{{ tc_acc.defaults.recipient }}{% endif %}" autocomplete="name" maxlength="65" required></label>
               <label class="field"><span class="field__label">Телефон <i>*</i></span><input type="tel" name="phone" value="{% if not tc_acc.addresses %}{{ tc_acc.defaults.phone }}{% endif %}" placeholder="+38 (___) ___-__-__" autocomplete="tel" inputmode="tel" data-phone required></label>
               <div class="field"><label class="field__label" for="addr-city">Місто <i>*</i></label><input type="text" id="addr-city" name="city" autocomplete="address-level2" maxlength="120" required data-np-field="city"></div>
               <div class="field"><label class="field__label" for="addr-branch">Відділення або поштомат Нової пошти <i>*</i></label><input type="text" id="addr-branch" name="branch" placeholder="Відділення №12 або адреса" maxlength="128" required data-np-field="any"></div>

@@ -354,6 +354,8 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 					$this->model_account_customer->deleteLoginAttempts($email);
 					$this->model_extension_tiarecolor_guard->clear('login');
 					$this->afterLogin();
+					// «Запам'ятати мене»: вхід тримається 30 днів (cookie й термін сеансу — у модифікаторі), інакше — до закриття браузера
+					$this->session->data['tc_remember'] = $this->post('remember') !== '' ? 1 : 0;
 					$json['success'] = true;
 
 					// сторінка, з якої OpenCart відправив на вхід (кабінет, обране, оформлення…)
@@ -581,6 +583,9 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 				$this->db->query("UPDATE " . DB_PREFIX . "customer SET custom_field = '" . $this->db->escape($info['custom_field']) . "' WHERE customer_id = '" . (int)$this->customer->getId() . "'");
 
 				$json['success'] = true;
+				// ім'я в меню кабінету — одразу нове
+				$json['name'] = html_entity_decode(trim($data['firstname'] . ' ' . $data['lastname']), ENT_QUOTES, 'UTF-8');
+				$json['initials'] = utf8_strtoupper(utf8_substr($data['firstname'], 0, 1) . utf8_substr($data['lastname'], 0, 1));
 			}
 		}
 
@@ -627,16 +632,19 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 			$errors = array();
 			$phone = $this->theme()->phone($phone);
+			$parts = explode(' ', $recipient, 2);
 
-			if (utf8_strlen($recipient) < 3) {
+			if (count($parts) < 2) {
 				$errors['recipient'] = 'Вкажіть отримувача: ім’я та прізвище.';
+			} elseif (utf8_strlen($parts[0]) > 32 || utf8_strlen($parts[1]) > 32) {
+				$errors['recipient'] = 'Ім’я та прізвище — до 32 символів кожне.';
 			}
 
 			if ($phone === '') {
 				$errors['phone'] = 'Перевірте телефон отримувача.';
 			}
 
-			if (utf8_strlen($city) < 2 || !preg_match('/\p{L}{2}/u', $city)) {
+			if (utf8_strlen($city) < 2 || utf8_strlen($city) > 128 || !preg_match('/\p{L}{2}/u', $city)) {
 				$errors['city'] = 'Вкажіть місто.';
 			}
 
@@ -651,11 +659,9 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 			}
 
 			if (!$json) {
-				$parts = explode(' ', $recipient, 2);
-
 				// телефон отримувача зберігаємо в полі «Адреса 2» (окремого поля для телефону в адресі OpenCart немає)
 				$data = array(
-					'firstname' => utf8_substr($parts[0], 0, 32), 'lastname' => isset($parts[1]) ? utf8_substr($parts[1], 0, 32) : '',
+					'firstname' => $parts[0], 'lastname' => $parts[1],
 					'company' => '', 'address_1' => $branch, 'address_2' => $phone, 'postcode' => '', 'city' => $city,
 					'country_id' => (int)$this->config->get('config_country_id'), 'zone_id' => (int)$this->config->get('config_zone_id'),
 					'custom_field' => array(), 'default' => $this->post('is_main') ? 1 : 0
@@ -740,7 +746,7 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 			$order_id = (int)$this->post('order_id', 0);
 			$order = $this->model_account_order->getOrder($order_id);
-			$added = 0;
+			$added = $gone = 0;
 
 			if ($order) {
 				foreach ($this->model_account_order->getOrderProducts($order_id) as $product) {
@@ -748,6 +754,8 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 					// товару вже немає
 					if (!$info) {
+						$gone++;
+
 						continue;
 					}
 
@@ -771,6 +779,10 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 			if ($added) {
 				$this->resetCheckout();
 				$json['redirect'] = $this->url->link('checkout/cart');
+
+				if ($gone) {
+					$this->session->data['tc_reorder_note'] = 'Частини товарів із замовлення №' . $order_id . ' уже немає в продажу — решту додано в кошик.';
+				}
 			} else {
 				$json['error'] = 'Товарів із цього замовлення вже немає в продажу.';
 			}

@@ -46,7 +46,7 @@
 </td></tr></table>
 {% if tc_order.comment %}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;"><tr><td bgcolor="#f9f6f4" style="{{ m.card }}padding:18px 20px;">
   <p style="{{ m.label }}">Ваш коментар</p>
-  <p style="{{ m.td }}margin:0;">{{ tc_order.comment|e|nl2br }}</p>
+  <p style="{{ m.td }}margin:0;">{{ tc_order.comment }}</p>
 </td></tr></table>{% endif %}
 {% if link and tc_order.customer_id %}<p style="margin:26px 0 6px;text-align:center;"><a class="tc-btn" href="{{ link }}" style="{% if tc_order.pay %}{{ m.btn2 }}{% else %}{{ m.btn }}{% endif %}">Переглянути замовлення</a></p>{% endif %}
 <p style="{{ m.small }}margin-top:22px;text-align:center;">Питання щодо замовлення? Телефонуйте {% if brand.phone %}<a href="{{ brand.phone_href }}" style="color:#222222;text-decoration:none;font-weight:700;white-space:nowrap;">{{ brand.phone }}</a>{% endif %} або просто дайте відповідь на цей лист.</p>

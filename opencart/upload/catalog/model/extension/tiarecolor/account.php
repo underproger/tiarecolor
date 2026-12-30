@@ -102,6 +102,9 @@ class ModelExtensionTiarecolorAccount extends Model {
 			return isset($info[$key]) ? $this->url->link('information/information', 'information_id=' . (int)$info[$key]) : '';
 		};
 
+		// «Повернення» — лише тим, хто вже надсилав заявку: там її стан
+		$returns = array('Повернення', $this->hasReturns() ? $this->url->link('account/return', '', true) : '', array('account/return', 'account/return/info'));
+
 		if ($this->isMaster()) {
 			$items = array(
 				array('Огляд майстра', $links['account'], array('account/account')),
@@ -111,12 +114,14 @@ class ModelExtensionTiarecolorAccount extends Model {
 				array('Tiare bonus', $this->url->link('account/transaction', '', true), array('account/transaction')),
 				array('Статус і верифікація', $this->url->link('extension/tiarecolor/account/verify', '', true), array('extension/tiarecolor/account/verify')),
 				array('Особисті дані', $this->url->link('account/edit', '', true), array('account/edit', 'account/password')),
-				array('Адреси доставки', $this->url->link('account/address', '', true), array('account/address'))
+				array('Адреси доставки', $this->url->link('account/address', '', true), array('account/address')),
+				$returns
 			);
 		} else {
 			$items = array(
 				array('Огляд', $links['account'], array('account/account')),
 				array('Мої замовлення', $links['order'], array('account/order', 'account/order/info')),
+				$returns,
 				array('Обране', $links['wishlist'], array('account/wishlist')),
 				array('Особисті дані', $this->url->link('account/edit', '', true), array('account/edit', 'account/password')),
 				array('Адреси доставки', $this->url->link('account/address', '', true), array('account/address')),
@@ -140,6 +145,10 @@ class ModelExtensionTiarecolorAccount extends Model {
 		return $out;
 	}
 
+	private function hasReturns() {
+		return (bool)$this->db->query("SELECT return_id FROM `" . DB_PREFIX . "return` WHERE customer_id = '" . (int)$this->customer->getId() . "' LIMIT 1")->num_rows;
+	}
+
 	public function user() {
 		$info = $this->info();
 
@@ -161,6 +170,11 @@ class ModelExtensionTiarecolorAccount extends Model {
 	}
 
 	/* ---------- Замовлення ---------- */
+	// статуси OpenCart, у яких замовлення не відбулося (скасовано, відмовлено, повернено гроші…)
+	private $cancelled = array(7, 8, 9, 10, 11, 12, 13, 14, 16);
+	// рядки підсумків замовлення, які є знижкою
+	private $discount = "value < 0 AND code NOT IN ('credit', 'voucher')";
+
 	// клас мітки статусу в макеті: accepted / paid / delivered / cancelled
 	public function statusKind($order_status_id) {
 		$id = (int)$order_status_id;
@@ -171,7 +185,7 @@ class ModelExtensionTiarecolorAccount extends Model {
 			return 'delivered';
 		}
 
-		if (in_array($id, array(7, 8, 9, 10, 11, 12, 13, 14, 16))) {
+		if (in_array($id, $this->cancelled)) {
 			return 'cancelled';
 		}
 
@@ -192,9 +206,31 @@ class ModelExtensionTiarecolorAccount extends Model {
 		return array('paid' => $this->model_extension_tiarecolor_theme->paidSum($cid), 'count' => (int)$count->row['total']);
 	}
 
-	public function orders($start, $limit) {
-		$cid = (int)$this->customer->getId();
-		$query = $this->db->query("SELECT o.order_id, o.order_status_id, os.name AS status, o.date_added, o.total, o.currency_code, o.currency_value FROM `" . DB_PREFIX . "order` o LEFT JOIN " . DB_PREFIX . "order_status os ON (o.order_status_id = os.order_status_id AND os.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE o.customer_id = '" . $cid . "' AND o.order_status_id > '0' AND o.store_id = '" . (int)$this->config->get('config_store_id') . "' ORDER BY o.order_id DESC LIMIT " . (int)$start . "," . (int)$limit);
+	/* Умова для списку замовлень: свої, оформлені, а з $kind — лише з такою міткою (paid / delivered / cancelled) */
+	private function ordersWhere($kind) {
+		$sql = "o.customer_id = '" . (int)$this->customer->getId() . "' AND o.order_status_id > '0' AND o.store_id = '" . (int)$this->config->get('config_store_id') . "'";
+
+		if ($kind) {
+			$ids = array(0);
+
+			foreach ($this->db->query("SELECT DISTINCT order_status_id FROM " . DB_PREFIX . "order_status")->rows as $row) {
+				if ($this->statusKind($row['order_status_id']) == $kind) {
+					$ids[] = (int)$row['order_status_id'];
+				}
+			}
+
+			$sql .= " AND o.order_status_id IN (" . implode(',', $ids) . ")";
+		}
+
+		return $sql;
+	}
+
+	public function ordersTotal($kind = '') {
+		return (int)$this->db->query("SELECT COUNT(*) AS total FROM `" . DB_PREFIX . "order` o WHERE " . $this->ordersWhere($kind))->row['total'];
+	}
+
+	public function orders($start, $limit, $kind = '') {
+		$query = $this->db->query("SELECT o.order_id, o.order_status_id, os.name AS status, o.date_added, o.total, o.currency_code, o.currency_value FROM `" . DB_PREFIX . "order` o LEFT JOIN " . DB_PREFIX . "order_status os ON (o.order_status_id = os.order_status_id AND os.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE " . $this->ordersWhere($kind) . " ORDER BY o.order_id DESC LIMIT " . (int)$start . "," . (int)$limit);
 
 		$rows = array();
 
@@ -205,10 +241,23 @@ class ModelExtensionTiarecolorAccount extends Model {
 		return $rows;
 	}
 
+	/**
+	 * Роздрібні ціни товарів на день замовлення: product_id => ціна (oc_tiarecolor_order_retail, записує подія orderretail).
+	 * Ціна в каталозі потім змінюється, а «Знижка» й «Економія» в давньому замовленні мають лишатися такими, як були.
+	 */
+	public function retailPrices($order_id) {
+		try {
+			return array_column($this->db->query("SELECT product_id, price FROM " . DB_PREFIX . "tiarecolor_order_retail WHERE order_id = '" . (int)$order_id . "'")->rows, 'price', 'product_id');
+		} catch (Exception $e) {
+			return array();   // таблиці ще немає (не натиснуто «Оновити дані»)
+		}
+	}
+
 	public function orderRow($order) {
 		$this->load->model('extension/tiarecolor/theme');
 
-		$products = $this->db->query("SELECT op.order_product_id, op.product_id, op.quantity, op.price, op.total, p.image, p.price AS base_price FROM " . DB_PREFIX . "order_product op LEFT JOIN " . DB_PREFIX . "product p ON (op.product_id = p.product_id) WHERE op.order_id = '" . (int)$order['order_id'] . "'")->rows;
+		$prices = $this->retailPrices($order['order_id']);
+		$products = $this->db->query("SELECT op.order_product_id, op.product_id, op.quantity, op.price, op.total, p.image FROM " . DB_PREFIX . "order_product op LEFT JOIN " . DB_PREFIX . "product p ON (op.product_id = p.product_id) WHERE op.order_id = '" . (int)$order['order_id'] . "'")->rows;
 
 		$thumbs = array();
 		$retail = 0;
@@ -219,13 +268,16 @@ class ModelExtensionTiarecolorAccount extends Model {
 				$thumbs[] = $this->model_extension_tiarecolor_theme->photo($this->model_extension_tiarecolor_theme->orderImage($product['order_product_id'], $product['product_id'], $product['image']), 100, 100);
 			}
 
-			$retail += max((float)$product['base_price'], (float)$product['price']) * (int)$product['quantity'];
+			$retail += max(isset($prices[$product['product_id']]) ? (float)$prices[$product['product_id']] : 0, (float)$product['price']) * (int)$product['quantity'];
 			$paid += (float)$product['total'];
 		}
 
 		$money = function ($value) use ($order) {
 			return $this->currency->format($value, $order['currency_code'], $order['currency_value']);
 		};
+
+		// накопичувальна знижка й промокод — теж економія (бонуси й сертифікат — це оплата)
+		$saving = $retail - $paid + (float)$this->db->query("SELECT SUM(-value) AS total FROM " . DB_PREFIX . "order_total WHERE order_id = '" . (int)$order['order_id'] . "' AND " . $this->discount)->row['total'];
 
 		$kind = $this->statusKind($order['order_status_id']);
 		$this->load->model('extension/payment/tiarecolor_card');
@@ -237,7 +289,7 @@ class ModelExtensionTiarecolorAccount extends Model {
 			'more'     => max(0, count($products) - 3),
 			'total'    => $money($order['total']),
 			'retail'   => $money($retail),
-			'saving'   => $retail - $paid > 0.009 ? '−' . $money($retail - $paid) : '',
+			'saving'   => $saving > 0.009 ? '−' . $money($saving) : '',
 			'status'   => $order['status'],
 			'kind'     => $kind,
 			'pay'      => $this->model_extension_payment_tiarecolor_card->payable($order['order_status_id']) ? $this->model_extension_payment_tiarecolor_card->payLink($order['order_id']) : '',
@@ -245,11 +297,18 @@ class ModelExtensionTiarecolorAccount extends Model {
 		);
 	}
 
-	/* Майстер: скільки замовлень і скільки зекономлено відносно роздрібу */
+	/* Майстер: скільки замовлень і скільки зекономлено відносно роздрібу (без скасованих) */
 	public function masterStats() {
-		$row = $this->db->query("SELECT COUNT(DISTINCT o.order_id) AS cnt, SUM(GREATEST(IFNULL(p.price, op.price) - op.price, 0) * op.quantity) AS saving FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_product op ON (op.order_id = o.order_id) LEFT JOIN " . DB_PREFIX . "product p ON (p.product_id = op.product_id) WHERE o.customer_id = '" . (int)$this->customer->getId() . "' AND o.order_status_id > '0'")->row;
+		$where = $this->ordersWhere('') . " AND o.order_status_id NOT IN (" . implode(',', $this->cancelled) . ")";
+		$saving = (float)$this->db->query("SELECT SUM(-value) AS total FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_total ot ON (ot.order_id = o.order_id) WHERE " . $where . " AND " . $this->discount)->row['total'];
 
-		return array('count' => (int)$row['cnt'], 'saving' => (float)$row['saving']);
+		try {
+			$saving += (float)$this->db->query("SELECT SUM(GREATEST(r.price - op.price, 0) * op.quantity) AS saving FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_product op ON (op.order_id = o.order_id) JOIN " . DB_PREFIX . "tiarecolor_order_retail r ON (r.order_id = op.order_id AND r.product_id = op.product_id) WHERE " . $where)->row['saving'];
+		} catch (Exception $e) {
+			// таблиці ще немає (не натиснуто «Оновити дані»)
+		}
+
+		return array('count' => $this->ordersTotal(), 'saving' => $saving);
 	}
 
 	/* ---------- Реферальна програма (партнерська програма OpenCart) ---------- */
@@ -281,17 +340,19 @@ class ModelExtensionTiarecolorAccount extends Model {
 		return $home . '/?tracking=' . urlencode($tracking);
 	}
 
-	public function referralOrders($limit = 50) {
+	/* Покупки запрошених. credited — скільки бонусів справді нараховано (після оплати, без скасованих), commission — скільки буде */
+	public function referralOrders($start = 0, $limit = 20) {
 		$cid = (int)$this->customer->getId();
 
-		return $this->db->query("SELECT o.order_id, o.firstname, o.lastname, o.date_added, o.total, o.commission, o.currency_code, o.currency_value FROM `" . DB_PREFIX . "order` o WHERE o.affiliate_id = '" . $cid . "' AND o.order_status_id > '0' ORDER BY o.order_id DESC LIMIT " . (int)$limit)->rows;
+		return $this->db->query("SELECT o.order_id, o.order_status_id, o.firstname, o.lastname, o.date_added, o.total, o.commission, o.currency_code, o.currency_value, (SELECT SUM(t.amount) FROM " . DB_PREFIX . "customer_transaction t WHERE t.customer_id = '" . $cid . "' AND t.order_id = o.order_id) AS credited FROM `" . DB_PREFIX . "order` o WHERE o.affiliate_id = '" . $cid . "' AND o.order_status_id > '0' ORDER BY o.order_id DESC LIMIT " . (int)$start . "," . (int)$limit)->rows;
 	}
 
 	public function referralStats() {
 		$cid = (int)$this->customer->getId();
-		$row = $this->db->query("SELECT COUNT(DISTINCT IF(o.customer_id > 0, o.customer_id, o.email)) AS buyers, COUNT(*) AS orders, SUM(o.commission) AS commission FROM `" . DB_PREFIX . "order` o WHERE o.affiliate_id = '" . $cid . "' AND o.order_status_id > '0'")->row;
+		$row = $this->db->query("SELECT COUNT(DISTINCT IF(o.customer_id > 0, o.customer_id, o.email)) AS buyers, COUNT(*) AS orders FROM `" . DB_PREFIX . "order` o WHERE o.affiliate_id = '" . $cid . "' AND o.order_status_id > '0'")->row;
+		$credited = $this->db->query("SELECT SUM(t.amount) AS total FROM " . DB_PREFIX . "customer_transaction t JOIN `" . DB_PREFIX . "order` o ON (o.order_id = t.order_id AND o.affiliate_id = '" . $cid . "') WHERE t.customer_id = '" . $cid . "'")->row;
 
-		return array('buyers' => (int)$row['buyers'], 'orders' => (int)$row['orders'], 'commission' => (float)$row['commission']);
+		return array('buyers' => (int)$row['buyers'], 'orders' => (int)$row['orders'], 'commission' => (float)$credited['total']);
 	}
 
 	/* ---------- Баланс бонусів майстра (транзакції) ---------- */

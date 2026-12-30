@@ -107,6 +107,17 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 			return isset($this->request->post[$key]) ? trim((string)$this->request->post[$key]) : '';
 		};
 
+		// заявку вже надіслано або підтверджено (форма лишилась у сусідній вкладці, двічі натиснуто «Надіслати») — показуємо її стан
+		if (!$json) {
+			$this->load->model('extension/tiarecolor/account');
+
+			$sent = $this->model_extension_tiarecolor_account->verification();
+
+			if ($this->model_extension_tiarecolor_account->isMaster() || ($sent && (empty($sent['status']) || $sent['status'] != 'rejected'))) {
+				$json['redirect'] = $this->url->link('extension/tiarecolor/account/verify', '', true);
+			}
+		}
+
 		if (!$json) {
 			if (utf8_strlen($p('name')) < 3) {
 				$json['error']['name'] = 'Вкажіть ім’я та прізвище.';
@@ -147,7 +158,9 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 					if ($mime && !in_array($mime, array('image/jpeg', 'image/png', 'application/pdf'))) {
 						$json['error']['documents'] = 'Файл «' . htmlspecialchars($name) . '» не схожий на зображення чи PDF.';
 					} else {
-						$files[] = array('name' => basename($name), 'tmp' => $uploads['tmp_name'][$i]);
+						// імена файлів на диску — до 255 байтів, а українська літера займає два; лапки й дужки в назві ні до чого
+						$title = preg_replace('/[\x00-\x1F\x7F<>"\/\\\\:*?|]+/u', ' ', html_entity_decode(pathinfo(basename($name), PATHINFO_FILENAME), ENT_QUOTES, 'UTF-8'));
+						$files[] = array('name' => (trim(utf8_substr((string)$title, 0, 60)) ?: 'документ') . '.' . $ext, 'tmp' => $uploads['tmp_name'][$i]);
 					}
 				}
 			}
@@ -162,19 +175,37 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 		}
 
 		if (!$json) {
+			$this->load->model('extension/tiarecolor/guard');
+
+			if (!$this->model_extension_tiarecolor_guard->allow('verify')) {
+				$json['error'] = 'Забагато спроб. Спробуйте трохи пізніше.';
+			}
+		}
+
+		if (!$json) {
 			$this->load->model('tool/upload');
-			$this->load->model('extension/tiarecolor/account');
 
 			$saved = array();
 
 			foreach ($files as $file) {
 				$filename = $file['name'] . '.' . token(32);
 
-				move_uploaded_file($file['tmp'], DIR_UPLOAD . $filename);
-
-				$saved[] = array('name' => $file['name'], 'code' => $this->model_tool_upload->addUpload($file['name'], $filename), 'path' => DIR_UPLOAD . $filename);
+				if (move_uploaded_file($file['tmp'], DIR_UPLOAD . $filename)) {
+					$saved[] = array('name' => $file['name'], 'code' => $this->model_tool_upload->addUpload($file['name'], $filename), 'path' => DIR_UPLOAD . $filename);
+				} else {
+					$json['error'] = 'Не вдалося зберегти документ. Спробуйте ще раз або зверніться до менеджера.';
+				}
 			}
 
+			// заявка без документа нікому не потрібна: те, що встигло зберегтися, прибираємо
+			if ($json) {
+				foreach ($saved as $file) {
+					@unlink($file['path']);
+				}
+			}
+		}
+
+		if (!$json) {
 			$request = array(
 				'status' => 'wait',
 				'date'   => date('Y-m-d H:i'),
@@ -270,15 +301,27 @@ class ControllerExtensionTiarecolorAccount extends Controller {
 		$data['stats'] = array('buyers' => $stats['buyers'], 'orders' => $stats['orders'], 'commission' => $money($stats['commission']));
 		$data['rows'] = array();
 
-		foreach ($m->referralOrders() as $order) {
+		$page = isset($this->request->get['page']) ? max(1, min((int)$this->request->get['page'], (int)ceil($stats['orders'] / 20))) : 1;
+
+		foreach ($m->referralOrders(($page - 1) * 20, 20) as $order) {
+			$credited = round((float)$order['credited'], 2);
 			$data['rows'][] = array(
 				// ім'я вводить покупець: після скорочення прізвища — знову екрануємо (шаблони OpenCart виводять як є)
 				'name'       => htmlspecialchars(html_entity_decode($order['firstname'], ENT_QUOTES, 'UTF-8') . ' ' . utf8_substr(html_entity_decode($order['lastname'], ENT_QUOTES, 'UTF-8'), 0, 1) . '.', ENT_QUOTES, 'UTF-8'),
 				'date'       => date('d.m.y', strtotime($order['date_added'])),
 				'total'      => $this->currency->format($order['total'], $order['currency_code'], $order['currency_value']),
-				'commission' => $money($order['commission'])
+				// нараховано — лише після оплати; до неї показуємо, скільки буде, а за скасоване не буде нічого
+				'credited'   => $credited > 0 ? $money($credited) : '',
+				'wait'       => $credited <= 0 && (float)$order['commission'] > 0 && $m->statusKind($order['order_status_id']) != 'cancelled' ? $money($order['commission']) : ''
 			);
 		}
+
+		$pagination = new Pagination();
+		$pagination->total = $stats['orders'];
+		$pagination->page = $page;
+		$pagination->limit = 20;
+		$pagination->url = $this->url->link('extension/tiarecolor/account/referrals', 'page={page}', true);
+		$data['pager'] = $this->model_extension_tiarecolor_theme->pager($pagination->render());
 
 		$data['for_all'] = $this->model_extension_tiarecolor_theme->get('referral_for') == 'all';
 

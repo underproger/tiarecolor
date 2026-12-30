@@ -1597,6 +1597,8 @@ a.footer__title:hover { color: var(--c-pink-100); }
 .addr-card__btn .icon--edit { width: 13.9px; height: 13.9px; color: var(--c-pink-300); }
 .addr-card__btn:hover { color: var(--c-pink-300); }
 .addr-card__btn--del .icon { width: 11.7px; height: 11.7px; color: var(--c-pink-300); }
+.addr-card__btn b { font-weight: inherit; }
+.addr-card__btn[data-sure] b { font-weight: 600; }
 .addr-form { padding-bottom: 45px; }
 .addr-form[hidden] { display: none; }
 .addr-form__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -3545,7 +3547,7 @@ button.auth__link { background: none; border: 0; padding: 0; cursor: pointer; fo
 
 /* ===== Блог «Навчання та гайди» (ocStore blog/latest, blog/category, blog/article) ===== */
 /* рубрики — посилання на сторінки рубрик (у вёрстці — кнопки-фільтри) */
-.blog__pills .filter-pill { display: inline-flex; align-items: center; text-decoration: none; }
+.blog__pills .filter-pill, a.filter-pill { display: inline-flex; align-items: center; text-decoration: none; }
 /* стаття без заголовків H2 — без колонки змісту */
 .post__layout--full { grid-template-columns: minmax(0, 760px); }
 /* текст статті з редактора: фото на ширину тексту (горизонтальні), відео 16:9, підзаголовки H3/H4, лінія, таблиці з довгим текстом */
@@ -3943,7 +3945,7 @@ body:has(.helper.is-open) .to-top { visibility: hidden; }
 .ref-steps__list span { color: var(--c-gray-dark); }
 .order-line__review { display: inline-block; margin-top: 8px; font-size: 15px; }
 .order-side__return { justify-self: center; text-align: center; font-size: 15px; }
-@media (max-width: 1023px) { .ref-hero__main { flex: 0 0 auto; width: 100%; } }
+@media (max-width: 1100px) { .ref-hero__main { flex: 0 0 auto; width: 100%; } }
 @media (max-width: 767px) { .ref-steps__list { grid-template-columns: 1fr; gap: 16px; } .dprog__name { display: none; } }
 
 /* сервісні сторінки: бренди, карта сайту, повернення */
@@ -4136,3 +4138,63 @@ html.has-modal .helper, body.is-locked .helper, html.has-modal .to-top, body.is-
 .catalog-head > * { min-width: 0; }
 .catalog-head__title, .catalog-head__sub, .breadcrumbs [aria-current] { overflow-wrap: anywhere; }
 @media (min-width: 1024px) { .breadcrumbs li { min-width: 0; } }
+/* ============================================================ КАБІНЕТ: ПІСЛЯ ТЕСТУВАННЯ 30.12
+   заявка на повернення: довга назва товару переноситься, а не розсуває сторінку */
+.return-info .order-total__rows dt { flex: none; }
+.return-info .order-total__rows dd { min-width: 0; white-space: normal; text-align: right; line-height: 23px; overflow-wrap: anywhere; }
+.return-info .order-total__rows { line-height: 23px; }
+/* список повернень: свої ширини колонок (статус довший за суму) */
+.otable--returns th:nth-child(1) { width: 17%; }
+.otable--returns th:nth-child(2) { width: 18%; }
+.otable--returns th:nth-child(3) { width: 21%; }
+.otable--returns th:nth-child(4) { width: 26%; }
+/* довгий статус не виходить за свою колонку */
+.otable .status { max-width: 100%; height: auto; min-height: 26px; padding-block: 4px; line-height: 16px; text-align: center; white-space: normal; }
+@media (min-width: 1181px) {
+  .otable--master th:nth-child(1) { width: 12.6%; }
+  .otable--master th:nth-child(2) { width: 9%; }
+  .otable--master th:nth-child(3) { width: 23.3%; }
+  .otable--master th:nth-child(4) { width: 9.8%; }
+  .otable--master th:nth-child(5) { width: 10%; }
+  .otable--master th:nth-child(6) { width: 10.2%; }
+  .otable--master th:nth-child(7) { width: 13.6%; }
+}
+@media (min-width: 1181px) and (max-width: 1439px) { .otable--master .order-thumbs { gap: 10px; } .otable--master .order-thumbs img { width: 40px; height: 40px; } }
+.otable__note { display: block; margin-top: 2px; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--c-gray-dark); }
+/* картка на телефоні: «Немає в наявності» — під ціною, ліворуч */
+@media (max-width: 767px) { .product-card__out { max-width: none; text-align: left; } }
+/* планшет і невеликий ноутбук: «Детальніше» лишається в межах рядка, розмір знижки — збоку від шкали */
+@media (max-width: 1279px) and (min-width: 768px) {
+  .acc-card--table { padding: 26px 18px 30px; }
+  .otable th, .otable td { padding-inline: 7px; }
+  .otable--orders th:nth-child(1) { width: 17%; }
+  .otable--orders th:nth-child(2) { width: 12%; }
+  .otable--orders th:nth-child(3) { width: 25%; }
+  .otable--orders th:nth-child(4) { width: 12.5%; }
+  .otable--orders th:nth-child(5) { width: 18.5%; }
+  .otable--orders .order-thumbs img { width: 34px; height: 34px; }
+  .discount-banner { gap: 22px; padding-left: 32px; }
+}
+@media (max-width: 1279px) and (min-width: 1024px) {
+  .dprog__from { font-size: 12px; white-space: normal; }
+}
+/* наступний рівень знижки — чорним: рожевий текст на світлому не читається */
+.dprog__step.is-next .dprog__pct { color: var(--c-text); }
+/* довге ім'я переноситься */
+.account-nav__name, .addr-card__title, .addr-card__text, .status-data p, .doc-card__name { overflow-wrap: anywhere; }
+/* стани заявки: пояснення переноситься й лишається в картці (ноутбук 1366) */
+.status-legend__item > div { min-width: 0; }
+.status-legend__item div span { white-space: normal; }
+/* вузькі телефони: сума на кнопці оформлення — другим рядком, підсумки не виходять за картку */
+@media (max-width: 399px) {
+  .co-summary__btn { flex-direction: column; gap: 1px; line-height: 17px; }
+  .co-summary__sep { display: none; }
+}
+@media (max-width: 359px) {
+  .summary dl dd, .co-summary dl dd { white-space: normal; text-align: right; }
+  .loy-hero__title { font-size: 30px; line-height: 33px; }
+}
+/* «Майстер / салон» у два рядки на вузькому екрані — по центру; вікно допомоги на телефоні, повернутому боком */
+.auth__role .pill span { text-align: center; line-height: 15px; }
+@media (max-height: 480px) { .helper__links { display: none; } .helper__foot { padding: 8px 14px 10px; } }
+@media (max-height: 480px) and (min-width: 768px) { .helper__panel { height: calc(100vh - 84px); } }

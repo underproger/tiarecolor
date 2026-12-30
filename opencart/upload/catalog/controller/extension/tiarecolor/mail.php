@@ -158,7 +158,7 @@ class ControllerExtensionTiarecolorMail extends Controller {
 			'pay'       => $admin ? '' : $this->payLink($order_id),
 			'vouchers'  => $info['payment_code'] == 'tiarecolor_card' && $this->card()->onlyVouchers($order_id),
 			'pay_wait'  => $admin && $info['payment_code'] == 'tiarecolor_card' && $this->payLink($order_id) !== '',
-			'comment'   => trim($info['comment']),
+			'comment'   => nl2br(trim($info['comment']), false),   // у базі вже екрановано
 			'status'    => $status ? $status['name'] : '',
 			'customer_id' => (int)$info['customer_id'],
 			'items'     => $items,

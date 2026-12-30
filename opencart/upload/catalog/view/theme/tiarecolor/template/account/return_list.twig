@@ -20,7 +20,7 @@
             <a class="btn btn--dark btn--sm" href="{{ tc.links.return_add }}">Нова заявка</a>
           </div>
           {% if returns %}
-          <table class="otable otable--refs">
+          <table class="otable otable--returns">
             <caption class="visually-hidden">Заявки на повернення</caption>
             <thead><tr><th scope="col">№ заявки</th><th scope="col">Дата</th><th scope="col">Замовлення</th><th scope="col">Статус</th><th scope="col"><span class="visually-hidden">Дія</span></th></tr></thead>
             <tbody>{% for r in returns %}
@@ -33,7 +33,12 @@
               </tr>{% endfor %}
             </tbody>
           </table>
-          {% else %}<p class="acc-empty-text">Заявок на повернення немає.</p>{% endif %}
+          {% else %}<p class="acc-empty-text">Заявок на повернення немає.</p>{% endif %}{% if tc_acc.pager.pages|length > 1 %}
+          <nav class="pager pager--lg account__pager" aria-label="Сторінки">
+            {% if tc_acc.pager.prev %}<a class="pager__btn pager__btn--arrow" href="{{ tc_acc.pager.prev }}" aria-label="Попередня сторінка"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></a>{% endif %}
+            {% for page in tc_acc.pager.pages %}{% if page.gap %}<span class="pager__gap" aria-hidden="true">…</span>{% elseif page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}
+            {% if tc_acc.pager.next %}<a class="pager__btn pager__btn--arrow" href="{{ tc_acc.pager.next }}" aria-label="Наступна сторінка"><svg class="icon icon--arrow-thin-right" aria-hidden="true"><use href="#i-arrow-thin-right"></use></svg></a>{% endif %}
+          </nav>{% endif %}
         </div>
       </div>
     </div>

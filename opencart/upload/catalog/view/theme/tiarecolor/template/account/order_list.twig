@@ -31,9 +31,9 @@
               </div>
             </div>
           </div>{% endif %}
-          <section data-orders>
+          <section id="orders" data-orders>
             <h2 class="acc-title">Мої замовлення</h2>
-            {% if tc_acc.orders %}<div class="filter-pills" role="group" aria-label="Фільтр замовлень"><button class="filter-pill is-active" type="button" data-filter="all" aria-pressed="true">Усі</button><button class="filter-pill" type="button" data-filter="paid" aria-pressed="false">Оплачені</button><button class="filter-pill" type="button" data-filter="delivered" aria-pressed="false">Доставлені</button><button class="filter-pill" type="button" data-filter="cancelled" aria-pressed="false">Скасовані</button></div>{% endif %}
+            {% if tc_acc.all %}<div class="filter-pills" role="group" aria-label="Фільтр замовлень">{% for f in tc_acc.filters %}{% if f.href %}<a class="filter-pill{% if f.active %} is-active{% endif %}" href="{{ f.href }}"{% if f.active %} aria-current="true"{% endif %}>{{ f.name }}</a>{% else %}<button class="filter-pill{% if f.active %} is-active{% endif %}" type="button" data-filter="{{ f.key }}" aria-pressed="{{ f.active ? 'true' : 'false' }}">{{ f.name }}</button>{% endif %}{% endfor %}</div>{% endif %}
             {% set full = true %}
             {% if tc_acc.orders %}
             <table class="otable {% if tc_acc.master %}otable--master{% else %}otable--orders{% endif %}">
@@ -53,14 +53,14 @@
                 </tr>{% endfor %}
               </tbody>
             </table>
-            {% else %}
+            {% elseif not tc_acc.all %}
             <div class="fav__empty acc-empty">
               <p class="fav__empty-title">Замовлень поки немає</p>
               <p>Тут з’являться ваші замовлення та їхні статуси.</p>
               <a class="btn btn--dark" href="{{ tc.links.latest }}">До каталогу</a>
             </div>
             {% endif %}
-            <p class="otable-empty" hidden data-orders-empty>Замовлень з таким статусом немає.</p>{% if tc_acc.pager.pages|length > 1 %}
+            <p class="otable-empty"{% if tc_acc.orders or not tc_acc.all %} hidden{% endif %} data-orders-empty>Замовлень з таким статусом немає.</p>{% if tc_acc.pager.pages|length > 1 %}
           <nav class="pager pager--lg account__pager" aria-label="Сторінки">
             {% if tc_acc.pager.prev %}<a class="pager__btn pager__btn--arrow" href="{{ tc_acc.pager.prev }}" aria-label="Попередня сторінка"><svg class="icon icon--arrow-thin-left" aria-hidden="true"><use href="#i-arrow-thin-left"></use></svg></a>{% endif %}
             {% for page in tc_acc.pager.pages %}{% if page.gap %}<span class="pager__gap" aria-hidden="true">…</span>{% elseif page.active %}<span class="pager__btn is-active" aria-current="page">{{ page.num }}</span>{% else %}<a class="pager__btn" href="{{ page.href }}">{{ page.num }}</a>{% endif %}{% endfor %}

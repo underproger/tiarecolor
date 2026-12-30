@@ -66,8 +66,9 @@ class TiarecolorMail {
 
 	/* Повний HTML-лист: шапка з логотипом, біла картка з тілом, підвал з контактами */
 	public static function layout($brand, $title, $body, $preheader = '', $subject = '') {
+		// тексти з бази вже екрановані (&quot;), тому спершу розкодовуємо: інакше в темі листа стояло б «&quot;»
 		$e = function ($s) {
-			return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+			return htmlspecialchars(html_entity_decode((string)$s, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
 		};
 		$f = self::FONT;
 		$links = array();

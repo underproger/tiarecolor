@@ -207,6 +207,9 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 					$json['error']['locker'] = 'Вкажіть номер поштомату.';
 				} elseif (($shipping['kind'] == 'courier' || $shipping['kind'] == 'other') && utf8_strlen($form['address']) < 3) {
 					$json['error']['address'] = 'Вкажіть адресу доставки.';
+				} elseif (($shipping['kind'] == 'courier' || $shipping['kind'] == 'other') && utf8_strlen(html_entity_decode($form['address'], ENT_QUOTES, 'UTF-8')) > 120) {
+					// довша адреса обрізалася б у замовленні — і губився б номер будинку чи квартири
+					$json['error']['address'] = 'Адреса задовга — до 120 символів.';
 				}
 
 				// «Нова Пошта»: місто й відділення мають існувати; у замовлення йдуть їхні точні назви
@@ -710,6 +713,15 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			$order_data['tracking'] = $this->request->cookie['tracking'];
 
 			$affiliate_info = $this->model_account_customer->getAffiliateByTracking($this->request->cookie['tracking']);
+
+			// власна покупка за своїм же посиланням — не запрошення: ані з акаунта, ані гостем з тією самою поштою
+			if ($affiliate_info) {
+				$owner = $this->model_account_customer->getCustomer($affiliate_info['customer_id']);
+
+				if ((int)$affiliate_info['customer_id'] == (int)$this->customer->getId() || ($owner && utf8_strtolower($owner['email']) == utf8_strtolower($form['email']))) {
+					$affiliate_info = array();
+				}
+			}
 
 			if ($affiliate_info) {
 				$order_data['affiliate_id'] = $affiliate_info['customer_id'];

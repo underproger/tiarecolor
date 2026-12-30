@@ -17,6 +17,7 @@
       </div>
       {% if error_warning %}<p class="cart__warning" role="alert">{{ error_warning }}</p>{% endif %}
       {% if attention %}<p class="cart__warning cart__warning--info" role="alert">{{ attention }}</p>{% endif %}
+      {% if tc_cart.reorder_note %}<p class="cart__warning cart__warning--info" role="status">{{ tc_cart.reorder_note }}</p>{% endif %}
 
       <div class="cart" data-cart>
         <div class="cart__list">{% for item in tc_cart.items %}
