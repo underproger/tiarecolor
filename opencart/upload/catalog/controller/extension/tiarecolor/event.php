@@ -1528,7 +1528,7 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$text[] = '<p>Ви обрали оплату за реквізитами ФОП. Сума до сплати — <b>' . $this->currency->format($order['total'], $this->session->data['currency']) . '</b>, призначення платежу: «Оплата замовлення №' . $order_id . '».</p>';
 				$text[] = '<div class="success__bank">' . nl2br($bank) . '</div>';
 				$text[] = '<p>Замовлення відправимо після надходження оплати. Реквізити також надіслали на вашу пошту.</p>';
-			} elseif ($code == 'free_checkout') {
+			} elseif ($code == 'free_checkout' && (float)$order['total'] < 0.01) {
 				$text[] = '<p>Замовлення повністю оплачено бонусами tiare bonus. Ми зв’яжемося з вами найближчим часом, щоб підтвердити відправлення.</p>';
 			} elseif ($code == 'tiarecolor_card') {
 				$pay = $this->payState($order_id);
@@ -1689,43 +1689,65 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 	}
 
 	/**
-	 * model/checkout/order/addOrderHistory/before — замовлення отримує перший статус, і OpenCart знімає бонуси з балансу.
-	 * Якщо в іншому вікні чи на іншому пристрої цей самий баланс уже пішов на інше замовлення, списуємо лише те, що лишилось,
-	 * а різниця повертається в суму до сплати. (Подія йде першою: листи й оплата бачать уже правильну суму.)
+	 * model/checkout/order/addOrderHistory/before (йде першою: листи й оплата бачать уже правильну суму).
+	 * Замовлення оформлюється або менеджер відновлює скасоване — і OpenCart знімає бонуси з балансу, не дивлячись, чи вони там ще є.
+	 * Якщо їх уже витрачено на інше замовлення, списуємо лише те, що лишилось, а різниця повертається в суму до сплати.
 	 */
 	public function bonuscheck(&$route, &$args) {
 		$order_id = isset($args[0]) ? (int)$args[0] : 0;
+		$status_id = isset($args[1]) ? (int)$args[1] : 0;
 
-		if (!$order_id || empty($args[1])) {
+		if (!$order_id || !$status_id) {
 			return;
 		}
 
-		$order = $this->db->query("SELECT o.customer_id, o.payment_code, ot.value FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_total ot ON (ot.order_id = o.order_id AND ot.code = 'credit') WHERE o.order_id = '" . $order_id . "' AND o.order_status_id = '0' AND o.customer_id > '0'")->row;
+		$row = $this->db->query("SELECT order_status_id FROM `" . DB_PREFIX . "order` WHERE order_id = '" . $order_id . "'")->row;
 
-		if (!$order) {
+		// «Підтвердити» натиснуто двічі або у двох вкладках: другий запит чекає, поки перший оформить замовлення, — товари й бонуси спишуться один раз
+		if ($row && !(int)$row['order_status_id']) {
+			$this->db->query("SELECT GET_LOCK('" . md5('tcorder-' . DB_DATABASE . '-' . $order_id) . "', 20)");
+		}
+
+		$used = array_map('intval', array_merge((array)$this->config->get('config_processing_status'), (array)$this->config->get('config_complete_status')));
+		$order = $this->db->query("SELECT o.customer_id, o.order_status_id, o.payment_code, o.total, ot.value FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_total ot ON (ot.order_id = o.order_id AND ot.code = 'credit') WHERE o.order_id = '" . $order_id . "' AND o.customer_id > '0'")->row;
+
+		// бонуси саме зараз не зніматимуться
+		if (!$order || !in_array($status_id, $used) || in_array((int)$order['order_status_id'], $used)) {
 			return;
 		}
 
-		// до кінця запиту: наступне замовлення цього покупця чекає, поки з балансу знімуть бонуси за це
-		$this->db->query("SELECT GET_LOCK('" . md5('tcbonus-' . DB_DATABASE . '-' . (int)$order['customer_id']) . "', 10)");
+		$this->load->model('extension/tiarecolor/theme');
 
-		$balance = (float)$this->db->query("SELECT SUM(amount) AS total FROM " . DB_PREFIX . "customer_transaction WHERE customer_id = '" . (int)$order['customer_id'] . "'")->row['total'];
+		$free = $this->model_extension_tiarecolor_theme->bonusAvailable((int)$order['customer_id'], $order_id);
+		$value = -(float)$order['value'];
 
-		if (-(float)$order['value'] < $balance + 0.01) {
+		if ($value < $free + 0.01) {
 			return;
 		}
 
-		$extra = round(-(float)$order['value'] - floor(max(0, $balance)), 2);
+		$left = floor(max(0, $free));
+		$extra = round($value - $left, 2);
 
 		$this->db->query("UPDATE " . DB_PREFIX . "order_total SET value = value + '" . $extra . "' WHERE order_id = '" . $order_id . "' AND code IN ('credit', 'total')");
 		$this->db->query("DELETE FROM " . DB_PREFIX . "order_total WHERE order_id = '" . $order_id . "' AND code = 'credit' AND value > '-0.01'");
 		$this->db->query("UPDATE `" . DB_PREFIX . "order` SET total = total + '" . $extra . "' WHERE order_id = '" . $order_id . "'");
-		$this->log->write('Tiarecolor: у замовленні №' . $order_id . ' бонусів списано на ' . $extra . ' менше: їх уже використано в іншому замовленні.');
 
-		// «усе оплачено бонусами» — вже ні: замовлення чекає на оплату
+		// «усе оплачено бонусами» — вже ні: решту можна оплатити карткою або за реквізитами
 		if ($order['payment_code'] == 'free_checkout') {
-			$args[1] = (int)$this->config->get('config_order_status_id');
+			foreach (array('tiarecolor_card' => 'Оплата карткою онлайн', 'bank_transfer' => 'За реквізитами ФОП') as $code => $name) {
+				if ($this->config->get('payment_' . $code . '_status')) {
+					$this->db->query("UPDATE `" . DB_PREFIX . "order` SET payment_code = '" . $code . "', payment_method = '" . $this->db->escape($name) . "' WHERE order_id = '" . $order_id . "'");
+					break;
+				}
+			}
+
+			if (!(int)$order['order_status_id']) {
+				$args[1] = (int)$this->config->get('config_order_status_id');
+			}
 		}
+
+		// для менеджера — в історії замовлення, без листа покупцю
+		$this->db->query("INSERT INTO `" . DB_PREFIX . "order_history` SET order_id = '" . $order_id . "', order_status_id = '" . (int)$args[1] . "', notify = '0', comment = '" . $this->db->escape('Бонуси покупця вже використано в іншому замовленні: з балансу списано ' . $this->model_extension_tiarecolor_theme->bonusText($left) . ' замість ' . $this->model_extension_tiarecolor_theme->bonusText($value) . ', різницю додано до суми замовлення.') . "', date_added = NOW()");
 	}
 
 	/* ---------- Накопичувальна знижка: тексти для кабінету й кошика ---------- */
@@ -1908,15 +1930,19 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		return true;
 	}
 
-	/* model/extension/total/coupon/getTotal/after — знижка за промокодом у відсотках теж до цілої гривні (як накопичувальна) */
+	/* model/extension/total/coupon/getTotal/after — знижка за промокодом у відсотках теж до цілої гривні (як накопичувальна), але не більша за суму */
 	public function couponround(&$route, &$args, &$output = null) {
-		if (!isset($args[0]['totals'], $args[0]['total']) || !is_array($args[0]['totals'])) {
+		if (!isset($args[0]['totals'], $args[0]['total'], $this->session->data['coupon']) || !is_array($args[0]['totals'])) {
 			return;
 		}
 
 		foreach ($args[0]['totals'] as $i => $row) {
 			if ($row['code'] == 'coupon') {
-				$value = round((float)$row['value']);
+				if (!$this->db->query("SELECT coupon_id FROM `" . DB_PREFIX . "coupon` WHERE code = '" . $this->db->escape($this->session->data['coupon']) . "' AND type = 'P'")->num_rows) {
+					return;
+				}
+
+				$value = -min(round(-(float)$row['value']), max(0, (float)$args[0]['total'] - (float)$row['value']));
 				$args[0]['total'] += $value - (float)$row['value'];
 				$args[0]['totals'][$i]['value'] = $value;
 			}
@@ -2440,7 +2466,8 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 
 		return array(
 			'pay'       => $this->model_extension_payment_tiarecolor_card->payLink($order_id),
-			'pay_note'  => $pay && $pay['status'] == 'paid' ? 'Сплачено онлайн ' . date('d.m.Y', strtotime($pay['date_paid'])) : ($pay && $pay['status'] == 'wait' ? 'Платіж обробляється' : ($pay && $pay['status'] == 'refunded' ? 'Гроші повернуто' : '')),
+			// менеджер збільшив суму, коли сторінку оплати вже було відкрито: гроші надійшли, але замовлення ще не оплачене
+			'pay_note'  => $pay && $pay['status'] == 'paid' && $this->model_extension_tiarecolor_account->statusKind($order['order_status_id']) == 'accepted' ? 'Онлайн отримано ' . $this->currency->format($pay['paid'] / 100, 'UAH', 1) . '. Менеджер зв’яжеться з вами щодо решти' : ($pay && $pay['status'] == 'paid' ? 'Сплачено онлайн ' . date('d.m.Y', strtotime($pay['date_paid'])) : ($pay && $pay['status'] == 'wait' ? 'Платіж обробляється' : ($pay && $pay['status'] == 'refunded' ? 'Гроші повернуто' : ''))),
 			'order_id'  => $order['order_id'],
 			'date'      => date('d.m.Y', strtotime($order['date_added'])),
 			'status'    => $status ? $status['name'] : '',
@@ -2740,22 +2767,26 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 				$post['product_id'] = $post['date_ordered'] = '';
 			} elseif (!in_array($m->statusKind($status_id), array('paid', 'delivered'))) {
 				$errors['order_id'] = $m->statusKind($status_id) == 'cancelled' ? 'Це замовлення скасовано.' : 'Це замовлення ще не оплачено.';
+			} elseif (!(int)$this->db->query("SELECT GET_LOCK('" . md5('tcreturn-' . DB_DATABASE . '-' . (int)$post['order_id']) . "', 10) AS ok")->row['ok']) {
+				// заявку на те саме замовлення саме записують (два пристрої, подвійне натискання)
+				$errors['warning'] = 'Попередню заявку ще обробляємо. Спробуйте за кілька секунд.';
 			} else {
 				$plain = function ($text) {
 					return utf8_strtolower(trim(preg_replace('/\s+/u', ' ', html_entity_decode((string)$text, ENT_QUOTES, 'UTF-8'))));
 				};
-				$found = null;
+				$rows = $m->returnable((int)$post['order_id']);
+				$same = function ($key, $value) use ($rows, $plain) {
+					return array_values(array_filter($rows, function ($row) use ($key, $value, $plain) { return $plain($value) !== '' && $plain($row[$key]) === $plain($value); }));
+				};
 
-				foreach ($m->returnable((int)$post['order_id']) as $row) {
-					$same = $plain($row['model']) === $plain($post['model']) || $plain($row['name']) === $plain($post['product']);
+				// артикул точніший за назву: два відтінки можуть називатися однаково
+				$found = $same('model', $post['model']) ?: $same('name', $post['product']);
+				$several = count($found) > 1;
+				$found = $found ? $found[0] : null;
 
-					// той самий товар може стояти в замовленні двома рядками — беремо той, де ще є що повертати
-					if ($same && (!$found || $found['left'] < 1)) {
-						$found = $row;
-					}
-				}
-
-				if (!$found) {
+				if ($several) {
+					$errors['product'] = 'У замовленні №' . (int)$post['order_id'] . ' кілька товарів із такою назвою. Оберіть потрібний зі списку або вкажіть його артикул.';
+				} elseif (!$found) {
 					$errors['product'] = 'У замовленні №' . (int)$post['order_id'] . ' немає такого товару. Оберіть його зі списку або перевірте назву й артикул.';
 				} elseif ($found['left'] < 1) {
 					$errors['product'] = 'На цей товар із замовлення №' . (int)$post['order_id'] . ' заявку вже подано. Якщо потрібно щось змінити, зателефонуйте нам.';

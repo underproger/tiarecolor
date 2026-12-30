@@ -346,6 +346,7 @@ class ModelExtensionTiarecolorAccount extends Model {
 
 	/**
 	 * Товари з оплачених і отриманих замовлень покупця: left — скільки ще можна повернути (куплене мінус те, на що заявку вже подано).
+	 * Той самий товар двома рядками замовлення — один рядок із загальною кількістю.
 	 * Відхилені заявки не рахуються. $order_id — лише одне замовлення; без нього — останні 60 товарів, які ще можна повернути.
 	 */
 	public function returnable($order_id = 0) {
@@ -375,24 +376,23 @@ class ModelExtensionTiarecolorAccount extends Model {
 
 		foreach ($rows as $row) {
 			$key = $code($row['order_id'], $row['model'], $row['name']);
-			$used = isset($asked[$key]) ? min($asked[$key], (int)$row['quantity']) : 0;
 
-			if ($used) {
-				$asked[$key] -= $used;
-			}
-
-			$row['left'] = (int)$row['quantity'] - $used;
-
-			if ((int)$order_id || $row['left'] > 0) {
-				$out[] = $row;
-			}
-
-			if (!(int)$order_id && count($out) >= 60) {
-				break;
+			if (isset($out[$key])) {
+				$out[$key]['quantity'] += (int)$row['quantity'];
+			} else {
+				$out[$key] = $row;
 			}
 		}
 
-		return $out;
+		foreach ($out as $key => $row) {
+			$out[$key]['left'] = max(0, (int)$row['quantity'] - (isset($asked[$key]) ? $asked[$key] : 0));
+		}
+
+		if ((int)$order_id) {
+			return array_values($out);
+		}
+
+		return array_slice(array_values(array_filter($out, function ($row) { return $row['left'] > 0; })), 0, 60);
 	}
 
 	/* ---------- Реферальна програма (партнерська програма OpenCart) ---------- */

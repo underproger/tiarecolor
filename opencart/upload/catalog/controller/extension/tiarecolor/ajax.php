@@ -281,7 +281,8 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 				$ids[] = (int)$row['product_id'];
 			}
 
-			if (in_array($product_id, $ids)) {
+			// remove — кнопка у списку обраного: товар могли вже прибрати в іншій вкладці, і перемикач додав би його назад
+			if (in_array($product_id, $ids) || $this->post('remove')) {
 				$this->model_account_wishlist->deleteWishlist($product_id);
 				$json['active'] = false;
 			} else {
@@ -297,7 +298,7 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 			$ids = array_map('intval', $this->session->data['wishlist']);
 
-			if (in_array($product_id, $ids)) {
+			if (in_array($product_id, $ids) || $this->post('remove')) {
 				$ids = array_values(array_diff($ids, array($product_id)));
 				$json['active'] = false;
 			} else {
@@ -743,39 +744,72 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 
 			$order_id = (int)$this->post('order_id', 0);
 			$order = $this->model_account_order->getOrder($order_id);
-			$added = $gone = $less = 0;
+			$added = $gone = $less = $full = 0;
 			$sell = (bool)$this->config->get('config_stock_checkout');   // чи можна замовити те, чого немає на складі
+			$have = array();   // скільки кожного товару вже в кошику
+
+			foreach ($this->cart->getProducts() as $item) {
+				$have[(int)$item['product_id']] = (isset($have[(int)$item['product_id']]) ? $have[(int)$item['product_id']] : 0) + (int)$item['quantity'];
+			}
 
 			if ($order) {
 				foreach ($this->model_account_order->getOrderProducts($order_id) as $product) {
 					$info = $this->model_catalog_product->getProduct($product['product_id']);
 					$quantity = (int)$product['quantity'];
+					$in = isset($have[(int)$product['product_id']]) ? $have[(int)$product['product_id']] : 0;
+					$stock = $info ? (int)$info['quantity'] - $in : 0;
 
-					// товару вже немає в продажу або в наявності
-					if (!$info || (!$sell && $info['quantity'] < max(1, (int)$info['minimum']))) {
-						$gone++;
-
-						continue;
-					}
-
-					if (!$sell && $info['quantity'] < $quantity) {
-						$quantity = (int)$info['quantity'];
-						$less++;
-					}
-
-					$options = array();
+					$options = $values = array();
 
 					foreach ($this->model_account_order->getOrderOptions($order_id, $product['order_product_id']) as $option) {
 						if ($option['type'] == 'select' || $option['type'] == 'radio' || $option['type'] == 'image') {
 							$options[$option['product_option_id']] = $option['product_option_value_id'];
+							$values[] = (int)$option['product_option_value_id'];
 						} elseif ($option['type'] == 'checkbox') {
 							$options[$option['product_option_id']][] = $option['product_option_value_id'];
+							$values[] = (int)$option['product_option_value_id'];
 						} elseif (in_array($option['type'], array('text', 'textarea', 'date', 'datetime', 'time'))) {
 							$options[$option['product_option_id']] = $option['value'];
 						}
 					}
 
+					// варіант (об'єм, відтінок) могли прибрати з товару, або тепер його треба обрати
+					$exists = true;
+
+					foreach ($info ? $this->model_catalog_product->getProductOptions($product['product_id']) : array() as $option) {
+						if ($option['required'] && !isset($options[$option['product_option_id']])) {
+							$exists = false;
+						}
+
+						foreach ((array)$option['product_option_value'] as $value) {
+							if (in_array((int)$value['product_option_value_id'], $values)) {
+								$values = array_diff($values, array((int)$value['product_option_value_id']));
+
+								if ($value['subtract']) {
+									$stock = min($stock, (int)$value['quantity'] - $in);
+								}
+							}
+						}
+					}
+
+					// товару чи варіанта вже немає в продажу або в наявності
+					if (!$info || !$exists || $values || (!$sell && $stock < max(1, (int)$info['minimum'] - $in))) {
+						if ($info && $exists && !$values && $in > 0) {
+							$full++;   // усе, що є, вже в кошику
+						} else {
+							$gone++;
+						}
+
+						continue;
+					}
+
+					if (!$sell && $stock < $quantity) {
+						$quantity = $stock;
+						$less++;
+					}
+
 					$this->cart->add($product['product_id'], $quantity, $options);
+					$have[(int)$product['product_id']] = $in + $quantity;
 					$added++;
 				}
 			}
@@ -784,9 +818,12 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 				$this->resetCheckout();
 				$json['redirect'] = $this->url->link('checkout/cart');
 
-				if ($gone || $less) {
-					$this->session->data['tc_reorder_note'] = ($gone ? 'Частини товарів із замовлення №' . $order_id . ' зараз немає в наявності — решту додано в кошик.' : 'Товари із замовлення №' . $order_id . ' додано в кошик.') . ($less ? ' Деяких залишилось менше, ніж ви замовляли, — перевірте кількість.' : '');
+				if ($gone || $less || $full) {
+					$this->session->data['tc_reorder_note'] = ($gone ? 'Частини товарів із замовлення №' . $order_id . ' зараз немає в наявності — решту додано в кошик.' : 'Товари із замовлення №' . $order_id . ' додано в кошик.') . ($less || $full ? ' Деяких залишилось менше, ніж ви замовляли, — перевірте кількість.' : '');
 				}
+			} elseif ($full) {
+				$this->session->data['tc_reorder_note'] = 'Усе, що є в наявності із замовлення №' . $order_id . ', уже в кошику.';
+				$json['redirect'] = $this->url->link('checkout/cart');
 			} else {
 				$json['error'] = 'Товарів із цього замовлення зараз немає в наявності.';
 			}

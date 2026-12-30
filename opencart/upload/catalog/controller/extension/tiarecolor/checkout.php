@@ -159,6 +159,16 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 
 		$this->load->model('extension/tiarecolor/theme');
 
+		// оплата бонусами: поки це замовлення створюється, друге (з іншого пристрою) чекає й побачить уже новий баланс
+		$lock = $this->customer->isLogged() && !empty($this->session->data['tc_bonus']) ? "'" . md5('tcbonus-' . DB_DATABASE . '-' . (int)$this->customer->getId()) . "'" : '';
+
+		if ($lock && !(int)$this->db->query("SELECT GET_LOCK(" . $lock . ", 10) AS ok")->row['ok']) {
+			$json['error']['warning'] = 'Ще одне ваше замовлення саме оформлюється. Спробуйте за кілька секунд.';
+			$this->json($json);
+
+			return;
+		}
+
 		// введене зберігається лише на випадок невдалої спроби (помилка, оплата не пройшла) — для цього ж покупця і цього ж незавершеного замовлення
 		$this->session->data['tc_checkout'] = $form + array('customer_id' => (int)$this->customer->getId(), 'order_id' => 0);
 
@@ -254,7 +264,20 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			} else {
 				unset($this->session->data['shipping_method'], $this->session->data['shipping_address']);
 			}
+		}
 
+		// поки сторінка була відкрита, сума могла змінитися: кошик доповнили в іншій вкладці, бонуси пішли на інше замовлення,
+		// закінчилась акція чи промокод. Покупець спершу бачить нову суму, а вже потім підтверджує
+		if (!$json && isset($this->request->post['total']) && is_numeric($this->request->post['total'])) {
+			$summary = $this->model_extension_tiarecolor_theme->cartSummary();
+
+			if (abs((float)$this->request->post['total'] - $summary['goods_value']) > 0.009) {
+				$json['error']['warning'] = 'Сума замовлення змінилася: тепер ' . $summary['goods_total'] . '. Перевірте підсумок і підтвердьте ще раз.';
+				$json['refresh'] = true;
+			}
+		}
+
+		if (!$json) {
 			// оплата — після доставки (від неї залежить сума)
 			$payment = null;
 
@@ -268,17 +291,6 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 				$json['error']['payment'] = 'Оберіть спосіб оплати.';
 			} else {
 				$this->session->data['payment_method'] = $payment['method'];
-			}
-		}
-
-		// поки сторінка була відкрита, сума могла змінитися: кошик доповнили в іншій вкладці, бонуси пішли на інше замовлення,
-		// закінчилась акція чи промокод. Покупець спершу бачить нову суму, а вже потім підтверджує
-		if (!$json && isset($this->request->post['total']) && is_numeric($this->request->post['total'])) {
-			$summary = $this->model_extension_tiarecolor_theme->cartSummary();
-
-			if (abs((float)$this->request->post['total'] - $summary['goods_value']) > 0.009) {
-				$json['error']['warning'] = 'Сума замовлення змінилася: тепер ' . $summary['goods_total'] . '. Перевірте підсумок і підтвердьте ще раз.';
-				$json['refresh'] = true;
 			}
 		}
 
@@ -309,6 +321,10 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			// форма / кнопка розширення оплати (bank_transfer, LiqPay, WayForPay…)
 			$json['payment'] = $this->load->controller('extension/payment/' . $this->session->data['payment_method']['code']);
 			$json['order_id'] = $order_id;
+		}
+
+		if ($lock) {
+			$this->db->query("SELECT RELEASE_LOCK(" . $lock . ")");
 		}
 
 		$this->json($json);

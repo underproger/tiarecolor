@@ -21,8 +21,12 @@
       try { return JSON.parse(t); } catch (err) { return { error: { warning: 'Помилка сервера. Спробуйте ще раз.' } }; }
     }, function () { return { error: { warning: 'Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз.' } }; });
   }
-  function ocGet(url) {
-    return fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) { return r.text(); });
+  // strict — сторінка помилки сервера (500, 503) теж вважається збоєм
+  function ocGet(url, strict) {
+    return fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) {
+      if (strict && !r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    });
   }
   // перший текст помилки з відповіді OpenCart ({error: '…'} або {error: {поле: '…'}})
   function ocError(json) {
@@ -131,10 +135,10 @@
   /* ---------- Телефон: +38 (067) 254-56-45; іноземний номер — з «+» і кодом країни ---------- */
   function phoneParts(v) {
     var s = v.trim(), d = s.replace(/\D/g, '');
-    if (s.charAt(0) === '+' && '38'.indexOf(d.slice(0, 2)) !== 0) return { foreign: true, d: d.slice(0, 15) };
+    if (s.charAt(0) === '+' && '38'.indexOf(d.slice(0, 2)) !== 0) return { foreign: true, d: d.slice(0, 15), extra: d.length > 15 };
     if (s.charAt(0) === '+' && d.length < 2) return { foreign: true, d: d };
     // +381, +385, +387, +389 — Сербія, Хорватія, Боснія, Північна Македонія, а не «+38» і номер. «+38 67 123 45 67» (без нуля) — усе-таки український
-    if (/^\+\s*38[1-9]/.test(s) && !(d.length === 11 && /^38(39|50|63|66|67|68|73|75|77|89|9[1-9])/.test(d))) return { foreign: true, d: d.slice(0, 15) };
+    if (/^\+\s*38[1-9]/.test(s) && !(d.length === 11 && /^38(39|50|63|66|67|68|73|75|77|89|9[1-9])/.test(d))) return { foreign: true, d: d.slice(0, 15), extra: d.length > 15 };
     if (d.indexOf('38') === 0) d = d.slice(2); else if (d.indexOf('80') === 0 && d.length > 9) d = d.slice(1);
     d = d.replace(/^0*380?(?=\d{0,9}$)/, function (m) { return m.indexOf('380') > -1 ? '0' : m; }).replace(/^0+/, '0');
     if (d && d.charAt(0) !== '0') d = '0' + d;
@@ -148,8 +152,8 @@
   }
   function phoneField(i) {
     var check = function () {
-      var p = phoneParts(i.value), ok = !i.value || (p.foreign ? p.d.length >= 9 : p.d.length === 10 && !p.extra);
-      i.setCustomValidity(ok ? '' : p.extra ? 'У номері забагато цифр. Перевірте: +38 (0XX) XXX-XX-XX' : 'Вкажіть номер повністю: +38 (0XX) XXX-XX-XX');
+      var p = phoneParts(i.value), ok = !i.value || (!p.extra && (p.foreign ? p.d.length >= 9 : p.d.length === 10));
+      i.setCustomValidity(ok ? '' : p.extra ? 'У номері забагато цифр. Перевірте його' : 'Вкажіть номер повністю: +38 (0XX) XXX-XX-XX');
     };
     if (i.value && !phoneParts(i.value).extra) i.value = phoneFormat(i.value);
     check();
@@ -2090,9 +2094,9 @@
   // після галочки бонусів: нові суми, підказки й способи оплати з тієї самої сторінки, заповнені поля не чіпаємо
   function refreshCheckout(attempt) {
     var pay = $('[data-co-pay]'), was = pay && $('input:checked', pay) ? $('input:checked', pay).value : '';
-    ocGet(location.href).then(function (html) {
+    ocGet(location.href, true).then(function (html) {
       var doc = new DOMParser().parseFromString(html, 'text/html');
-      if (!$('[data-checkout]', doc)) { location.reload(); return; }
+      if (!$('[data-checkout]', doc)) { location.reload(); return; }   // кошик уже порожній або сеанс закінчився
       ['[data-co-pay]', '[data-co-items]', '[data-co-sums]', '[data-co-total]', '.bottom-bar__sum'].forEach(function (sel) {
         var a = $(sel), b = $(sel, doc);
         if (a && b) a.innerHTML = b.innerHTML;
@@ -2109,8 +2113,8 @@
       if (n < 2) { setTimeout(function () { refreshCheckout(n + 1); }, 1500); return; }
       var c = $('[data-bonus]');
       if (c) c.disabled = false;
-      window.addEventListener('online', function () { refreshCheckout('keep'); }, { once: true });
-      toast('Не вдалося оновити суму: немає зв’язку із сервером. Вона оновиться, щойно з’явиться інтернет.');
+      if (navigator.onLine === false) window.addEventListener('online', function () { refreshCheckout('keep'); }, { once: true });
+      toast('Не вдалося оновити суму: немає зв’язку із сервером. ' + (navigator.onLine === false ? 'Вона оновиться, щойно з’явиться інтернет.' : 'Перевіримо її ще раз, коли ви підтвердите замовлення.'));
     });
   }
   var checkout = $('[data-checkout]');
@@ -2323,6 +2327,7 @@
       addrForm.elements.address_id.value = d.address_id || '';
       addrForm.elements.recipient.value = d.recipient || defs.recipient || '';
       addrForm.elements.phone.value = d.phone || defs.phone || '';
+      addrForm.elements.phone.dispatchEvent(new Event('input'));   // перевірка номера — для нового значення, а не для попередньої адреси
       addrForm.elements.city.value = d.city || '';
       addrForm.elements.branch.value = d.branch || '';
       addrForm.elements.is_main.checked = d.address_id ? !!d.is_main : !$('[data-addr]', addrBox);
@@ -3024,7 +3029,7 @@
       var cards = $$('.product-card', favGrid), i = cards.indexOf(card);
       card.classList.add('is-removing');
       var since = Date.now();
-      ocPost('extension/tiarecolor/ajax/wishlist', { product_id: card.getAttribute('data-product-id') }).then(function (json) {
+      ocPost('extension/tiarecolor/ajax/wishlist', { product_id: card.getAttribute('data-product-id'), remove: 1 }).then(function (json) {
         if (json.error) { card.classList.remove('is-removing'); toast(ocError(json)); return; }
         $$('[data-wishlist-count]').forEach(function (b) { b.hidden = !json.total; b.textContent = json.total; });
         setTimeout(removed, reduceMotion ? 0 : Math.max(0, 320 - (Date.now() - since)));   // анімація картки — 320 мс

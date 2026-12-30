@@ -23,7 +23,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 	private static $units_ready = null;
 	private static $units = array();
 	private static $products_mark = null;
-	private static $reserved = null;
+	private static $bonus_free = null;
 
 	/* ---------- Налаштування (module_tiarecolor_settings в oc_setting; значення за замовчуванням — system/library/tiarecolor/settings.php) ---------- */
 	public function settings() {
@@ -71,7 +71,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 			return 0.0;
 		}
 
-		$query = $this->db->query("SELECT SUM(o.total - IFNULL((SELECT SUM(ot.value) FROM " . DB_PREFIX . "order_total ot WHERE ot.order_id = o.order_id AND ot.code = 'shipping'), 0)) AS total FROM `" . DB_PREFIX . "order` o WHERE o.customer_id = '" . (int)$customer_id . "' AND o.order_status_id IN (" . implode(',', $this->paidStatuses()) . ")");
+		$query = $this->db->query("SELECT SUM(GREATEST(o.total - IFNULL((SELECT SUM(ot.value) FROM " . DB_PREFIX . "order_total ot WHERE ot.order_id = o.order_id AND ot.code = 'shipping'), 0), 0)) AS total FROM `" . DB_PREFIX . "order` o WHERE o.customer_id = '" . (int)$customer_id . "' AND o.order_status_id IN (" . implode(',', $this->paidStatuses()) . ")");
 
 		return (float)$query->row['total'];
 	}
@@ -581,22 +581,27 @@ class ModelExtensionTiarecolorTheme extends Model {
 			return 0.0;
 		}
 
-		return max(0, round((float)$this->customer->getBalance() - $this->bonusReserved(), 2));
+		if (self::$bonus_free === null) {
+			self::$bonus_free = $this->bonusAvailable((int)$this->customer->getId());
+		}
+
+		return max(0, self::$bonus_free);
 	}
 
 	/**
-	 * Бонуси, які вже враховано в оформлених замовленнях, але ще не знято з балансу: OpenCart списує їх, коли замовлення
-	 * потрапляє в статуси «Обробка замовлення» з налаштувань магазину. Щоб той самий баланс не пішов на друге замовлення.
+	 * Скільки бонусів покупця вільно: баланс мінус те, що враховано в інших замовленнях, але ще не знято з балансу. OpenCart знімає бонуси,
+	 * коли замовлення отримує статус з «Обробки замовлення», тож поки воно оформлюється (статус 0, останні 15 хвилин), той самий баланс міг би
+	 * піти й на друге — з іншого пристрою. $order_id — замовлення, яке перевіряють: з тих, що оформлюються одночасно, бонуси дістаються першому.
 	 */
-	public function bonusReserved() {
-		if (self::$reserved === null) {
-			$cid = (int)$this->customer->getId();
-			$this->load->model('extension/tiarecolor/account');
-			$row = $this->db->query("SELECT SUM(-ot.value) AS total FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_total ot ON (ot.order_id = o.order_id AND ot.code = 'credit') WHERE o.customer_id = '" . $cid . "' AND o.order_status_id > '0' AND o.order_status_id NOT IN (" . implode(',', $this->model_extension_tiarecolor_account->cancelledStatuses()) . ") AND NOT EXISTS (SELECT 1 FROM " . DB_PREFIX . "customer_transaction t WHERE t.order_id = o.order_id AND t.customer_id = '" . $cid . "')")->row;
-			self::$reserved = max(0, (float)$row['total']);
-		}
+	public function bonusAvailable($customer_id, $order_id = 0) {
+		$this->load->model('extension/tiarecolor/account');
 
-		return self::$reserved;
+		$cid = (int)$customer_id;
+		$own = isset($this->session->data['order_id']) ? (int)$this->session->data['order_id'] : 0;
+		$before = (int)$order_id ? "o.order_id < '" . (int)$order_id . "'" : "o.order_id <> '" . $own . "'";
+		$row = $this->db->query("SELECT IFNULL((SELECT SUM(amount) FROM " . DB_PREFIX . "customer_transaction WHERE customer_id = '" . $cid . "'), 0) - IFNULL((SELECT SUM(-ot.value) FROM `" . DB_PREFIX . "order` o JOIN " . DB_PREFIX . "order_total ot ON (ot.order_id = o.order_id AND ot.code = 'credit') WHERE o.customer_id = '" . $cid . "' AND o.order_id <> '" . (int)$order_id . "' AND ((o.order_status_id > '0' AND o.order_status_id NOT IN (" . implode(',', $this->model_extension_tiarecolor_account->cancelledStatuses()) . ")) OR (o.order_status_id = '0' AND o.date_modified > DATE_SUB(NOW(), INTERVAL 15 MINUTE) AND " . $before . ")) AND NOT EXISTS (SELECT 1 FROM " . DB_PREFIX . "customer_transaction t WHERE t.order_id = o.order_id AND t.customer_id = '" . $cid . "')), 0) AS free")->row;
+
+		return round((float)$row['free'], 2);
 	}
 
 	/** Чи бере покупець участь у реферальній програмі: майстри або (налаштування теми) усі покупці */
@@ -1744,8 +1749,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 			'rows'       => $rows,
 			'total'      => $m->money($result['total']),
 			'total_value'=> $result['total'],
-			'goods_total'=> $m->money($result['total'] - $ship_value),   // без доставки — для мінікошика
-			'goods_value'=> $result['total'] - $ship_value,
+			'goods_total'=> $m->money(max(0, $result['total'] - $ship_value)),   // без доставки — для мінікошика
+			'goods_value'=> max(0, $result['total'] - $ship_value),
 			'count_text' => $count . ' ' . $this->plural($count, 'товар', 'товари', 'товарів'),
 			'ship_left'  => $free && $actual < $free ? $m->money($free - $actual) : '',
 			'ship_pct'   => $free ? min(100, (int)round($actual * 100 / $free)) : 100,

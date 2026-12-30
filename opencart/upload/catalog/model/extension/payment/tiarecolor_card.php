@@ -144,9 +144,11 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 	public function last($order_id) {
 		$rows = $this->payments($order_id);
 
-		foreach ($rows as $row) {
-			if ($row['status'] == 'paid' || $row['status'] == 'refunded') {
-				return $row;
+		foreach (array('paid', 'refunded') as $status) {
+			foreach ($rows as $row) {
+				if ($row['status'] == $status) {
+					return $row;
+				}
 			}
 		}
 
@@ -422,8 +424,12 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 
 		$status_id = $this->refundStatus();
 		$sum = $this->money($state['refunded']);
+		$other = (int)$this->db->query("SELECT SUM(paid - refunded) AS total FROM `" . DB_PREFIX . "tiarecolor_payment` WHERE order_id = '" . (int)$row['order_id'] . "' AND payment_id <> '" . (int)$row['payment_id'] . "' AND status = 'paid'")->row['total'];
 
-		if ((int)$order['order_status_id'] == $status_id) {
+		// повернули зайву (другу) оплату: замовлення й далі оплачене
+		if ($other > 0 && $other >= (int)$order['amount']) {
+			$this->note($row['order_id'], 'Повернено зайву оплату ' . $sum . ' на картку. Замовлення лишається оплаченим.');
+		} elseif ((int)$order['order_status_id'] == $status_id) {
 			$this->note($row['order_id'], 'Гроші повернено на картку: ' . $sum . '.');
 		} else {
 			$this->history($row['order_id'], $status_id, 'Повернули ' . $sum . ' на картку, з якої була оплата.', true);

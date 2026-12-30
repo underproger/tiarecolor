@@ -41,9 +41,9 @@ class ModelExtensionTotalTiarecolorLevel extends Model {
 		$total['total'] -= $discount;
 	}
 
-	// товари з розділу «Акції»: діюча акційна ціна для роздрібної групи (групи за замовчуванням)
+	// товари з розділу «Акції»: діюча акційна ціна для роздрібної групи. Не config_customer_group_id: у майстра, який увійшов, це його група, і «акцією» ставали б усі ціни майстра
 	private function saleProducts() {
-		$query = $this->db->query("SELECT DISTINCT product_id FROM " . DB_PREFIX . "product_special WHERE customer_group_id = '" . (int)$this->config->get('config_customer_group_id') . "' AND (date_start = '0000-00-00' OR date_start <= NOW()) AND (date_end = '0000-00-00' OR date_end > NOW())");
+		$query = $this->db->query("SELECT DISTINCT product_id FROM " . DB_PREFIX . "product_special WHERE customer_group_id = '" . (int)$this->model_extension_tiarecolor_theme->retailGroup() . "' AND (date_start = '0000-00-00' OR date_start <= NOW()) AND (date_end = '0000-00-00' OR date_end > NOW())");
 		$ids = array();
 
 		foreach ($query->rows as $row) {
