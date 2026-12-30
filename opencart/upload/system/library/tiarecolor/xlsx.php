@@ -410,6 +410,11 @@ class TiarecolorXlsx {
 
 		$out = '';
 
+		// порожня клітинка-рядок без вмісту (так зберігають деякі програми)
+		if (!isset($node->r)) {
+			return $out;
+		}
+
 		foreach ($node->r as $run) {
 			$out .= (string)$run->t;
 		}
