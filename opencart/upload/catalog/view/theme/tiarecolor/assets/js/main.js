@@ -2340,12 +2340,6 @@
     });
     auth.addEventListener('close', function () { document.documentElement.classList.remove('has-modal'); });
     $$('[data-auth-close]', auth).forEach(function (b) { b.addEventListener('click', closeAuth); });
-    var autoAuth = $('[data-auth-autoopen]');
-    if (autoAuth) {
-      var autoMode = autoAuth.getAttribute('data-auth-autoopen');
-      openAuth(autoMode);
-      if (autoMode === 'forgot') { var fo = $('[data-auth-forgot-open]', auth); fo && fo.click(); }
-    }
     // клік по затемненню поза вікном
     auth.addEventListener('click', function (e) {
       if (e.target !== auth) return;
@@ -2424,6 +2418,13 @@
           $('[data-auth-forgot-done]', forgot).hidden = false;
         });
       });
+    }
+    // сторінки входу, реєстрації й відновлення пароля відкривають це саме вікно — уже після того, як усі кнопки в ньому ожили
+    var autoAuth = $('[data-auth-autoopen]');
+    if (autoAuth) {
+      var autoMode = autoAuth.getAttribute('data-auth-autoopen');
+      openAuth(autoMode);
+      if (autoMode === 'forgot' && forgot) $('[data-auth-forgot-open]', auth).click();
     }
   }
   /* ---------- FAQ: фільтр за темою ---------- */

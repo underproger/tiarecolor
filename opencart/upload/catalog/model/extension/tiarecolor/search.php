@@ -45,6 +45,7 @@ class ModelExtensionTiarecolorSearch extends Model {
 
 		// крапка й риска між цифрами — частина номера відтінку («7.4», «7/4»), решта розділових знаків ділить слова
 		$parts = preg_split('/(?:[\s,;:+()]|(?<!\d)[.\/]|[.\/](?!\d))+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+		$parts = $this->brandPairs($parts);
 		$skip = array('для', 'з', 'із', 'зі', 'та', 'и', 'с', 'со', 'от', 'від', 'в', 'у', 'на', 'під', 'под', 'до', 'за', 'по', 'the', 'of', 'for', 'and', 'мл', 'ml', 'л', 'г');
 		$found = array();
 
@@ -92,6 +93,36 @@ class ModelExtensionTiarecolorSearch extends Model {
 		}
 
 		return $query;
+	}
+
+	/* бренд, написаний на слух двома словами («бі хаір», «би хейр» → be hair; «тиаре колор» → tiarecolor): окремо слова закороткі, тому звіряємо обидва разом */
+	private function brandPairs($parts) {
+		$brands = array();
+
+		foreach ($this->db->query("SELECT name FROM " . DB_PREFIX . "manufacturer")->rows as $row) {
+			$words = preg_split('/[^\p{L}\p{N}]+/u', utf8_strtolower(html_entity_decode($row['name'], ENT_QUOTES, 'UTF-8')), -1, PREG_SPLIT_NO_EMPTY);
+
+			if ($words && count($words) <= 2) {
+				$brands[] = $words;
+			}
+		}
+
+		for ($i = 0; $i < count($parts) - 1; $i++) {
+			foreach ($brands as $brand) {
+				foreach ($this->keysOf($parts[$i] . $parts[$i + 1]) as $typed) {
+					foreach ($this->keysOf(implode('', $brand)) as $name) {
+						if (strlen($typed) >= 5 && $this->distance($typed, $name) <= (strlen($name) <= 5 || count($brand) == 1 ? 1 : 2)) {
+							array_splice($parts, $i, 2, $brand);
+							$i += count($brand) - 1;
+
+							continue 4;
+						}
+					}
+				}
+			}
+		}
+
+		return $parts;
 	}
 
 	private function total($query) {

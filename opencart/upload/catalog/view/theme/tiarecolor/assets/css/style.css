@@ -4131,3 +4131,8 @@ html.has-modal .helper, body.is-locked .helper, html.has-modal .to-top, body.is-
   .drawer__chevron { width: 11px; height: 6px; }
   .drawer__arrow { width: 11px; height: 11px; }
 }
+
+/* довге слово в пошуковому запиті переноситься й не розтягує сторінку */
+.catalog-head > * { min-width: 0; }
+.catalog-head__title, .catalog-head__sub, .breadcrumbs [aria-current] { overflow-wrap: anywhere; }
+@media (min-width: 1024px) { .breadcrumbs li { min-width: 0; } }
