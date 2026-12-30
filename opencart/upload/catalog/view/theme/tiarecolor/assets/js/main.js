@@ -482,10 +482,14 @@
       searchClose = close;
       fit();
     }
-    function close() {
+    // зупинити запит, що ще йде: вікно закрили або вже відкривається інша сторінка
+    function stop() {
       clearTimeout(timer); clearTimeout(slow); clearTimeout(zero); clearTimeout(saying);
-      say.textContent = '';
       if (ctrl) { ctrl.abort(); ctrl = null; }
+    }
+    function close() {
+      stop();
+      say.textContent = '';
       form.classList.remove('is-loading');
       setActive(-1);
       if (box.hidden) return;
@@ -580,7 +584,7 @@
       else if (o.classList.contains('sp__all')) searchLog(text().trim(), 2);
       else searchLog(save || text().trim(), 1);
       // з клавіатури: Ctrl + Enter — у новій вкладці
-      if (e && e.type === 'keydown') { if (e.ctrlKey || e.metaKey) window.open(o.href, '_blank', 'noopener'); else location.href = o.href; }
+      if (e && e.type === 'keydown') { if (e.ctrlKey || e.metaKey) window.open(o.href, '_blank', 'noopener'); else { stop(); location.href = o.href; } }
     }
 
     input.addEventListener('focus', function () { focused = Date.now(); if (box.hidden && !quiet) { typed = input.value; load(true); } });
@@ -614,6 +618,7 @@
       if (!q) { e.preventDefault(); input.focus(); return; }
       if ($('input[name="route"]', form)) return;
       e.preventDefault();
+      stop();
       form.classList.add('is-loading');
       location.href = action(q);
     });
