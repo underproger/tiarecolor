@@ -1418,13 +1418,14 @@ class ModelExtensionTiarecolorTheme extends Model {
 	}
 
 	/* ---------- Набори товарів для слайдерів ---------- */
-	/* «Новинки»: по одному з кожного товару — найменший об'єм і один відтінок, інакше поруч стояли б 350 і 1000 мл того самого шампуню */
+	/* «Новинки»: по одному з кожного товару — найменший об'єм і один відтінок, інакше поруч стояли б 350 і 1000 мл того самого шампуню; спершу товари
+	   з ціною й фото */
 	public function latestIds($limit = 10) {
 		$volumes = $this->volumeMap();
 		list($shades) = $this->shadeMap();
 		$ids = array();
 
-		foreach ($this->db->query("SELECT p.product_id FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . (int)$this->config->get('config_language_id') . "') JOIN " . DB_PREFIX . "product_to_store p2s ON (p2s.product_id = p.product_id AND p2s.store_id = '" . (int)$this->config->get('config_store_id') . "') WHERE p.status = '1' AND p.date_available <= NOW() ORDER BY (p.price <= 0), p.date_added DESC, LCASE(pd.name) DESC")->rows as $row) {
+		foreach ($this->db->query("SELECT p.product_id FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . (int)$this->config->get('config_language_id') . "') JOIN " . DB_PREFIX . "product_to_store p2s ON (p2s.product_id = p.product_id AND p2s.store_id = '" . (int)$this->config->get('config_store_id') . "') WHERE p.status = '1' AND p.date_available <= NOW() ORDER BY (p.price <= 0), (p.image = ''), p.date_added DESC, LCASE(pd.name) DESC")->rows as $row) {
 			$id = (int)$row['product_id'];
 			$group = isset($shades[$id]) ? $shades[$id] : $id;
 

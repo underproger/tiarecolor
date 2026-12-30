@@ -1962,6 +1962,39 @@ class ControllerExtensionTiarecolorEvent extends Controller {
 		return true;
 	}
 
+	/* model/catalog/product/getProductSpecials, getTotalProductSpecials/after — «Акції» для майстра: спецціна його групи — це ціна майстра, і вона є
+	   майже в кожного товару. Показуємо ті самі товари, що й покупцям, — на які зараз діє акція; ціни лишаються для майстра */
+	public function specials(&$route, &$args, &$output = null) {
+		static $busy = false;
+
+		$this->load->model('extension/tiarecolor/theme');
+
+		if ($busy || !$this->model_extension_tiarecolor_theme->isMaster()) {
+			return;
+		}
+
+		$busy = true;
+		$group = $this->config->get('config_customer_group_id');
+		$this->config->set('config_customer_group_id', $this->model_extension_tiarecolor_theme->retailGroup());
+
+		$this->load->model('catalog/product');
+
+		if (strpos($route, 'getTotalProductSpecials') !== false) {
+			$output = $this->model_catalog_product->getTotalProductSpecials();
+		} else {
+			$output = $this->model_catalog_product->getProductSpecials(isset($args[0]) ? $args[0] : array());
+		}
+
+		$this->config->set('config_customer_group_id', $group);
+		$busy = false;
+
+		if (is_array($output)) {
+			foreach (array_keys($output) as $product_id) {
+				$output[$product_id] = $this->model_catalog_product->getProduct($product_id);
+			}
+		}
+	}
+
 	/* model/extension/total/coupon/getTotal/after — знижка за промокодом у відсотках теж до цілої гривні (як накопичувальна), але не більша за суму */
 	public function couponround(&$route, &$args, &$output = null) {
 		if (!isset($args[0]['totals'], $args[0]['total'], $this->session->data['coupon']) || !is_array($args[0]['totals'])) {
