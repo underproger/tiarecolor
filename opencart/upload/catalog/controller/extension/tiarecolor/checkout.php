@@ -483,6 +483,12 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 		}
 
 		$products = $this->cart->getProducts();
+		$this->load->model('extension/tiarecolor/stock');
+
+		// товар без ціни замовити не можна: ціну підкаже менеджер
+		if ($this->model_extension_tiarecolor_stock->cartPriceless()) {
+			return $this->url->link('checkout/cart');
+		}
 
 		foreach ($products as $product) {
 			$product_total = 0;

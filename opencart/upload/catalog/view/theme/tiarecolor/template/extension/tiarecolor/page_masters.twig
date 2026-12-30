@@ -8,7 +8,7 @@
     <div class="loy-hero__content{% if content_class %} {{ content_class }}{% endif %}">
       <h1 class="loy-hero__title">{{ p.title }}</h1>
       {% if p.text %}<p class="loy-hero__text{% if text_class %} {{ text_class }}{% endif %}">{{ p.text }}</p>{% endif %}
-      {% if p.button %}<a class="btn {{ btn_class }}" href="{{ p.href }}">{{ p.button }}</a>{% endif %}
+      {% if p.button %}<a class="btn {{ btn_class }}" href="{{ x.join.href }}"{% if x.join.auth %} data-auth-open="{{ x.join.auth }}"{% endif %}>{{ p.button }}</a>{% endif %}
     </div>
   </section>
   {% if p.perks %}<ul class="mp-perks">{% for perk in p.perks %}<li class="mp-perk">{% if perk.icon %}<svg class="icon icon--{{ perk.icon }}" aria-hidden="true"><use href="#i-{{ perk.icon }}"></use></svg>{% endif %}<h2 class="mp-perk__title">{{ perk.title }}</h2>{% if perk.text %}<p>{{ perk.text }}</p>{% endif %}</li>{% endfor %}</ul>{% endif %}
@@ -23,6 +23,6 @@
     </picture>{% endif %}
     {% if p.cta_title %}<h2 class="mp-cta__title">{{ p.cta_title }}</h2>{% endif %}
     {% if p.cta_text %}<p class="mp-cta__text">{{ p.cta_text }}</p>{% endif %}
-    {% if p.cta_button %}<a class="btn btn--dark loy-hero__btn mp-hero__btn" href="{{ p.cta_href }}">{{ p.cta_button }}</a>{% endif %}
+    {% if p.cta_button %}<a class="btn btn--dark loy-hero__btn mp-hero__btn" href="{{ x.cta.href }}"{% if x.cta.auth %} data-auth-open="{{ x.cta.auth }}"{% endif %}>{{ p.cta_button }}</a>{% endif %}
   </section>{% endif %}
 </div>

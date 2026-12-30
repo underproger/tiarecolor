@@ -102,9 +102,23 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 		$quantity = max(1, min(999, (int)$this->post('quantity', 1)));
 
 		if ($this->isPost() && $key !== '') {
-			$this->cart->update($key, $quantity);
-			$this->resetCheckout();
-			$json['success'] = true;
+			$error = '';
+
+			// не більше, ніж є на складі (те саме правило, що й для кнопки «Купити»)
+			foreach ($this->cart->getProducts() as $product) {
+				if ((int)$product['cart_id'] == (int)$key) {
+					$this->load->model('extension/tiarecolor/stock');
+					$error = $this->model_extension_tiarecolor_stock->refuse($product['product_id'], $quantity, array_column($product['option'], 'product_option_value_id'), $key);
+				}
+			}
+
+			if ($error === '') {
+				$this->cart->update($key, $quantity);
+				$this->resetCheckout();
+				$json['success'] = true;
+			} else {
+				$json['error'] = $error;
+			}
 		} else {
 			$json['error'] = 'Не вдалося змінити кількість.';
 		}
@@ -799,9 +813,9 @@ class ControllerExtensionTiarecolorAjax extends Controller {
 						}
 					}
 
-					// товару чи варіанта вже немає в продажу або в наявності
-					if (!$info || !$exists || $values || (!$sell && $stock < max(1, (int)$info['minimum'] - $in))) {
-						if ($info && $exists && !$values && $in > 0) {
+					// товару чи варіанта вже немає в продажу або в наявності; товар без ціни замовити не можна
+					if (!$info || (float)$info['price'] <= 0 || !$exists || $values || (!$sell && $stock < max(1, (int)$info['minimum'] - $in))) {
+						if ($info && (float)$info['price'] > 0 && $exists && !$values && $in > 0) {
 							$full++;   // усе, що є, вже в кошику
 						} else {
 							$gone++;

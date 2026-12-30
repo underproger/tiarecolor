@@ -535,6 +535,18 @@ class TiarecolorSearch {
 	 *   code   — запит є артикулом або штрихкодом (хоч би частиною), exact — повним; number — у запиті є відтінок чи об'єм; parts — слова запиту після розбору.
 	 */
 	public function find($query) {
+		// «Артикул: 8008277310008» — слово, скопійоване разом із номером, не шукаємо
+		$code = trim(preg_replace('/^\s*(?:артикул\p{L}*|арт|код(?:\s+товар\p{L}+)?|штрих\s?-?\s?код\p{L}*|sku|ean|gtin|barcode)(?![\p{L}\d])[\s.:№#-]*/iu', '', $query));
+		$found = $this->exactCode($code);
+
+		if ($found) {
+			return $found;
+		}
+
+		if ($code !== '' && $code !== $query && preg_match('/\d{4,}/', preg_replace('/[\s-]/', '', $code))) {
+			$query = $code;
+		}
+
 		$found = $this->search($query);
 
 		// усе набрано не в тій розкладці, разом зі знаками: «,fkmpfv» → «бальзам»
@@ -551,6 +563,24 @@ class TiarecolorSearch {
 		}
 
 		return $found;
+	}
+
+	/* Артикул, модель або штрихкод цілком (регістр, пробіли й дефіси не важливі): саме цей товар, без схожих */
+	private function exactCode($typed) {
+		if (!preg_match('/^[\d\s-]{6,}$/', $typed) && !(preg_match('/^[\p{L}\d._\/-]{4,}$/u', $typed) && preg_match('/[\d-]/', $typed))) {
+			return null;
+		}
+
+		$key = preg_replace('/[^\p{L}\d]/u', '', mb_strtolower($typed, 'UTF-8'));
+		$ids = array();
+
+		foreach ($key !== '' ? $this->index['codes'] : array() as $row) {
+			if ($row[0] === $key) {
+				$ids[] = $this->index['ids'][$row[1]];
+			}
+		}
+
+		return $ids ? array('ids' => array_values(array_unique($ids)), 'fixed' => '', 'marks' => array(), 'code' => true, 'exact' => true, 'number' => false, 'lost' => false, 'weak' => false, 'parts' => array()) : null;
 	}
 
 	private function search($query) {

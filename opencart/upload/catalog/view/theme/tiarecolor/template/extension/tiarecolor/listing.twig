@@ -36,7 +36,7 @@
           <nav class="cat-nav" aria-label="Розділи каталогу">
             <div class="cat-nav__title">Розділи</div>
             <ul class="cat-nav__list">
-              <li><a class="cat-nav__link" href="{{ list.all_href }}"><span>Усі товари</span><span class="cat-nav__count">{{ list.all_total }}</span></a></li>{% for category in list.nav %}
+              <li><a class="cat-nav__link{% if list.all_active %} is-active{% endif %}" href="{{ list.all_href }}"{% if list.all_active %} aria-current="page"{% endif %}><span>Усі товари</span><span class="cat-nav__count">{{ list.all_total }}</span></a></li>{% for category in list.nav %}
               <li><a class="cat-nav__link{% if category.current %} is-active{% endif %}" href="{{ category.href }}"{% if category.current %} aria-current="page"{% endif %}><span>{{ category.name }}</span><span class="cat-nav__count">{{ category.total }}</span></a>{% if category.children and category.active %}<ul class="cat-nav__sub">{% for child in category.children %}<li><a class="cat-nav__link cat-nav__link--sub{% if child.active %} is-active{% endif %}" href="{{ child.href }}"{% if child.active %} aria-current="page"{% endif %}><span>{{ child.name }}</span><span class="cat-nav__count">{{ child.total }}</span></a></li>{% endfor %}</ul>{% endif %}</li>{% endfor %}
             </ul>
           </nav>

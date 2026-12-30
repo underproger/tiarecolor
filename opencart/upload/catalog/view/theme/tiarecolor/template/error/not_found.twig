@@ -20,7 +20,7 @@
           <input class="search__input" type="search" name="search" placeholder="Пошук: бренд, товар або артикул…" aria-label="Пошук по сайту">
         </form>
         <div class="not-found__actions">
-          <a class="btn btn--dark btn--lg" href="{{ tc.links.latest }}">До каталогу</a>
+          <a class="btn btn--dark btn--lg" href="{{ tc.links.catalog }}">До каталогу</a>
           <a class="btn btn--outline btn--lg" href="{{ tc.links.home }}">На головну</a>
         </div>
         {% if tc.categories %}<ul class="filter-pills not-found__cats">{% for category in tc.categories %}{% if category.total %}<li><a class="filter-pill" href="{{ category.href }}">{{ category.name }}</a></li>{% endif %}{% endfor %}</ul>{% endif %}

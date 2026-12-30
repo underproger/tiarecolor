@@ -50,7 +50,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$links = $this->links();
 
 		return TiarecolorMail::brand($this->settings(), $this->config->get('config_name'), $url ? $url : HTTP_SERVER, array(
-			'catalog' => $links['latest'],
+			'catalog' => $links['catalog'],
 			'sale'    => $links['special'],
 			'account' => $links['account']
 		));
@@ -202,6 +202,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$links['home']     = $this->url->link('common/home');
 		$links['contact']  = $this->url->link('information/contact');
 		$links['special']  = $this->url->link('product/special');
+		$links['catalog']  = $this->url->link('extension/tiarecolor/products');
 		$links['latest']   = $this->url->link('extension/tiarecolor/products/latest');
 		$links['hits']     = $this->url->link('extension/tiarecolor/products/hits');
 		$links['brands']   = $this->url->link('product/manufacturer');
@@ -211,6 +212,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 		$links['account']  = $this->url->link('account/account', '', true);
 		$links['login']    = $this->url->link('account/login', '', true);
 		$links['register'] = $this->url->link('account/register', '', true);
+		$links['register_master'] = $this->url->link('account/register', 'master=1', true);   // та сама сторінка, одразу обрано «Майстер / салон»
 		$links['verify']   = $this->url->link('extension/tiarecolor/account/verify', '', true);
 		$links['wishlist'] = $this->url->link('account/wishlist', '', true);
 		$links['order']    = $this->url->link('account/order', '', true);
@@ -646,6 +648,11 @@ class ModelExtensionTiarecolorTheme extends Model {
 		return isset(self::$fields[(int)$product_id]) ? self::$fields[(int)$product_id] : array('variant' => '', 'shade' => '', 'tile' => '', 'photo' => '');
 	}
 
+	/** Відтінок товару: «5/01», «1.10 Blue Black»; без відтінку — порожньо */
+	public function shadeOf($product_id) {
+		return $this->fields($product_id)['shade'];
+	}
+
 	/* Текст для порівняння назв: без розділових знаків і регістру */
 	private function nameKey($name) {
 		return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', utf8_strtolower(html_entity_decode($name, ENT_QUOTES, 'UTF-8'))));
@@ -970,6 +977,25 @@ class ModelExtensionTiarecolorTheme extends Model {
 		}
 
 		return self::$volume_groups;
+	}
+
+	/** Скільки карток дадуть ці товари: коли об'єми одного товару — однією карткою, вони рахуються за одну */
+	public function cardsIn($ids) {
+		$ids = array_unique(array_map('intval', (array)$ids));
+
+		if (!$this->get('volumes_one')) {
+			return count($ids);
+		}
+
+		$main = array();
+
+		foreach ($this->volumeGroups() as $id => $group) {
+			foreach ($group as $other) {
+				$main[$other] = $id;
+			}
+		}
+
+		return count(array_unique(array_map(function ($id) use ($main) { return isset($main[$id]) ? $main[$id] : $id; }, $ids)));
 	}
 
 	/**
@@ -1382,6 +1408,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 			'width'      => $w,
 			'height'     => $h,
 			'price'      => $price,
+			'ask'        => (float)$product['price'] <= 0 ? $this->links()['contact'] : '',   // ціни ще немає — «Уточнити ціну» замість «купити»
 			'from'       => $from,
 			'shades'     => $shades > 1 ? $shades . ' ' . $this->plural($shades, 'відтінок', 'відтінки', 'відтінків') : '',
 			'special'    => $special,
@@ -1668,6 +1695,7 @@ class ModelExtensionTiarecolorTheme extends Model {
 
 	public function cartSummary() {
 		$this->load->model('catalog/product');
+		$this->load->model('extension/tiarecolor/stock');
 		$this->load->model('tool/image');
 
 		$m = $this;
@@ -1700,6 +1728,8 @@ class ModelExtensionTiarecolorTheme extends Model {
 				'product_id' => $product['product_id'],
 				'stock'      => $product['stock'],
 				'available'  => $this->available($product, $info),
+				'max'        => $this->model_extension_tiarecolor_stock->limit($product['product_id'], array_column($product['option'], 'product_option_value_id'), $product['cart_id']),
+				'no_price'   => $info && (float)$info['price'] <= 0,
 				'line_total' => $m->money($price * $product['quantity'], $product['tax_class_id']),
 				'thumb_lg'   => $m->photo($image, 220, 220),
 				'name'     => $product['name'],

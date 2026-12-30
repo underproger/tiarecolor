@@ -57,7 +57,7 @@
             <div class="fav__empty acc-empty">
               <p class="fav__empty-title">Замовлень поки немає</p>
               <p>Тут з’являться ваші замовлення та їхні статуси.</p>
-              <a class="btn btn--dark" href="{{ tc.links.latest }}">До каталогу</a>
+              <a class="btn btn--dark" href="{{ tc.links.catalog }}">До каталогу</a>
             </div>
             {% endif %}
             <p class="otable-empty"{% if tc_acc.orders or not tc_acc.all %} hidden{% endif %} data-orders-empty>Замовлень з таким статусом немає.</p>{% if tc_acc.pager.pages|length > 1 %}

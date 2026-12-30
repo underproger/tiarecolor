@@ -267,6 +267,17 @@
   $$('.nav__item--dropdown').forEach(function (li) {
     li.addEventListener('mouseenter', function () { if (megaCur) setMega(false); });
   });
+  // банер «Підбір за типом волосся» в меню каталогу: відкриває меню «Готові рішення» — там список типів
+  $$('[data-mega-open]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var b = $('[data-mega-toggle][aria-controls="' + a.getAttribute('data-mega-open') + '"]');
+      if (!b || !b.getClientRects().length || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      setMega(true, b);
+      var first = $('.mega__body a', megaPanel(b));
+      if (first) first.focus({ preventScroll: true });
+    });
+  });
 
   /* ---------- Drawer ---------- */
   var drawer = $('[data-drawer]');
@@ -1041,6 +1052,8 @@
       // усі сердечка цього товару на сторінці
       $$('[data-product-id="' + productId + '"] .product-card__fav, .fav-btn[data-product-id="' + productId + '"]').forEach(function (b) { setFav(b, json.active); });
       $$('[data-wishlist-count]').forEach(function (b) { b.hidden = !json.total; b.textContent = json.total; });
+      // список каталогу, до якого повернуться кнопкою «Назад», покаже те саме сердечко
+      try { var favs = JSON.parse(sessionStorage.getItem('tc_favs') || '{}'); favs[productId] = !!json.active; sessionStorage.setItem('tc_favs', JSON.stringify(favs)); } catch (err) { /* приватний режим */ }
       if (json.message) toast(json.message);
     });
   }
@@ -1052,7 +1065,7 @@
       return;
     }
     var buy = e.target.closest('.btn-buy');
-    if (buy) {
+    if (buy && !buy.hasAttribute('data-ask-price')) {
       var card = buy.closest('.product-card');
       if (!card) return;
       // товар з опціями (відтінок тощо) — спершу обрати на сторінці товару
@@ -1222,6 +1235,7 @@
   function shadeInfo(o) {
     var now = $('.product__current'), old = $('.product__old s'), sku = $('[data-sku]');
     if (now && o.getAttribute('data-price-text')) now.textContent = o.getAttribute('data-price-text');
+    var bar = $('[data-bar-price]'); if (bar && now) bar.textContent = now.textContent;
     if (old && o.getAttribute('data-old')) old.textContent = o.getAttribute('data-old');
     if (sku && o.getAttribute('data-ean')) sku.textContent = o.getAttribute('data-ean');
     var rrp = $('[data-rrp]'), full = o.getAttribute('data-old') || o.getAttribute('data-price-text');
@@ -1336,12 +1350,15 @@
   });
 
   /* ---------- Кількість ---------- */
+  function stockText(max) { return max >= 999 ? 'Не більше 999 шт. одного товару' : 'В наявності лише ' + max + ' шт.'; }
   $$('[data-qty]').forEach(function (q) {
     var input = $('input', q);
     if (!input || !$('[data-qty-minus]', q)) return;
-    var min = +input.min || 1, max = +input.max || 999;
+    var min = +input.min || 1, max = Math.max(min, +input.max || 999);
     function set(v) {
       input.value = Math.max(min, Math.min(max, v || min));
+      // більше, ніж є в наявності: ставимо, скільки є, і кажемо про це
+      if (v > max) q.dispatchEvent(new CustomEvent('qty:limit', { bubbles: true, detail: { text: stockText(max) } }));
       q.dispatchEvent(new CustomEvent('qty:change', { bubbles: true, detail: { value: +input.value } }));
     }
     $('[data-qty-minus]', q).addEventListener('click', function () { set(+input.value - 1); });
@@ -1353,17 +1370,27 @@
   var productForm = $('[data-product-form]');
   if (productForm) {
     var pErr = $('[data-product-error]', productForm);
+    // «Кількість»: підказка про залишок під кнопкою; зменшили — зникає
+    var limited = false;
+    productForm.addEventListener('qty:limit', function (e) { limited = true; if (pErr) { pErr.textContent = e.detail.text; pErr.hidden = false; } else toast(e.detail.text); });
+    productForm.addEventListener('qty:change', function () { if (limited) { limited = false; return; } if (pErr) pErr.hidden = true; });
     productForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var b = $('.btn-cart', productForm), label = $('span', b), old = label.textContent;
+      var b = $('.btn-cart', productForm), bar = $('.bottom-bar__btn[form="product-form"]'), label = $('span', b), old = label.textContent;
+      if (b.hasAttribute('data-ask-price')) { b.click(); return; }
       if (pErr) pErr.hidden = true;
       b.classList.add('is-loading');
+      if (bar) bar.classList.add('is-loading');
       var fd = new FormData(productForm);
       fd.delete('tc_volume');
       addToCart({ form: fd, product_id: fd.get('product_id') }, false, function (msg) {
-        if (pErr) { pErr.textContent = msg; pErr.hidden = false; } else toast(msg);
+        if (pErr) { pErr.textContent = msg; pErr.hidden = false; }
+        // купували зі смужки внизу екрана: блок покупки з поясненням може бути не в кадрі
+        var r = pErr && pErr.getBoundingClientRect();
+        if (!r || r.bottom < 70 || r.bottom > window.innerHeight - (document.body.classList.contains('has-bottom-bar') ? 70 : 0)) toast(msg);
       }).then(function (ok) {
         b.classList.remove('is-loading');
+        if (bar) bar.classList.remove('is-loading');
         if (!ok) return;
         b.classList.add('is-added'); label.textContent = 'Додано';
         setTimeout(function () { b.classList.remove('is-added'); label.textContent = old; }, 1600);
@@ -1862,12 +1889,14 @@
     var cartTimer = null;
     var cartReload = function () { location.reload(); };
     var cartFail = function (json) { cartPage.classList.remove('is-loading'); toast(ocError(json)); };
+    cartPage.addEventListener('qty:limit', function (e) { toast(e.detail.text); });
     cartPage.addEventListener('qty:change', function (e) {
       var it = e.target.closest('[data-cart-item]');
       if (!it) return;
       clearTimeout(cartTimer);
       cartTimer = setTimeout(function () {
         var v = Math.max(1, Math.min(999, parseInt($('.qty__input', it).value, 10) || 1));
+        if (v === +$('.qty__input', it).defaultValue) return;   // та сама кількість — перераховувати нічого
         cartPage.classList.add('is-loading');
         ocPost('extension/tiarecolor/ajax/cart_update', { key: it.getAttribute('data-key'), quantity: v }).then(function (json) {
           if (!json.error) { cartReload(); return; }
@@ -1908,14 +1937,15 @@
   var bottomBar = $('[data-bottom-bar]'), barTarget = $('[data-bottom-bar-target]');
   if (bottomBar && barTarget && 'IntersectionObserver' in window) {
     bottomBar.hidden = false;
+    var both = bottomBar.getAttribute('data-bottom-bar') === 'both';   // сторінка товару: смужка є і до кнопки «Купити», і після неї
     var barSync = function (away) {
       bottomBar.classList.toggle('is-away', away);
       document.body.classList.toggle('has-bottom-bar', !away && !bottomBar.classList.contains('is-off') && window.innerWidth < 768);
     };
     new IntersectionObserver(function (en) {
       var r = en[0].boundingClientRect;
-      barSync(en[0].isIntersecting || r.bottom < 0);
-    }, { rootMargin: '0px 0px -40px 0px' }).observe(barTarget);
+      barSync(en[0].isIntersecting || (!both && r.bottom < 0));
+    }, { rootMargin: both ? '-60px 0px -72px 0px' : '0px 0px -40px 0px' }).observe(barTarget);
     window.addEventListener('resize', function () { barSync(bottomBar.classList.contains('is-away')); });
   }
 
@@ -2455,6 +2485,16 @@
       var sel = (b.closest('[data-opt]') || checkout).querySelector('[name="' + b.getAttribute('data-city-target') + '"]');
       if (sel) { sel.value = b.getAttribute('data-city'); sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('np:city', { bubbles: true })); }
     });
+    // помилка — щойно з поля вийшли, а не лише після «Підтвердити замовлення»
+    checkout.addEventListener('focusout', function (e) {
+      var f = e.target;
+      if (!f.willValidate || /^(radio|checkbox|hidden)$/.test(f.type)) return;
+      setTimeout(function () {
+        // повернулися в поле, перейшли в інше вікно або вже вибрали місто кнопкою чи зі списку — нічого не показуємо
+        if (document.activeElement === f || !document.hasFocus() || f.disabled || f.validity.valid || f.getAttribute('aria-invalid')) return;
+        setFieldError(f, fieldMessage(f));
+      }, 250);
+    });
     checkout.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!checkForm(checkout)) return;
@@ -2702,6 +2742,7 @@
         if (on && focus) t.focus();
       });
     };
+    var authFrom = null;
     var openAuth = function (tab) {
       if ($('[data-drawer]') && !$('[data-drawer]').hidden) closeDrawer();
       setMega(false);
@@ -2716,11 +2757,19 @@
 
     document.addEventListener('click', function (e) {
       var a = e.target.closest('[data-auth-open]');
-      if (!a) return;
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
+      authFrom = a;
       openAuth(a.getAttribute('data-auth-open'));
     });
-    auth.addEventListener('close', function () { document.documentElement.classList.remove('has-modal'); });
+    auth.addEventListener('close', function () {
+      document.documentElement.classList.remove('has-modal');
+      // фокус — на посилання, яким відкрили вікно; якщо воно в меню, що вже закрилось, — на кнопку цього меню
+      var from = authFrom, menu = from && from.closest('[data-mega]');
+      authFrom = null;
+      var back = [from, menu && $('[data-mega-toggle][aria-controls="' + menu.id + '"]'), drawerOpenBtn, $('.header-action[data-auth-open]')].filter(function (x) { return x && x.getClientRects().length; })[0];
+      if (back) back.focus({ preventScroll: true });
+    });
     $$('[data-auth-close]', auth).forEach(function (b) { b.addEventListener('click', closeAuth); });
     // клік по затемненню поза вікном
     auth.addEventListener('click', function (e) {
@@ -3020,15 +3069,19 @@
       var key = b.getAttribute('data-key'), act = b.getAttribute('data-mini');
       if (act === 'remove') { miniAction('extension/tiarecolor/ajax/cart_remove', { key: key }); return; }
       var inp = $('[data-mini="qty"][data-key="' + key + '"]', mini);
-      var v = Math.max(1, Math.min(999, (parseInt(inp.value, 10) || 1) + (act === 'plus' ? 1 : -1)));
+      var top = Math.max(1, +inp.max || 999), want = (parseInt(inp.value, 10) || 1) + (act === 'plus' ? 1 : -1), v = Math.max(1, Math.min(top, want));
+      if (want > top) toast(stockText(top));
       if (v === +inp.value) return;
       miniAction('extension/tiarecolor/ajax/cart_update', { key: key, quantity: v }, '[data-mini="' + act + '"][data-key="' + key + '"]');
     });
     mini.addEventListener('change', function (e) {
       var inp = e.target.closest('[data-mini="qty"]');
       if (!inp) return;
-      var key = inp.getAttribute('data-key');
-      miniAction('extension/tiarecolor/ajax/cart_update', { key: key, quantity: Math.max(1, Math.min(999, parseInt(inp.value, 10) || 1)) }, '[data-mini="qty"][data-key="' + key + '"]');
+      var key = inp.getAttribute('data-key'), top = Math.max(1, +inp.max || 999), want = parseInt(inp.value, 10) || 1, v = Math.max(1, Math.min(top, want));
+      if (want > top) toast(stockText(top));
+      inp.value = v;
+      if (v === +inp.defaultValue) return;
+      miniAction('extension/tiarecolor/ajax/cart_update', { key: key, quantity: v }, '[data-mini="qty"][data-key="' + key + '"]');
     });
   }
 
@@ -3350,10 +3403,10 @@
       }
     });
     favAll.addEventListener('click', function () {
-      // товари з опціями (відтінок) додаються лише зі сторінки товару
-      var cards = $$('.product-card:not([data-options]):not(.is-out)', favGrid);
-      var outs = $$('.product-card.is-out', favGrid).length, opts = $$('.product-card', favGrid).length - cards.length - outs;
-      var note = (outs ? 'Товари, яких немає в наявності, у кошик не додано. ' : '') + (opts ? 'Товари з вибором відтінку чи об’єму додайте зі сторінки товару.' : '');
+      // товари з опціями (відтінок) додаються лише зі сторінки товару, товари без ціни — не додаються
+      var cards = $$('.product-card:not([data-options]):not(.is-out)', favGrid).filter(function (c) { return !$('[data-ask-price]', c); });
+      var outs = $$('.product-card.is-out', favGrid).length, asks = $$('.product-card:not(.is-out) [data-ask-price]', favGrid).length, opts = $$('.product-card', favGrid).length - cards.length - outs - asks;
+      var note = (outs ? 'Товари, яких немає в наявності, у кошик не додано. ' : '') + (asks ? 'Товари без ціни не додано: ціну підкаже менеджер. ' : '') + (opts ? 'Товари з вибором відтінку чи об’єму додайте зі сторінки товару.' : '');
       if (!cards.length) { toast(note); return; }
       favAll.disabled = true;
       cards.reduce(function (p, c) { return p.then(function () { return addToCart(cardItem(c), true); }); }, Promise.resolve())
@@ -3480,6 +3533,59 @@
   /* ---------- Каталог OpenCart: «Завантажити ще» (наступна сторінка без перезавантаження) ---------- */
   var ocCatalog = $('[data-oc-catalog]');
   if (ocCatalog) {
+    // «Назад» із товару: список, доповнений кнопкою «Завантажити ще», — ті самі картки й те саме місце.
+    // Картки лежать у sessionStorage, а їхній номер — у записі історії: новий перехід на цю сторінку починається згори
+    var ocGrid = $('[data-catalog-grid]', ocCatalog), ocFirst = ocGrid ? ocGrid.children.length : 0;
+    var ocMark = ocGrid ? [OC.logged ? 1 : 0, $('.price--master', ocGrid) ? 1 : 0].concat([].map.call(ocGrid.children, function (c) { return c.getAttribute('data-product-id'); })).join('.') : '';
+    var listId = function () { return history.state && history.state.tcList; };
+    var pageTop = function (el) { var y = 0; while (el) { y += el.offsetTop; el = el.offsetParent; } return y; };   // без урахування анімацій появи
+    var listSave = function () {
+      if (!ocGrid || !listId() || ocGrid.children.length <= ocFirst) return;
+      var cards = [].slice.call(ocGrid.children), more = $('[data-catalog-more]', ocCatalog), count = $('[data-catalog-count]', ocCatalog);
+      var at = Math.max(0, cards.findIndex(function (c) { return c.getBoundingClientRect().bottom > 90; }));
+      var data = JSON.stringify({ t: Date.now(), m: ocMark, h: cards.slice(ocFirst).map(function (c) { return c.outerHTML; }).join(''), n: more ? more.innerHTML : '', c: count ? count.textContent : '', i: at, y: pageTop(cards[at]) - window.pageYOffset });
+      try { sessionStorage.setItem('tc_list_' + listId(), data); } catch (err) {
+        // пам'ять вкладки заповнена: старі списки вже не потрібні
+        try {
+          Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('tc_list_') === 0) sessionStorage.removeItem(k); });
+          sessionStorage.setItem('tc_list_' + listId(), data);
+        } catch (err2) { /* приватний режим або список завеликий — сторінка відкриється з початку */ }
+      }
+    };
+    var listRestore = function () {
+      var data = null;
+      try { data = JSON.parse(sessionStorage.getItem('tc_list_' + listId()) || 'null'); } catch (err) { /* */ }
+      if (!data || data.m !== ocMark || Date.now() - data.t > 36e5) return;
+      var favs = {}, doc = new DOMParser().parseFromString('<div>' + data.h + '</div>', 'text/html'), more = $('[data-catalog-more]', ocCatalog), count = $('[data-catalog-count]', ocCatalog);
+      try { favs = JSON.parse(sessionStorage.getItem('tc_favs') || '{}'); } catch (err) { /* */ }
+      [].slice.call(doc.body.firstChild.children).forEach(function (c) {
+        var card = document.importNode(c, true), fav = $('.product-card__fav', card), id = card.getAttribute('data-product-id');
+        $$('.is-loading, .is-added', card).forEach(function (x) { x.classList.remove('is-loading', 'is-added'); });
+        if (fav && id in favs) setFav(fav, favs[id]);
+        ocGrid.appendChild(card);
+      });
+      if (more && data.n) more.innerHTML = data.n; else if (more) more.remove();
+      if (count) count.textContent = data.c;
+      var moved = false, place = function () {
+        var card = ocGrid.children[data.i];
+        if (!card || moved) return;
+        var y = Math.max(0, pageTop(card) - data.y);
+        if (lenis) lenis.resize();   // сторінка щойно стала вищою
+        if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo({ top: y, behavior: 'instant' });
+      };
+      ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) { window.addEventListener(ev, function () { moved = true; }, { once: true, passive: true }); });
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      place();
+      // повертати «auto» відразу не можна: Chrome після load ще раз прокрутить сторінку сам, на кілька пікселів повз
+      window.addEventListener('load', function () { place(); setTimeout(function () { if ('scrollRestoration' in history) history.scrollRestoration = 'auto'; }, 1000); }, { once: true });
+    };
+    // лише «Назад» / «Вперед» і оновлення сторінки; посилання на цю саму сторінку відкриває список з початку
+    var navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (ocGrid && listId()) {
+      if (navEntry && navEntry.type === 'navigate') history.replaceState(Object.assign({}, history.state, { tcList: '' }), ''); else listRestore();
+    }
+    window.addEventListener('pagehide', listSave);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) listSave(); });
     ocCatalog.addEventListener('click', function (e) {
       var load = e.target.closest('[data-catalog-load]');
       if (!load) return;
@@ -3499,6 +3605,7 @@
         if (cnt && total) cnt.textContent = total.textContent.replace(/Показано \d+/, 'Показано ' + $$('.product-card', grid).length);
         var t = first && $('.product-card__title a', first);
         t && t.focus({ preventScroll: true });
+        if (!listId()) history.replaceState(Object.assign({}, history.state, { tcList: String(Date.now()) }), '');
       }, function () {
         load.classList.remove('is-loading'); load.disabled = false;
         toast('Не вдалося завантажити товари. Спробуйте ще раз.');
@@ -3609,7 +3716,7 @@
       hPanel.hidden = !on;
       helper.classList.toggle('is-open', on);
       hBtn.setAttribute('aria-expanded', String(on));
-      if (!on) return;
+      if (!on) { if (hMain) hMain.href = hMainHref; return; }
       if (!hData) {
         hLog.innerHTML = '<div class="helper__typing" aria-label="Завантаження"><i></i><i></i><i></i></div>';
         ocGet(ocUrl('extension/tiarecolor/ajax/chat')).then(function (t) {
@@ -3626,9 +3733,54 @@
       if (window.innerWidth >= 768) setTimeout(function () { $('input', hForm).focus({ preventScroll: true }); }, 60);
     };
     hBtn.addEventListener('click', function () { hOpen(hPanel.hidden); });
-    $('[data-helper-close]', helper).addEventListener('click', function () { hOpen(false); hBtn.focus({ preventScroll: true }); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !hPanel.hidden) { hOpen(false); hBtn.focus({ preventScroll: true }); } });
+    // кнопка допомоги (і «нагору») не закриває згоду, підтвердження замовлення та «Купити»: поки вони під нею, вона ховається
+    if ($('[data-helper-avoid]')) {
+      var hTick = false, hCheck = function () {
+        var hAvoid = $$('[data-helper-avoid]');   // щоразу заново: суми на оформленні перемальовуються
+        hTick = false;
+        [[hBtn, helper], [$('[data-to-top]'), $('[data-to-top]')]].forEach(function (x) {
+          if (!x[0]) return;
+          var r = x[0].getBoundingClientRect();
+          x[1].classList.toggle('is-aside', hAvoid.some(function (el) {
+            var q = el.getBoundingClientRect();
+            return q.width && q.left < r.right + 6 && q.right > r.left - 6 && q.top < r.bottom + 6 && q.bottom > r.top - 6;
+          }));
+        });
+      };
+      var hPlan = function () { if (!hTick) { hTick = true; requestAnimationFrame(hCheck); } };
+      ['scroll', 'resize'].forEach(function (ev) { window.addEventListener(ev, hPlan, { passive: true }); });
+      helper.addEventListener('transitionend', hPlan);
+      hPlan();
+    }
+    var hFrom = null;   // кнопка «Уточнити ціну», якою відкрили вікно: після закриття фокус повертається на неї
+    var hMain = $('.helper__manager', helper), hMainHref = hMain && hMain.href;   // велика кнопка внизу вікна: поки питають про ціну, теж із готовим текстом
+    var hClose = function () { hOpen(false); (hFrom && hFrom.getClientRects().length ? hFrom : hBtn).focus({ preventScroll: true }); hFrom = null; };
+    $('[data-helper-close]', helper).addEventListener('click', hClose);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !hPanel.hidden) hClose(); });
     document.addEventListener('click', function (e) { if (!hPanel.hidden && window.innerWidth >= 768 && !helper.contains(e.target) && document.contains(e.target)) hOpen(false); });
+    // «Уточнити ціну» (товар ще без ціни): вікно допомоги з готовим питанням про цей товар, відповідає менеджер
+    var hDraft = function (href, text) {
+      var t = encodeURIComponent(text), add = function (name) { return href + (href.indexOf('?') < 0 ? '?' : '&') + name + '=' + t; };
+      return /^https?:\/\/(t\.me|telegram\.me|wa\.me|api\.whatsapp\.com)\//i.test(href) ? add('text') : /^viber:/i.test(href) ? add('draft') : '';
+    };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ask-price]');
+      if (!b || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      var sku = b.getAttribute('data-ask-sku'), what = b.getAttribute('data-ask-price') + (sku ? ' (артикул ' + sku + ')' : '');
+      hFrom = b;
+      hOpen(true);
+      var tries = 0, wait = setInterval(function () {
+        if (!hData && ++tries < 60 && $('.helper__typing', hLog)) return;
+        clearInterval(wait);
+        if (hPanel.hidden || hFrom !== b) return;
+        var me = hMsg('Яка ціна: ' + what + '?', true), m = hManager(true)[0], link = m && hDraft(hMainHref || m.href, 'Добрий день! Яка ціна: ' + what + '?');
+        hMsg(link ? 'Ціну підкаже менеджер. Натисніть кнопку — питання про цей товар уже буде в повідомленні.' : 'Ціну підкаже менеджер — напишіть йому назву товару.');
+        if (m) hChips([{ text: m.text, href: link || m.href, main: true }]);
+        if (hMain && link) hMain.href = link;
+        hScroll(me);
+      }, 100);
+    });
   }
 
   /* ---------- Відео: вікно з плеєром (файл сайту або YouTube / Vimeo / Instagram / TikTok) ---------- */

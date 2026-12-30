@@ -34,7 +34,7 @@
     <!-- ============ КАТЕГОРІЇ ============ -->
     <section class="section categories-section">
       <div class="container">
-        <div class="section-head"><h2 class="section-title">Категорії</h2><a class="link-more" href="{{ tc.links.latest }}">Усі категорії<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a></div>
+        <div class="section-head"><h2 class="section-title">Категорії</h2><a class="link-more" href="{{ tc.links.catalog }}">Усі категорії<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a></div>
         <div class="categories">{% for tile in home.tiles %}{% if loop.first %}
           <a class="cat-card cat-card--lg" href="{{ tile.href }}">
             <img class="cat-card__img" src="{{ tile.image }}" alt="" width="598" height="414" loading="lazy">
@@ -102,7 +102,7 @@
         <h2 class="verify__title">{{ home.verify.title }}</h2>
         <div class="verify__body">
           {% if home.verify.text %}<p class="verify__text">{{ home.verify.text }}</p>{% endif %}
-          {% if home.verify.button %}<a class="btn btn--white btn--lg verify__btn" href="{{ home.verify.href }}">{{ home.verify.button }}<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>{% endif %}
+          {% if home.verify.button %}<a class="btn btn--white btn--lg verify__btn" href="{{ home.verify.href }}"{% if home.verify.auth %} data-auth-open="{{ home.verify.auth }}"{% endif %}>{{ home.verify.button }}<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>{% endif %}
         </div>
       </div>
     </section>

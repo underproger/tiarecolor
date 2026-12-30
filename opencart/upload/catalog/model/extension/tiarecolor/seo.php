@@ -24,11 +24,13 @@ class ModelExtensionTiarecolorSeo extends Model {
 
 				if ($about === '') {
 					$about = $product['name'] . ' — купити в інтернет-магазині ' . $store . '. Оригінал, доставка Новою Поштою, спецціни для майстрів.';
+				} else {
+					$about = $this->ownAbout($product, $about);
 				}
 			}
 		} elseif ($route == 'product/search') {
 			$found = $this->registry->has('tc_search') ? $this->registry->get('tc_search') : null;
-			$tag = isset($get['tag']) ? trim((string)$get['tag']) : '';
+			$tag = $found && !empty($found['tag']) ? $found['tag'] : '';
 
 			if ($found && $found['typed'] !== '') {
 				$title = 'Пошук: «' . $found['typed'] . '»';
@@ -82,6 +84,30 @@ class ModelExtensionTiarecolorSeo extends Model {
 		$this->headers();
 
 		return $data;
+	}
+
+	/* Опис із каталогу виробника спільний для всіх відтінків і об'ємів засобу. Щоб сторінки в пошуку не повторювали одна одну, додаємо до нього своє:
+	   «Відтінок 5/01, 100 мл. …», «… Об'єм: 1000 мл.», а коли й це однакове (окисники 3 % і 6 %) — назву товару */
+	private function ownAbout($product, $about) {
+		$this->load->model('extension/tiarecolor/theme');
+
+		$m = $this->model_extension_tiarecolor_theme;
+		$id = (int)$product['product_id'];
+		$has = function ($text) use ($about) { return $text === '' || utf8_strpos(utf8_strtolower($about), utf8_strtolower($text)) !== false; };
+		$shade = $m->shadeOf($id);
+		$volume = $m->volume($id);
+
+		if ($shade !== '') {
+			return $has($shade) && $has($volume) ? $about : 'Відтінок ' . $shade . ($volume !== '' ? ', ' . $volume : '') . '. ' . $about;
+		}
+
+		foreach ($this->db->query("SELECT p.product_id FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE p.status = '1' AND p.product_id <> '" . $id . "' AND pd.meta_description = '" . $this->db->escape($product['meta_description']) . "' LIMIT 50")->rows as $row) {
+			if ($m->shadeOf($row['product_id']) === '' && $m->volume($row['product_id']) === $volume) {
+				return $has($product['name']) ? $about : $product['name'] . '. ' . $about;
+			}
+		}
+
+		return $has($volume) ? $about : rtrim($about) . (preg_match('/[.!?…]\s*$/u', $about) ? '' : '.') . (preg_match('/\sк?г$/u', $volume) ? ' Вага: ' : ' Об’єм: ') . $volume . '.';
 	}
 
 	/**

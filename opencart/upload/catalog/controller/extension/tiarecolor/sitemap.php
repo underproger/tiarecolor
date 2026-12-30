@@ -52,6 +52,7 @@ class ControllerExtensionTiarecolorSitemap extends Controller {
 			$this->add($this->url->link('product/manufacturer/info', 'manufacturer_id=' . (int)$row['manufacturer_id']), '', '0.7');
 		}
 
+		$this->add($links['catalog'], '', '0.7');
 		$this->add($links['latest'], '', '0.6');
 		$this->add($links['special'], '', '0.6');
 		$this->add($links['brands'], '', '0.5');

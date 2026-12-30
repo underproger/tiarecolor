@@ -36,7 +36,7 @@
               <div class="master-cta__title">Ви майстер або студія?</div>
               <div class="master-cta__sub">Зареєструйтесь для спеціальних умов</div>
             </div>
-            <a class="btn btn--white master-cta__btn" href="{% if p.logged %}{{ tc.links.verify }}{% else %}{{ tc.links.register }}{% endif %}"{% if not p.logged %} data-auth-open="register-master"{% endif %}>{% if p.logged %}Підтвердити статус{% else %}Зареєструватись{% endif %}<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
+            <a class="btn btn--white master-cta__btn" href="{% if p.logged %}{{ tc.links.verify }}{% else %}{{ tc.links.register_master }}{% endif %}"{% if not p.logged %} data-auth-open="register-master"{% endif %}>{% if p.logged %}Підтвердити статус{% else %}Зареєструватись{% endif %}<svg class="icon icon--arrow-ur" aria-hidden="true"><use href="#i-arrow-ur"></use></svg></a>
           </div>{% endif %}
           {% if p.manual %}<a class="btn btn--outline product__manual" href="{{ p.manual }}" download target="_blank" rel="noopener"><svg class="icon icon--download" aria-hidden="true"><use href="#i-download"></use></svg>Завантажити інструкцію</a>{% endif %}
         </div>
@@ -57,7 +57,7 @@
           </div>
           {% if p.lead %}<p class="product__lead">{{ p.lead }}</p>{% endif %}
 
-          <form class="product__form" action="{{ tc.links.cart }}" method="post" data-product-form>
+          <form class="product__form" id="product-form" action="{{ tc.links.cart }}" method="post" data-product-form>
             {% if p.volume_text %}<div class="option" role="group" aria-label="Об'єм">
               <div class="option__label">Об'єм: <span class="option__value">{{ p.volume_text }}</span></div>
               <div class="option__pills">{% if p.volumes %}{% for v in p.volumes %}
@@ -139,11 +139,11 @@
             </div>{% endif %}
 
             {% set out = not p.in_stock and not tc.stock_checkout %}{# немає в наявності, а замовляти «в мінус» заборонено #}
-            {% if not out %}<label class="product__qty-label" for="qty">Кількість, шт:</label>{% endif %}
-            <div class="product__buy">
-              {% if out %}<button class="btn-cart" type="button" disabled><span>Немає в наявності</span></button>{% else %}<div class="qty" data-qty>
+            {% if not out and not p.no_price %}<label class="product__qty-label" for="qty">Кількість, шт:</label>{% endif %}
+            <div class="product__buy" data-bottom-bar-target data-helper-avoid>
+              {% if out %}<button class="btn-cart" type="button" disabled><span>Немає в наявності</span></button>{% elseif p.no_price %}<a class="btn-cart btn-cart--ask" href="{{ tc.links.contact }}" data-ask-price="{{ heading_title }}"{% if p.sku %} data-ask-sku="{{ p.sku }}"{% endif %}><span>Уточнити ціну</span></a>{% else %}<div class="qty" data-qty>
                 <button class="qty__btn" type="button" aria-label="Менше" data-qty-minus><svg class="icon icon--minus" aria-hidden="true"><use href="#i-minus"></use></svg></button>
-                <input class="qty__input" id="qty" name="quantity" type="number" inputmode="numeric" min="{{ minimum }}" max="999" value="{{ minimum }}">
+                <input class="qty__input" id="qty" name="quantity" type="number" inputmode="numeric" min="{{ minimum }}" max="{{ p.max }}" value="{{ minimum }}">
                 <button class="qty__btn" type="button" aria-label="Більше" data-qty-plus><svg class="icon icon--plus" aria-hidden="true"><use href="#i-plus"></use></svg></button>
               </div>
               <button class="btn-cart" type="submit"><svg class="icon icon--bag-lg" aria-hidden="true"><use href="#i-bag-lg"></use></svg><span>Купити</span></button>{% endif %}
@@ -155,7 +155,7 @@
           </form>
 
           <ul class="perks">
-            <li class="perks__item"><a class="perks__link" href="{{ p.delivery_href }}"><svg class="icon icon--truck-o" aria-hidden="true"><use href="#i-truck-o"></use></svg><span><b>Нова Пошта</b> 1–2 дні ·<br>{% if p.free_shipping %}безкоштовно від {{ p.free_shipping }}{% else %}по всій Україні{% endif %}</span></a></li>
+            <li class="perks__item"><a class="perks__link" href="{{ p.delivery_href }}"><svg class="icon icon--truck-o" aria-hidden="true"><use href="#i-truck-o"></use></svg><span><b>Нова Пошта</b> 1–2 дні в дорозі ·<br>{% if p.free_shipping %}безкоштовно від {{ p.free_shipping }}{% else %}по всій Україні{% endif %}</span></a></li>
             <li class="perks__item"><a class="perks__link" href="{{ p.delivery_href }}"><svg class="icon icon--card" aria-hidden="true"><use href="#i-card"></use></svg><span><b>Оплата</b> карткою, Apple Pay, Google Pay або за реквізитами</span></a></li>
             <li class="perks__item"><svg class="icon icon--shield" aria-hidden="true"><use href="#i-shield"></use></svg><span><b>Оригінальна продукція,</b><br>гарантія якості</span></li>
             <li class="perks__item"><a class="perks__link" href="{{ p.returns_href }}"><svg class="icon icon--return" aria-hidden="true"><use href="#i-return"></use></svg><span><b>Обмін і повернення</b><br>умови й терміни</span></a></li>
@@ -312,5 +312,13 @@
   </dialog>
   {% endif %}
 
+    {% if not out %}{# телефон: варіант, ціна й кнопка — внизу екрана, поки кнопка блоку покупки не в кадрі #}
+    <div class="bottom-bar bottom-bar--product" data-bottom-bar="both" hidden>
+      <div class="bottom-bar__sum">
+        <span>{% if p.shades %}{{ p.shades.now.name }}{% if p.volume_text %} · {% endif %}{% else %}{% for option in options %}{% if option.is_shade and option.product_option_value %}<span data-shade-name>{{ option.product_option_value[0].name }}</span>{% if p.volume_text %} · {% endif %}{% endif %}{% endfor %}{% endif %}{{ p.volume_text }}{% if not p.volume_text and not p.shades %}{{ p.brand }}{% endif %}</span>
+        {% if price %}<b data-bar-price>{% if special %}{{ special }}{% else %}{{ price }}{% endif %}</b>{% endif %}
+      </div>
+      {% if p.no_price %}<a class="btn bottom-bar__btn" href="{{ tc.links.contact }}" data-ask-price="{{ heading_title }}"{% if p.sku %} data-ask-sku="{{ p.sku }}"{% endif %}><span>Уточнити ціну</span></a>{% else %}<button class="btn bottom-bar__btn" type="submit" form="product-form"><span>Купити</span></button>{% endif %}
+    </div>{% endif %}
 {{ p.jsonld }}
 {{ footer }}

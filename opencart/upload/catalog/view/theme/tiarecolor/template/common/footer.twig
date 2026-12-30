@@ -42,7 +42,7 @@
       </nav>
       <nav class="footer__col" aria-label="Майстрам">
         <a class="footer__title" href="{{ tc.info.masters.href|default(tc.links.register) }}">Майстрам</a>
-        <ul class="footer__links">{% for item in tc.foot_masters %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>{% endfor %}</ul>
+        <ul class="footer__links">{% for item in tc.foot_masters %}<li><a href="{{ item.href }}"{% if item.auth %} data-auth-open="{{ item.auth }}"{% endif %}>{{ item.name }}</a></li>{% endfor %}</ul>
       </nav>
     </div>
     <div class="footer__bottom">

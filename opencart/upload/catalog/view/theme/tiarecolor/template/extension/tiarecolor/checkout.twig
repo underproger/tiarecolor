@@ -14,11 +14,12 @@
           <section class="co-step" aria-labelledby="co-step-1">
             <h2 class="co-step__head" id="co-step-1"><span class="co-step__num">1</span>Контактні дані</h2>
             {% if not logged %}<p class="co-login">Вже купували у нас? <a href="{{ login_href }}" data-auth-open>Увійдіть</a> — дані підставляться автоматично.</p>{% endif %}
+            <p class="co-req">* — обов’язкові поля</p>
             <div class="fields-2">
-              <label class="field"><span class="visually-hidden">Ім'я</span><input type="text" name="firstname" value="{{ customer.firstname }}" placeholder="Ім'я" autocomplete="given-name" maxlength="32" required></label>
-              <label class="field"><span class="visually-hidden">Прізвище</span><input type="text" name="lastname" value="{{ customer.lastname }}" placeholder="Прізвище" autocomplete="family-name" maxlength="32" required></label>
-              <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="telephone" value="{{ customer.telephone }}" placeholder="Телефон" autocomplete="tel" inputmode="tel" required data-phone></label>
-              <label class="field"><span class="visually-hidden">E-mail</span><input type="email" name="email" value="{{ customer.email }}" placeholder="E-mail" autocomplete="email" required></label>
+              <label class="field"><span class="visually-hidden">Ім'я</span><input type="text" name="firstname" value="{{ customer.firstname }}" placeholder="Ім'я *" autocomplete="given-name" maxlength="32" required></label>
+              <label class="field"><span class="visually-hidden">Прізвище</span><input type="text" name="lastname" value="{{ customer.lastname }}" placeholder="Прізвище *" autocomplete="family-name" maxlength="32" required></label>
+              <label class="field"><span class="visually-hidden">Телефон</span><input type="tel" name="telephone" value="{{ customer.telephone }}" placeholder="Телефон *" autocomplete="tel" inputmode="tel" required data-phone></label>
+              <label class="field"><span class="visually-hidden">E-mail</span><input type="email" name="email" value="{{ customer.email }}" placeholder="E-mail *" autocomplete="email" required></label>
             </div>
             <label class="field co-comment"><span class="visually-hidden">Коментар</span><textarea name="comment" rows="2" maxlength="1000" placeholder="Коментар до замовлення (необов’язково)">{{ customer.comment }}</textarea></label>
           </section>
@@ -36,11 +37,11 @@
                 </label>
                 <div class="ship-opt__body">
                   <div class="fields-2">
-                    <div class="field"><label class="visually-hidden" for="co-{{ method.kind }}-city">Місто</label><input type="text" id="co-{{ method.kind }}-city" name="city" value="{{ customer.city }}" placeholder="Місто" autocomplete="address-level2" required{% if method.np %} data-np-field="city"{% endif %}></div>
+                    <div class="field"><label class="visually-hidden" for="co-{{ method.kind }}-city">Місто</label><input type="text" id="co-{{ method.kind }}-city" name="city" value="{{ customer.city }}" placeholder="Місто *" autocomplete="address-level2" required{% if method.np %} data-np-field="city"{% endif %}></div>
                     {% if method.np %}<input type="hidden" name="city_ref" value="{{ customer.city_ref }}">{% endif %}
-                    {% if method.kind == 'branch' %}<div class="field"><label class="visually-hidden" for="co-branch">Відділення</label><input type="text" id="co-branch" name="branch" value="{{ customer.branch }}" placeholder="Номер або адреса відділення" maxlength="160" required{% if method.np %} data-np-field="branch"{% endif %}></div>{% if method.np %}<input type="hidden" name="branch_ref" value="{{ customer.branch_ref }}">{% endif %}
-                    {% elseif method.kind == 'locker' %}<div class="field"><label class="visually-hidden" for="co-locker">Поштомат</label><input type="text" id="co-locker" name="locker" value="{{ customer.locker }}" placeholder="Номер або адреса поштомату" maxlength="160" required{% if method.np %} data-np-field="locker"{% endif %}></div>{% if method.np %}<input type="hidden" name="locker_ref" value="{{ customer.locker_ref }}">{% endif %}
-                    {% else %}<div class="field"><label class="visually-hidden" for="co-address-{{ method.kind }}">Адреса</label><input type="text" id="co-address-{{ method.kind }}" name="address" value="{{ customer.address }}" placeholder="Вулиця, будинок, квартира" autocomplete="address-line1" maxlength="120" required{% if method.np %} data-np-field="street"{% endif %}></div>{% endif %}
+                    {% if method.kind == 'branch' %}<div class="field"><label class="visually-hidden" for="co-branch">Відділення</label><input type="text" id="co-branch" name="branch" value="{{ customer.branch }}" placeholder="Номер або адреса відділення *" maxlength="160" required{% if method.np %} data-np-field="branch"{% endif %}></div>{% if method.np %}<input type="hidden" name="branch_ref" value="{{ customer.branch_ref }}">{% endif %}
+                    {% elseif method.kind == 'locker' %}<div class="field"><label class="visually-hidden" for="co-locker">Поштомат</label><input type="text" id="co-locker" name="locker" value="{{ customer.locker }}" placeholder="Номер або адреса поштомату *" maxlength="160" required{% if method.np %} data-np-field="locker"{% endif %}></div>{% if method.np %}<input type="hidden" name="locker_ref" value="{{ customer.locker_ref }}">{% endif %}
+                    {% else %}<div class="field"><label class="visually-hidden" for="co-address-{{ method.kind }}">Адреса</label><input type="text" id="co-address-{{ method.kind }}" name="address" value="{{ customer.address }}" placeholder="Вулиця, будинок, квартира *" autocomplete="address-line1" maxlength="120" required{% if method.np %} data-np-field="street"{% endif %}></div>{% endif %}
                   </div>
                   <div class="quick-cities">{% for city in cities %}<button type="button" data-city="{{ city }}" data-city-target="city">{{ city }}</button>{% endfor %}</div>
                   {% if method.np and np_price %}<p class="ship-opt__price" role="status" data-np-price="{{ method.kind }}" hidden></p>{% endif %}
@@ -88,13 +89,13 @@
             <div><dt>Доставка</dt><dd>{{ summary.shipping }}</dd></div>
           </dl>
           {% if summary.bonus %}<label class="check bonus-use"><input type="checkbox" value="1" data-bonus{% if summary.bonus.used %} checked{% endif %}><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label"><b>Використати tiare bonus</b><span class="bonus-use__sub">{% if summary.bonus.used %}Списуємо {{ summary.bonus.amount }} з {{ summary.bonus.balance }}{% else %}Доступно {{ summary.bonus.balance }} (1 бонус = 1 грн){% endif %}</span></span></label>{% endif %}
-          <div class="summary__total"><span>До сплати</span><span>{{ summary.total }}</span></div>
+          <div class="summary__total" data-helper-avoid><span>До сплати</span><span>{{ summary.total }}</span></div>
           {% if note %}<p class="summary__loyalty co-summary__level"><svg class="icon icon--adv-gift" aria-hidden="true"><use href="#i-adv-gift"></use></svg><span>{{ note }}</span></p>{% endif %}
           {% if summary.master_note %}<p class="summary__master" role="status"><svg class="icon icon--warning" aria-hidden="true"><use href="#i-warning"></use></svg><span>{{ summary.master_note }}</span></p>{% endif %}
           </div>
-          {% if agree %}<label class="check co-summary__agree"><input type="checkbox" name="agree" value="1" form="checkout-form" required><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Погоджуюся з <a href="{{ agree }}" target="_blank" rel="noopener">публічною офертою</a>{% if privacy %}, <a href="{{ privacy }}" target="_blank" rel="noopener">політикою конфіденційності</a>{% endif %}{% if returns %} та <a href="{{ returns }}" target="_blank" rel="noopener">умовами повернення</a>{% endif %}</span></label>{% endif %}
+          {% if agree %}<label class="check co-summary__agree" data-helper-avoid><input type="checkbox" name="agree" value="1" form="checkout-form" required><span class="check__box"><svg class="icon icon--checkmark" aria-hidden="true"><use href="#i-checkmark"></use></svg></span><span class="check__label">Погоджуюся з <a href="{{ agree }}" target="_blank" rel="noopener">публічною офертою</a>{% if privacy %}, <a href="{{ privacy }}" target="_blank" rel="noopener">політикою конфіденційності</a>{% endif %}{% if returns %} та <a href="{{ returns }}" target="_blank" rel="noopener">умовами повернення</a>{% endif %}</span></label>{% endif %}
           <p class="product__error co-summary__error" role="alert" hidden data-checkout-error></p>
-          <button class="btn summary__btn co-summary__btn" type="submit" form="checkout-form" data-checkout-submit data-bottom-bar-target>Підтвердити замовлення<span class="co-summary__sep">|</span><span data-co-total>{{ summary.total }}</span></button>
+          <button class="btn summary__btn co-summary__btn" type="submit" form="checkout-form" data-checkout-submit data-bottom-bar-target data-helper-avoid>Підтвердити замовлення<span class="co-summary__sep">|</span><span data-co-total>{{ summary.total }}</span></button>
           <div class="co-payment" data-checkout-payment hidden></div>
         </aside>
       </div>

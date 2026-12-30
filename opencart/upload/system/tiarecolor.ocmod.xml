@@ -2,7 +2,7 @@
 <modification>
   <name>Tiarecolor — оптова ціна разом з акцією, мінімальна сума для цін майстра, пошук за брендом і артикулом, листи в оформленні сайту</name>
   <code>tiarecolor_cart</code>
-  <version>2.1</version>
+  <version>2.2</version>
   <author>Tiarecolor</author>
   <link></link>
   <!--
@@ -222,6 +222,16 @@
     // Tiarecolor: ці значення беруться з адреси сторінки й стоять у сценарії між лапками — без заміни лапок чуже посилання виконало б на сайті свій код
     foreach (array('url_params', 'filter_params') as $tc_key) {
       $data[$tc_key] = strtr((string)$data[$tc_key], array("'" => '%27', '"' => '%22', '\\' => '%5C', '<' => '%3C', '>' => '%3E', "\r" => '', "\n" => ''));
+    }
+]]></add>
+    </operation>
+    <operation error="skip">
+      <search><![CDATA[$json['href'] = str_replace('&amp;', '&', $this->ocfilter->seo->link($this->ocfilter->seo->getParams()));]]></search>
+      <add position="after"><![CDATA[
+    // Tiarecolor: у «Готових рішеннях» кнопка «Показати» веде на звичайну адресу ?tag=…, а не на службовий запит
+    if (is_file(DIR_APPLICATION . 'model/extension/tiarecolor/search.php')) {
+      $this->load->model('extension/tiarecolor/search');
+      $json['href'] = $this->model_extension_tiarecolor_search->readyLinks($json['href']);
     }
 ]]></add>
     </operation>

@@ -520,6 +520,21 @@ class TiarecolorUnits {
 		}
 	}
 
+	/** Місце значення у фільтрі: об'єми й вага — від меншого до більшого (25, 75, 1000), набори «2 × 100» і «7 + 15» — після них; слова (0) — за абеткою */
+	public static function valueOrder($text) {
+		$text = str_replace(',', '.', trim(html_entity_decode((string)$text, ENT_QUOTES, 'UTF-8')));
+
+		if (preg_match('/^\d+(\.\d+)?$/', $text)) {
+			return (int)round((float)$text * 10);
+		}
+
+		if (preg_match('/^(\d+(?:\.\d+)?)\s*([×xх*+])\s*(\d+(?:\.\d+)?)$/iu', $text, $match)) {
+			return 10000000 + (int)round(($match[2] === '+' ? (float)$match[1] + (float)$match[3] : (float)$match[1] * (float)$match[3]) * 10);
+		}
+
+		return 0;
+	}
+
 	/** Значення характеристик товарів → у фільтри каталогу (OCFilter: фільтри з атрибутів, source = 2) */
 	public function filters($product_ids) {
 		$product_ids = array_filter(array_unique(array_map('intval', $product_ids)));
@@ -564,7 +579,7 @@ class TiarecolorUnits {
 
 					if (!isset($values[$filter_id][$key])) {
 						$value_id = sprintf('%u', crc32($filter_id . '.' . utf8_strtolower(str_replace(' ', '', $text))));
-						$this->db->query("INSERT IGNORE INTO `" . DB_PREFIX . "ocfilter_filter_value` SET value_id = '" . $value_id . "', source = '2', filter_id = '" . $filter_id . "', sort_order = '" . (is_numeric($text) ? (int)$text : 0) . "'");
+						$this->db->query("INSERT IGNORE INTO `" . DB_PREFIX . "ocfilter_filter_value` SET value_id = '" . $value_id . "', source = '2', filter_id = '" . $filter_id . "', sort_order = '" . self::valueOrder($text) . "'");
 
 						foreach ($this->languages() as $language_id) {
 							$this->db->query("INSERT IGNORE INTO `" . DB_PREFIX . "ocfilter_filter_value_description` SET value_id = '" . $value_id . "', source = '2', language_id = '" . $language_id . "', filter_id = '" . $filter_id . "', name = '" . $this->db->escape(utf8_substr($text, 0, 255)) . "', attribute_text = ''");

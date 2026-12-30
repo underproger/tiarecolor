@@ -7,7 +7,8 @@
  */
 class ModelExtensionTiarecolorSearch extends Model {
 	const MAX_LENGTH = 80;
-	const VERSION = 5;   // змінити, коли змінюється будова індексу
+	const VERSION = 6;   // змінити, коли змінюється будова індексу
+	const READY = 'добірка: ';   // «Готові рішення»: так тег добірки передається пошуку й фільтру замість запиту
 
 	private static $engine = null;
 	private static $index = null;
@@ -32,15 +33,71 @@ class ModelExtensionTiarecolorSearch extends Model {
 
 	/** Результат пошуку: ids — товари від найдоречнішого, fixed — за яким запитом показано (якщо не за введеним), решта — у TiarecolorSearch::find */
 	public function find($query) {
-		$query = $this->clean($query);
+		$ready = $this->ready($query);
+		$query = $ready ? self::READY . implode('|', $ready) : $this->clean($query);
 
 		if (!isset(self::$found[$query])) {
-			self::$found[$query] = $query === ''
-				? array('ids' => array(), 'fixed' => '', 'marks' => array(), 'code' => false, 'exact' => false, 'number' => false, 'lost' => false, 'weak' => false, 'parts' => array())
-				: $this->engine()->find($query);
+			$empty = array('ids' => array(), 'fixed' => '', 'marks' => array(), 'code' => false, 'exact' => false, 'number' => false, 'lost' => false, 'weak' => false, 'parts' => array());
+
+			if ($query === '') {
+				self::$found[$query] = $empty;
+			} elseif ($ready) {
+				self::$found[$query] = array_merge($empty, array('ids' => $this->tagged($ready[0], $ready[1])));
+			} else {
+				self::$found[$query] = $this->engine()->find($query);
+			}
 		}
 
 		return self::$found[$query];
+	}
+
+	/* ====================================================================== Готові рішення */
+	/** Добірка (і розділ у ній) словами для пошуку й фільтра: «добірка: сухе волосся, розділ 59» */
+	public function readyQuery($tag, $category_id = 0) {
+		return self::READY . $tag . ($category_id ? ', розділ ' . (int)$category_id : '');
+	}
+
+	/** Зворотне до readyQuery: array(тег, номер розділу); звичайний запит — порожній масив */
+	public function ready($query) {
+		$query = trim(html_entity_decode((string)$query, ENT_QUOTES, 'UTF-8'));
+
+		return preg_match('/^' . preg_quote(trim(self::READY), '/') . '\s*(\S.*?)(?:, розділ (\d+))?$/iu', $query, $match) ? array(trim($match[1]), isset($match[2]) ? (int)$match[2] : 0) : array();
+	}
+
+	/** Адреси добірки: замість службового запиту (search=добірка…) — звичайне ?tag=сухе волосся */
+	public function readyLinks($html) {
+		return preg_replace_callback('/([?&;])search=([^&"\'\s<>]*)/', function ($match) {
+			$ready = $this->ready(rawurldecode(str_replace('+', ' ', $match[2])));
+
+			return $ready ? $match[1] . 'tag=' . rawurlencode($ready[0]) . ($ready[1] ? '&rozdil=' . $ready[1] : '') : $match[0];
+		}, (string)$html);
+	}
+
+	/** Товари добірки й те, у яких вони розділах: all — усі, sections — номер розділу (з вкладеними) → товари */
+	public function readySections($tag) {
+		$ids = $this->tagged($tag);
+		$out = array();
+
+		foreach ($ids ? $this->db->query("SELECT DISTINCT cp.path_id, p2c.product_id FROM " . DB_PREFIX . "product_to_category p2c JOIN " . DB_PREFIX . "category_path cp ON (cp.category_id = p2c.category_id) WHERE p2c.product_id IN (" . implode(',', $ids) . ")")->rows : array() as $row) {
+			$out[(int)$row['path_id']][] = (int)$row['product_id'];
+		}
+
+		return array('all' => $ids, 'sections' => $out);
+	}
+
+	/* Товари добірки: у тегах товару є всі слова (те саме правило, що в OpenCart для ?tag=) */
+	private function tagged($tag, $category_id = 0) {
+		$where = '';
+
+		foreach (array_slice(preg_split('/\s+/u', trim($tag)), 0, 10) as $word) {
+			$where .= " AND pd.tag LIKE '%" . $this->db->escape(addcslashes($word, '%_\\')) . "%'";
+		}
+
+		if ($category_id) {
+			$where .= " AND EXISTS (SELECT 1 FROM " . DB_PREFIX . "product_to_category p2c JOIN " . DB_PREFIX . "category_path cp ON (cp.category_id = p2c.category_id) WHERE p2c.product_id = p.product_id AND cp.path_id = '" . (int)$category_id . "')";
+		}
+
+		return array_map('intval', array_column($this->db->query("SELECT p.product_id FROM " . DB_PREFIX . "product p JOIN " . DB_PREFIX . "product_description pd ON (pd.product_id = p.product_id AND pd.language_id = '" . (int)$this->config->get('config_language_id') . "') WHERE p.status = '1' AND p.date_available <= NOW()" . $where . " ORDER BY (p.price <= 0), p.sort_order, LCASE(pd.name), p.product_id")->rows, 'product_id'));
 	}
 
 	public function engine() {
@@ -161,7 +218,7 @@ class ModelExtensionTiarecolorSearch extends Model {
 
 			foreach (array('sku', 'model', 'ean', 'mpn') as $field) {
 				// артикул, складений автоматично з назви, покупець не бачить — шукати за ним нема сенсу
-				if (preg_match('/\d{3,}/', $row[$field]) && ($field != 'model' || !$m->autoCode($row['model'], $row['name']))) {
+				if ($row[$field] !== '' && ($field == 'sku' || preg_match('/\d{3,}/', $row[$field])) && ($field != 'model' || !$m->autoCode($row['model'], $row['name']))) {
 					$list[] = $row[$field];
 				}
 			}
@@ -420,6 +477,7 @@ class ModelExtensionTiarecolorSearch extends Model {
 			'from'       => $card['from'],
 			'master'     => $card['master'],
 			'in_stock'   => $card['in_stock'],
+			'ask'        => $card['ask'] !== '',
 			'stock'      => $card['stock'],
 			'options'    => $card['has_options']
 		);
