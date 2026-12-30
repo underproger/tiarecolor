@@ -443,6 +443,7 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 			$order_id = (int)$this->session->data['order_id'];
 
 			if ($this->db->query("SELECT 1 FROM `" . DB_PREFIX . "order` WHERE order_id = '" . $order_id . "' AND order_status_id > '0'")->num_rows) {
+				$recent = $this->db->query("SELECT 1 FROM `" . DB_PREFIX . "order` WHERE order_id = '" . $order_id . "' AND date_added > DATE_SUB(NOW(), INTERVAL 30 MINUTE)")->num_rows;
 				$count = function ($rows) {
 					$out = array();
 
@@ -455,11 +456,11 @@ class ControllerExtensionTiarecolorCheckout extends Controller {
 					return $out;
 				};
 
-				if ($count($this->cart->getProducts()) == $count($this->db->query("SELECT product_id, quantity FROM `" . DB_PREFIX . "order_product` WHERE order_id = '" . $order_id . "'")->rows)) {
+				if ($recent && $count($this->cart->getProducts()) == $count($this->db->query("SELECT product_id, quantity FROM `" . DB_PREFIX . "order_product` WHERE order_id = '" . $order_id . "'")->rows)) {
 					return $success;
 				}
 
-				unset($this->session->data['order_id']);   // у кошику вже інші товари: це нове замовлення
+				unset($this->session->data['order_id']);   // у кошику інші товари або минуло понад пів години: це нове замовлення
 			}
 		}
 

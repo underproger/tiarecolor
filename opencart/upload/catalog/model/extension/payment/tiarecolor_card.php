@@ -222,10 +222,12 @@ class ModelExtensionPaymentTiarecolorCard extends Model {
 			}
 		}
 
-		// суму замовлення змінили: за старим рахунком платити вже не можна
-		// (рахунок mono, який не закрився, далі перевіряємо, як і форму LiqPay: за ними ще можуть заплатити)
-		if ($last && $last['status'] == 'new' && $last['invoice_id'] !== '' && ($last['service'] != 'mono' || (int)$last['age'] >= 24 || $this->pay()->cancel($last['service'], $last['invoice_id']))) {
-			$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_payment` SET status = 'failed', state = 'replaced', error = 'замінено новим рахунком', date_modified = NOW() WHERE payment_id = '" . (int)$last['payment_id'] . "' AND status = 'new'");
+		// суму замовлення або сервіс змінили: за старими рахунками платити вже не можна. Рахунок mono, який не закрився,
+		// і форму LiqPay далі перевіряємо: за ними ще можуть заплатити
+		foreach ($this->payments($order_id) as $row) {
+			if ($row['status'] == 'new' && $row['invoice_id'] !== '' && ($row['service'] != 'mono' || (int)$row['age'] >= 24 || $this->pay()->cancel($row['service'], $row['invoice_id']))) {
+				$this->db->query("UPDATE `" . DB_PREFIX . "tiarecolor_payment` SET status = 'failed', state = 'replaced', error = 'замінено новим рахунком', date_modified = NOW() WHERE payment_id = '" . (int)$row['payment_id'] . "' AND status = 'new'");
+			}
 		}
 
 		$this->db->query("INSERT INTO `" . DB_PREFIX . "tiarecolor_payment` SET order_id = '" . (int)$order_id . "', service = '" . $this->db->escape($service) . "', amount = '" . (int)$order['amount'] . "', status = 'new', test = '" . (int)$this->pay()->test($service) . "', date_added = NOW(), date_modified = NOW()");
